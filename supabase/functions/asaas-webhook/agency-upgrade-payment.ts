@@ -5,7 +5,7 @@
 import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { asaasApiKey, asaasBaseUrl } from "../_shared/asaas.ts";
 import { quoteAgency, highestPlan } from "../_shared/agency-pricing.ts";
-import { normalizeCiclo, type PlanoKey } from "../_shared/pricing.ts";
+import { type PlanoKey } from "../_shared/pricing.ts";
 
 export const AGENCY_UPGRADE_REF_RE = /^prorata:[0-9a-f-]{36}:agency:[0-9a-f-]{36}(?::\d+)?$/i;
 export const AGENCY_UPGRADE_EVENTS = new Set(["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_DELETED"]);
@@ -63,7 +63,7 @@ export async function handleAgencyUpgradePayment(
       .filter((l) => l.status === "ativo" && l.plano && l.brand_id !== link.brand_id)
       .map((l) => ({ brand_id: l.brand_id, plano: l.plano as PlanoKey }));
     brands.push({ brand_id: link.brand_id, plano: link.upgrade_pendente_plano as PlanoKey });
-    const quote = quoteAgency(brands, normalizeCiclo(sub.ciclo_contratado ?? "mensal"));
+    const quote = quoteAgency(brands, "mensal") /* agência é só mensal */;
     const subPath = `/subscriptions/${encodeURIComponent(sub.asaas_subscription_id)}`;
 
     let skipPut = false;

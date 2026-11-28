@@ -3,7 +3,7 @@
 // proporcional (asaas-webhook/agency-upgrade-payment.ts promove). Exceção: nos
 // últimos 0-2 dias do ciclo (ou proporcional < R$5, ou mensalidade vencendo
 // hoje) a marca entra na hora, sem cobrança (B1-IMMEDIATE).
-import { normalizeCiclo, type PlanoKey } from "../_shared/pricing.ts";
+import { type PlanoKey } from "../_shared/pricing.ts";
 import { quoteAgency, highestPlan } from "../_shared/agency-pricing.ts";
 import { decideProration, listProrationPayments, prorationDay, type ProrationPayment } from "../_shared/proration.ts";
 import { UPGRADE_DUE_DAYS, UPGRADE_RESERVA_MS } from "../_shared/upgrade-window.ts";
@@ -15,6 +15,8 @@ import {
 export const AGENCY_MIN_DAYS_LEFT = 3;
 /** Agência cobra mensal (anual = 12 mensais): ciclo de 30 dias. */
 export const AGENCY_CYCLE_DAYS = 30;
+/** Agência é só mensal: o preço nunca segue assinaturas.ciclo_contratado. */
+export const AGENCY_CICLO = "mensal" as const;
 
 const PLAN_RANK: Record<string, number> = { presenca: 1, influencia: 2, autoridade: 3 };
 export const PLANOS = ["presenca", "influencia", "autoridade"];
@@ -102,7 +104,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   const target = links.find((l) => l.brand_id === brandId);
   if (action !== "quote" && !target) return out(404, { error: "Marca não pertence à agência." });
 
-  const ciclo = normalizeCiclo(sub?.ciclo_contratado ?? "mensal");
+  const ciclo = AGENCY_CICLO;
   if (sub?.ciclo_contratado === "anual") {
     console.warn("agency-manage-brand: assinatura de agência com ciclo anual (inesperado, mantido)", JSON.stringify({ userId, assinaturaId: sub.id }));
   }
@@ -210,7 +212,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   } catch { return blocked("pending_lookup_failed"); }
   const delta = Math.round((after.total - before.total) * 100) / 100;
   const decision = decideAgencyIncrease({ delta, nextDueDate: nextDue, pending, overdue, today: deps.now() });
-  console.log("agency proration diagnostic:", JSON.stringify({ action, userId, brandId, before: before.total, after: after.total, delta, nextDue, decision }));
+  console.log("agency proration diagnostic:", JSON.stringify({ action, userId, brandId, before: before.total, after: after.total, delta, nextDue, cycleDays: AGENCY_CYCLE_DAYS, ciclo, decision }));
   if (decision.kind === "blocked") return blocked(decision.reason);
   if (!customerId) return blocked("missing_customer");
   if (decision.kind === "immediate") return applyNow("included_now", decision.referenceDue ?? nextDue);

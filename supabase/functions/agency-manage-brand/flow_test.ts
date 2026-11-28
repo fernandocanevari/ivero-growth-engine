@@ -271,3 +271,18 @@ Deno.test("P69 B5) mensagens sem 'multa' nem vocabulário de aviação", () => {
   }
   assertEquals(MSG_PEDIDO_EM_ANDAMENTO, "Já existe uma marca aguardando pagamento. Pague a cobrança em aberto ou aguarde ela vencer para incluir outra.");
 });
+
+Deno.test("P69c) assinatura de agência marcada 'anual' ainda é precificada no mensal (Presença 497) e o log traz cycleDays 30", async () => {
+  const { w, run } = world();
+  (w.sub as Record<string, unknown>).ciclo_contratado = "anual";
+  const logs: string[] = [];
+  const orig = console.log; console.log = (...a: unknown[]) => { logs.push(a.join(" ")); };
+  const origWarn = console.warn; console.warn = () => {};
+  let r;
+  try { r = await run("add_brand", B, "presenca"); } finally { console.log = orig; console.warn = origWarn; }
+  assertEquals([r.status, r.body.mode], [200, "pending_payment"]);
+  assertEquals(r.body.diferenca, 165.67); // 497 × 10 ÷ 30, não 397
+  const line = logs.find((l) => l.startsWith("agency proration diagnostic:"))!;
+  const d = JSON.parse(line.slice("agency proration diagnostic:".length));
+  assertEquals([d.before, d.after, d.delta, d.cycleDays, d.ciclo], [497, 994, 497, 30, "mensal"]);
+});

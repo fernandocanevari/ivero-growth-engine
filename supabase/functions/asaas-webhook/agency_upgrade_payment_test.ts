@@ -8,7 +8,7 @@ const UID = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-function world(opts: { bPlano?: string | null; pedido?: string; asaasValue?: number } = {}) {
+function world(opts: { bPlano?: string | null; pedido?: string; asaasValue?: number; ciclo?: string } = {}) {
   const w = {
     links: [
       { id: "L-A", agency_user_id: UID, brand_id: A, plano: "presenca", status: "ativo" } as Record<string, unknown>,
@@ -21,7 +21,7 @@ function world(opts: { bPlano?: string | null; pedido?: string; asaasValue?: num
   const store: AgencyWebhookStore = {
     findPending: (pid) => Promise.resolve({ data: (w.links.find((l) => l.upgrade_pendente_payment_id === pid) ?? null) as never }),
     activeLinks: () => Promise.resolve(w.links.filter((l) => l.status === "ativo") as never),
-    subscription: () => Promise.resolve({ id: "S", ciclo_contratado: "mensal", asaas_subscription_id: "sub_1" }),
+    subscription: () => Promise.resolve({ id: "S", ciclo_contratado: opts.ciclo ?? "mensal", asaas_subscription_id: "sub_1" }),
     updateLinkIfPending: (id, pid, patch) => {
       const l = w.links.find((x) => x.id === id && x.upgrade_pendente_payment_id === pid);
       if (!l) return Promise.resolve({ rows: 0 });
@@ -112,4 +112,11 @@ Deno.test("P69 10) cobrança de agência sem pendência casada → null (index m
 
 Deno.test("P69 11) faixas: 2 marcas 0%, 3 marcas 10%, 10 marcas 10%, 25 marcas 10%", () => {
   assertEquals([2, 3, 10, 25].map(volumeDiscountPct), [0, 10, 10, 10]);
+});
+
+Deno.test("P69c) assinatura de agência marcada 'anual' no pagamento: PUT com total mensal", async () => {
+  const { w, send } = world({ ciclo: "anual" });
+  const r = await send("PAYMENT_CONFIRMED");
+  assertEquals(r?.status, 200);
+  assertEquals(w.calls.find((c) => c.method === "PUT")!.body.value, 994);
 });

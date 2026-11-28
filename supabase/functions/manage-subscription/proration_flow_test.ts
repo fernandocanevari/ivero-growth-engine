@@ -210,10 +210,10 @@ Deno.test(`${AG}: POST network failure -> 502, reservation released, plano/statu
 Deno.test(`${AG}: ciclo_contratado anual still uses the 30-day cycle`, async () => {
   const r = await run(AG, { annual: true });
   assertEquals([r.status, r.data.mode], [200, "pending_payment"]);
-  // O log novo não traz cycleDays; o teto de 30 dias restantes (vencimento em 2099) prova o ciclo de 30.
-  // 30 de 30 dias restantes: o proporcional é a diferença mensal inteira.
+  // 30 de 30 dias restantes: o proporcional é a diferença mensal inteira, no preço mensal (497, não 397).
   const d = agDiag(r.logs);
-  assertEquals([d.decision.daysLeft, r.data.diferenca], [30, d.delta]);
+  assertEquals([d.decision.daysLeft, r.data.diferenca, d.delta], [30, 497, 497]);
+  assertEquals([d.cycleDays, d.ciclo], [30, "mensal"]);
 });
 Deno.test(`${AG}: earliest future pending overrides advanced subscription nextDueDate`, async () => {
   const r = await run(AG, { due: plusDays(10), subNextDue: plusDays(40) });
