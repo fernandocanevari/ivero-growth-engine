@@ -6,6 +6,7 @@ import { restoreCheckoutState, type CheckoutContext } from "../_shared/checkout-
 import { promoteAgencyIntent } from "../_shared/agency-promote.ts";
 import { closeStaleUpgrade, handleUpgradePayment, parseUpgradeRef, UPGRADE_EVENTS } from "./upgrade-payment.ts";
 import { FIDELIDADE_EVENTS, handleFidelidadePayment, parseFidelidadeRef } from "./fidelidade-payment.ts";
+import { AGENCY_UPGRADE_EVENTS, fetchAgencyAsaas, handleAgencyUpgradePayment, isAgencyUpgradeRef, supabaseAgencyWebhookStore } from "./agency-upgrade-payment.ts";
 import { accessEndFromDueDate } from "../_shared/dates.ts";
 import { bindCheckoutIds, boundElsewhereIn, discoverCheckoutBinding } from "../_shared/checkout-binding.ts";
 import {
@@ -252,6 +253,13 @@ Deno.serve(async (req) => {
     if (fidelidadeRef && FIDELIDADE_EVENTS.has(event)) {
       const r = await handleFidelidadePayment(supabase, event, String(p.id ?? ""), fidelidadeRef);
       return json(r.status, r.body);
+    }
+
+    // P69: proporcional de agência ("prorata:<id>:agency:<marca>[:ts]") — antes do
+    // early return de avulsa. Sem pendência casada pelo payment id → segue como hoje.
+    if (event.startsWith("PAYMENT_") && body?.payment && AGENCY_UPGRADE_EVENTS.has(event) && isAgencyUpgradeRef(body.payment.externalReference)) {
+      const r = await handleAgencyUpgradePayment(supabaseAgencyWebhookStore(supabase), fetchAgencyAsaas(), event, String(p.id ?? ""));
+      if (r) return json(r.status, r.body);
     }
 
     // Cobrança avulsa (sem assinatura e sem checkout: pró-rata, multa...):

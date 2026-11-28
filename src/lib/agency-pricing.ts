@@ -6,8 +6,6 @@ import { PLANOS, type PlanoSugerido } from "@/lib/pricing-rules";
 export type Ciclo = "mensal" | "anual";
 
 export const VOLUME_TIERS: { min: number; pct: number }[] = [
-  { min: 20, pct: 25 },
-  { min: 10, pct: 20 },
   { min: 3, pct: 10 },
   { min: 1, pct: 0 },
 ];

@@ -177,6 +177,12 @@ export type Database = {
           removed_at: string | null
           status: string
           updated_at: string
+          upgrade_pendente_diferenca: number | null
+          upgrade_pendente_em: string | null
+          upgrade_pendente_invoice_url: string | null
+          upgrade_pendente_payment_id: string | null
+          upgrade_pendente_plano: string | null
+          upgrade_ultimo_payment_id: string | null
         }
         Insert: {
           added_at?: string
@@ -189,6 +195,12 @@ export type Database = {
           removed_at?: string | null
           status?: string
           updated_at?: string
+          upgrade_pendente_diferenca?: number | null
+          upgrade_pendente_em?: string | null
+          upgrade_pendente_invoice_url?: string | null
+          upgrade_pendente_payment_id?: string | null
+          upgrade_pendente_plano?: string | null
+          upgrade_ultimo_payment_id?: string | null
         }
         Update: {
           added_at?: string
@@ -201,6 +213,12 @@ export type Database = {
           removed_at?: string | null
           status?: string
           updated_at?: string
+          upgrade_pendente_diferenca?: number | null
+          upgrade_pendente_em?: string | null
+          upgrade_pendente_invoice_url?: string | null
+          upgrade_pendente_payment_id?: string | null
+          upgrade_pendente_plano?: string | null
+          upgrade_ultimo_payment_id?: string | null
         }
         Relationships: [
           {

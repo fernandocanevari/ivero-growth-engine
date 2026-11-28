@@ -3,8 +3,6 @@
 import { planValue, type CicloContratado, type PlanoKey } from "./pricing.ts";
 
 export const VOLUME_TIERS: { min: number; pct: number }[] = [
-  { min: 20, pct: 25 },
-  { min: 10, pct: 20 },
   { min: 3, pct: 10 },
   { min: 1, pct: 0 },
 ];

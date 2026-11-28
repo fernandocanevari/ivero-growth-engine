@@ -4,6 +4,7 @@ import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, Percent } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { ToastAction } from "@/components/ui/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -26,6 +27,9 @@ export function activateBlockReason(s: { brandsCount: number; semPlano: number; 
   if (s.semPlano > 0) return s.semPlano === 1 ? "Escolha o plano da marca que está sem plano." : `Escolha o plano das ${s.semPlano} marcas que estão sem plano.`;
   return null;
 }
+
+/** "2026-12-05" → "05/12". */
+const ddMM = (iso: unknown) => (typeof iso === "string" && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
 
 export default function AgencyBillingPage() {
   const navigate = useNavigate();
@@ -103,12 +107,22 @@ export default function AgencyBillingPage() {
         body: { action: "add_brand", brand_id: brandId, plano: choice[brandId] },
       });
       if (error || !data?.ok) throw new Error(data?.message || data?.error || error?.message);
-      toast({
-        title: "Marca incluída na assinatura",
-        description: data.proRata
-          ? `Nova mensalidade ${formatBRL(data.after.total)}. Cobrança proporcional de ${formatBRL(data.proRata.value)} enviada.`
-          : `Nova mensalidade ${formatBRL(data.after.total)}.`,
-      });
+      if (data.mode === "pending_payment") {
+        // P69: a marca só entra depois do pagamento — nunca dizer que foi incluída.
+        const url = data.invoiceUrl as string | null;
+        toast({
+          title: "Cobrança gerada",
+          description: `Cobrança de ${formatBRL(Number(data.diferenca))} gerada (parte proporcional até o fim do ciclo). A marca entra assim que o pagamento for confirmado, até ${ddMM(data.dueDate)}.`,
+          action: url ? (
+            <ToastAction altText="Pagar agora" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>Pagar agora</ToastAction>
+          ) : undefined,
+        });
+      } else {
+        toast({
+          title: "Marca incluída",
+          description: `Marca incluída. Ela já está na assinatura e entra na cobrança da próxima mensalidade (dia ${ddMM(data.nextDueDate)}).`,
+        });
+      }
       qc.invalidateQueries({ queryKey: ["agency-brands"] });
       qc.invalidateQueries({ queryKey: ["agency-sub"] });
     } catch (e) {
@@ -174,7 +188,10 @@ export default function AgencyBillingPage() {
                         ))}
                       </SelectContent>
                     </Select>
-                    {paid && (
+                    {paid && b.pendente && (
+                      <span className="text-xs font-medium text-muted-foreground whitespace-nowrap" data-testid="agency-pending-label">Aguardando pagamento</span>
+                    )}
+                    {paid && !b.pendente && (
                       <Button size="sm" variant="hero" disabled={busy === b.id} onClick={() => addBrand(b.id)}>
                         {busy === b.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Incluir"}
                       </Button>

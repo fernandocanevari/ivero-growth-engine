@@ -57,10 +57,8 @@ const CLEAR_UPGRADE_PENDENTE = {
   upgrade_pendente_invoice_url: null,
   upgrade_pendente_em: null,
 };
-/** Reserva sem cobrança gravada vale por 60s (duplo clique / pedidos simultâneos). */
-const UPGRADE_RESERVA_MS = 60_000;
-/** Prazo da cobrança da diferença: hoje + 3 dias (calendário de Brasília). */
-const UPGRADE_DUE_DAYS = 3;
+// Reserva (60s) e prazo (hoje + 3 dias, Brasília): compartilhados com agency-manage-brand.
+import { UPGRADE_DUE_DAYS, UPGRADE_RESERVA_MS } from "../_shared/upgrade-window.ts";
 import {
   normalizeCiclo,
   planValue,
