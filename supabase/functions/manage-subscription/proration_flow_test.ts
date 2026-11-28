@@ -14,7 +14,7 @@ for (const name of ["manage-subscription", "agency-manage-brand"]) {
 }
 Object.defineProperty(Deno, "serve", { configurable: true, value: originalServe });
 
-async function run(name: string, options: { due?: string; account?: string; duplicate?: boolean; lookupFail?: boolean; noNextDue?: boolean; postFail?: boolean; pendingFail?: boolean; annual?: boolean; subNextDue?: string; noPending?: boolean; existing?: Record<string, Array<Record<string, unknown>>>; body?: Record<string, unknown> } = {}) {
+async function run(name: string, options: { due?: string; account?: string; duplicate?: boolean; lookupFail?: boolean; noNextDue?: boolean; postFail?: boolean; pendingFail?: boolean; annual?: boolean; subNextDue?: string; noPending?: boolean; overdue?: boolean; existing?: Record<string, Array<Record<string, unknown>>>; body?: Record<string, unknown> } = {}) {
   const originalFetch = globalThis.fetch;
   const envNames = ["SUPABASE_URL", "SUPABASE_ANON_KEY", "SUPABASE_SERVICE_ROLE_KEY", "ASAAS_API_KEY_SANDBOX", "ASAAS_ENV"];
   const previous = envNames.map((key) => Deno.env.get(key));
@@ -35,7 +35,7 @@ async function run(name: string, options: { due?: string; account?: string; dupl
     let status = 200;
     if (url.hostname === "database.invalid") {
       if (url.pathname === "/auth/v1/user") data = { id: "test-user", aud: "authenticated", role: "authenticated" };
-      else if (req.method === "PATCH") data = null;
+      else if (req.method === "PATCH") data = name === "agency-manage-brand" ? [{ id: "row" }] : null;
       else if (url.pathname === "/rest/v1/profiles") data = { account_type: options.account ?? (name === "agency-manage-brand" ? "agency" : "individual") };
       else if (url.pathname === "/rest/v1/assinaturas") data = subscription;
       else if (url.pathname === "/rest/v1/agency_brands") data = [
@@ -47,7 +47,9 @@ async function run(name: string, options: { due?: string; account?: string; dupl
       if (url.pathname.endsWith("/subscriptions/sub_test")) data = { value: 497, cycle: "MONTHLY", customer: "cus_test", nextDueDate: options.noNextDue ? null : (options.subNextDue ?? "2099-11-17") };
       else if (url.pathname.endsWith("/subscriptions/sub_test/payments")) {
         status = options.pendingFail ? 503 : 200;
-        data = { data: options.noPending ? [] : [{ status: "PENDING", dueDate: options.due ?? "2099-11-17" }], hasMore: false };
+        // P69b: agência consulta PENDING e OVERDUE separadamente.
+        if (name === "agency-manage-brand" && url.searchParams.get("status") === "OVERDUE") data = { data: options.overdue ? [{ status: "OVERDUE", dueDate: "2000-01-01" }] : [], hasMore: false };
+        else data = { data: options.noPending ? [] : [{ status: "PENDING", dueDate: options.due ?? "2099-11-17" }], hasMore: false };
       }
       // Verificação do cancelamento fail-closed: nenhuma outra assinatura viva.
       else if (url.pathname === "/api/v3/subscriptions" && req.method === "GET") data = { data: [], hasMore: false };
@@ -60,8 +62,9 @@ async function run(name: string, options: { due?: string; account?: string; dupl
           : options.duplicate ? [{ externalReference: ref, customer: "cus_test", value, status: "PENDING", invoiceUrl: "https://invoice.invalid/existing" }] : [] };
       } else if (url.pathname === "/api/v3/payments" && req.method === "POST") {
         if (options.postFail) throw new Error("mocked provider network failure");
-        data = { invoiceUrl: "https://invoice.invalid/new" };
+        data = name === "agency-manage-brand" ? { id: "pay_new", invoiceUrl: "https://invoice.invalid/new" } : { invoiceUrl: "https://invoice.invalid/new" };
       }
+      else if (name === "agency-manage-brand" && url.pathname.startsWith("/api/v3/payments/") && req.method === "DELETE") data = { deleted: true };
       else throw new Error(`Unexpected mocked provider path: ${url.pathname}`);
     } else throw new Error("Network escape forbidden");
     return new Response(data === null ? null : JSON.stringify(data), { status, headers: { "Content-Type": "application/json" } });
@@ -79,63 +82,15 @@ async function run(name: string, options: { due?: string; account?: string; dupl
   }
 }
 
-for (const name of ["manage-subscription", "agency-manage-brand"]) {
-  // P25b: o individual não cobra/libera mais na hora (ver p25b_change_plan_test.ts).
-  if (name === "agency-manage-brand") Deno.test(`${name}: future pending permits invoice and immediate local update`, async () => {
-    const result = await run(name);
-    assertEquals(result.status, 200);
-    assertEquals(result.data.proRata.value, name === "agency-manage-brand" ? 497 : 400);
-    assertEquals(result.data.proRata.invoiceUrl, "https://invoice.invalid/new");
-    assertEquals(result.calls.filter((c) => c.method === "POST" && c.url.includes("/api/v3/payments")).length, 1);
-    assert(result.calls.some((c) => c.method === "PATCH" && c.url.includes("/rest/v1/assinaturas")));
-  });
+// P69b: ramo de agência reescrito abaixo (regra "só vale depois de pago").
+for (const name of ["manage-subscription"]) {
   Deno.test(`${name}: current open invoice suppresses proration`, async () => {
     const result = await run(name, { due: "2000-01-01" });
     assertEquals(result.status, 200);
     assertEquals(result.data.proRata, null);
     assertEquals(result.calls.filter((c) => c.method === "POST" && c.url.includes("/api/v3/payments")).length, 0);
   });
-  if (name === "agency-manage-brand") Deno.test(`${name}: identical invoice reused without POST`, async () => {
-    const result = await run(name, { duplicate: true });
-    assertEquals(result.data.proRata.invoiceUrl, "https://invoice.invalid/existing");
-    assertEquals(result.calls.filter((c) => c.method === "POST" && c.url.includes("/api/v3/payments")).length, 0);
-  });
-  if (name === "agency-manage-brand") Deno.test(`${name}: failed duplicate lookup preserves access without POST`, async () => {
-    const result = await run(name, { lookupFail: true });
-    assertEquals(result.status, 200);
-    assertEquals(result.data.proRata, null);
-    assert(result.logs.some((l) => l.includes('"invoiceStatus":"lookup_failed"')));
-    assertEquals(result.calls.filter((c) => c.method === "POST" && c.url.includes("/api/v3/payments")).length, 0);
-  });
-  // P25b-fix: no individual este caso agora é recusado (ver p25b_change_plan_test.ts).
-  if (name === "agency-manage-brand") Deno.test(`${name}: absent next due and no future pending explicitly logged`, async () => {
-    const result = await run(name, { noNextDue: true, noPending: true });
-    assertEquals(result.data.proRata, null);
-    assert(result.logs.some((l) => l.includes('"reason":"no_next_due"')));
-  });
-  if (name === "agency-manage-brand") Deno.test(`${name}: POST network failure keeps immediate access and logs failed`, async () => {
-    const result = await run(name, { postFail: true });
-    assertEquals(result.status, 200);
-    assertEquals(result.data.proRata, null);
-    assert(result.logs.some((l) => l.includes('"invoiceStatus":"failed"')));
-    assert(result.calls.some((c) => c.method === "PATCH" && c.url.includes("/rest/v1/assinaturas")));
-  });
-  // P25b-fix: no individual este caso agora é recusado (ver p25b_change_plan_test.ts).
-  if (name === "agency-manage-brand") Deno.test(`${name}: pending lookup failure suppresses charge and logs reason`, async () => {
-    const result = await run(name, { pendingFail: true });
-    assertEquals(result.status, 200);
-    assertEquals(result.data.proRata, null);
-    assert(result.logs.some((l) => l.includes('"reason":"pending_lookup_failed"')));
-    assertEquals(result.calls.filter((c) => c.method === "POST" && c.url.includes("/api/v3/payments")).length, 0);
-  });
 }
-Deno.test("agency annual commitment still uses monthly 30-day billing", async () => {
-  const result = await run("agency-manage-brand", { annual: true });
-  assertEquals(result.status, 200);
-  assertEquals(result.data.proRata.days, 30);
-  assertEquals(result.data.proRata.value, 297);
-  assert(result.logs.some((l) => l.includes('"cycleDays":30')));
-});
 Deno.test("manage-subscription: agency 409 guard preserved without provider calls", async () => {
   const result = await run("manage-subscription", { account: "agency" });
   assertEquals(result.status, 409);
@@ -144,7 +99,7 @@ Deno.test("manage-subscription: agency 409 guard preserved without provider call
 });
 // Both entrypoints route through the shared decideProration: same reference-due rule and log fields.
 const plusDays = (n: number) => new Date(Date.parse(prorationDay(new Date())!) + n * 86_400_000).toISOString().slice(0, 10);
-for (const name of ["manage-subscription", "agency-manage-brand"]) {
+for (const name of ["manage-subscription"]) {
   Deno.test(`${name}: earliest future pending overrides advanced subscription nextDueDate`, async () => {
     const result = await run(name, { due: plusDays(10), subNextDue: plusDays(40) });
     assertEquals(result.status, 200);
@@ -159,45 +114,111 @@ for (const name of ["manage-subscription", "agency-manage-brand"]) {
 const posts = (r: { calls: { url: string; method: string; body: any }[] }) => r.calls.filter((c) => c.method === "POST" && c.url.includes("/api/v3/payments"));
 const diagnostic = (logs: string[]) => JSON.parse(logs.find((l) => l.startsWith("proration diagnostic:"))!.slice("proration diagnostic:".length));
 const baseRef = (name: string) => name === "agency-manage-brand" ? "prorata:local-sub:agency:11111111-1111-4111-8111-111111111111" : "prorata:local-sub:influencia";
-// P25b: o individual sempre cria cobrança NOVA (sem reuso por referência) — ver p25b_change_plan_test.ts.
-for (const name of ["agency-manage-brand"]) {
-  Deno.test(`${name}: pro-rata POST uses billingType CREDIT_CARD and base reference`, async () => {
-    const result = await run(name);
-    assertEquals(posts(result).length, 1);
-    assertEquals([posts(result)[0].body.billingType, posts(result)[0].body.externalReference], ["CREDIT_CARD", baseRef(name)]);
-    assertEquals(diagnostic(result.logs).referenceAttempt, 1);
-  });
-  for (const status of ["RECEIVED", "CONFIRMED"]) {
-    Deno.test(`${name}: existing ${status} charge -> new CREDIT_CARD charge on ":2"`, async () => {
-      const result = await run(name, { existing: { [baseRef(name)]: [{ status }] } });
-      assertEquals(posts(result).length, 1);
-      assertEquals([posts(result)[0].body.billingType, posts(result)[0].body.externalReference], ["CREDIT_CARD", `${baseRef(name)}:2`]);
-      assertEquals(result.data.proRata.invoiceUrl, "https://invoice.invalid/new");
-      const entry = diagnostic(result.logs);
-      assertEquals([entry.invoiceStatus, entry.referenceAttempt], ["created", 2]);
-    });
-  }
-  Deno.test(`${name}: existing OVERDUE charge reused without POST`, async () => {
-    const result = await run(name, { existing: { [baseRef(name)]: [{ status: "OVERDUE", invoiceUrl: "https://invoice.invalid/overdue" }] } });
-    assertEquals(posts(result).length, 0);
-    assertEquals(result.data.proRata.invoiceUrl, "https://invoice.invalid/overdue");
-  });
-  Deno.test(`${name}: RECEIVED plus open ":2" reuses ":2" without POST`, async () => {
-    const result = await run(name, { existing: { [baseRef(name)]: [{ status: "RECEIVED" }], [`${baseRef(name)}:2`]: [{ status: "PENDING", invoiceUrl: "https://invoice.invalid/second" }] } });
-    assertEquals(posts(result).length, 0);
-    assertEquals(result.data.proRata.invoiceUrl, "https://invoice.invalid/second");
-    assertEquals([diagnostic(result.logs).invoiceStatus, diagnostic(result.logs).referenceAttempt], ["reused", 2]);
-  });
-  Deno.test(`${name}: CANCELLED existing charge -> creates normally on base reference`, async () => {
-    const result = await run(name, { existing: { [baseRef(name)]: [{ status: "CANCELLED" }, { status: "DELETED" }] } });
-    assertEquals(posts(result).length, 1);
-    assertEquals(posts(result)[0].body.externalReference, baseRef(name));
-  });
-}
 Deno.test("manage-subscription: fidelidade fee POST uses billingType CREDIT_CARD", async () => {
   const result = await run("manage-subscription", { annual: true, body: { action: "cancel" } });
   assertEquals(result.status, 200);
   assertEquals(posts(result).length, 1);
   assertEquals(posts(result)[0].body.billingType, "CREDIT_CARD");
   assert(String(posts(result)[0].body.externalReference).startsWith("fidelidade:local-sub:"));
+});
+
+// ---------- P69b: agência — aumento só vale depois da cobrança proporcional paga ----------
+import { BLOCK_MESSAGES, MSG_COBRANCA_NAO_GERADA } from "../agency-manage-brand/messages.ts";
+const AG = "agency-manage-brand";
+const agDiag = (logs: string[]) => JSON.parse(logs.find((l) => l.startsWith("agency proration diagnostic:"))!.slice("agency proration diagnostic:".length));
+const puts = (r: { calls: { url: string; method: string; body: any }[] }) => r.calls.filter((c) => c.method === "PUT" && c.url.includes("/subscriptions/sub_test"));
+const patches = (r: { calls: { url: string; method: string; body: any }[] }, table: string) => r.calls.filter((c) => c.method === "PATCH" && c.url.includes(`/rest/v1/${table}`));
+const prorata = (days: number) => Math.round((497 * days / 30) * 100) / 100;
+const assertNothingApplied = (r: Awaited<ReturnType<typeof run>>) => {
+  assertEquals(posts(r).length, 0);
+  assertEquals(puts(r).length, 0);
+  // Única gravação permitida: a limpeza de reservas vencidas (só zera colunas pendentes).
+  const writes = r.calls.filter((c) => c.method === "PATCH");
+  assert(writes.every((w) => w.url.includes("/rest/v1/agency_brands") && Object.values(w.body).every((v) => v === null)), JSON.stringify(writes.map((w) => w.body)));
+};
+
+Deno.test(`${AG}: 10 days -> one CREDIT_CARD charge due today+3, pending only, no PUT`, async () => {
+  const r = await run(AG, { due: plusDays(10), subNextDue: plusDays(10) });
+  assertEquals(r.status, 200);
+  assertEquals([r.data.ok, r.data.mode, r.data.diferenca, r.data.dueDate], [true, "pending_payment", prorata(10), plusDays(3)]);
+  assertEquals(posts(r).length, 1);
+  const body = posts(r)[0].body;
+  assertEquals(body.billingType, "CREDIT_CARD");
+  assert(/^prorata:local-sub:agency:11111111-1111-4111-8111-111111111111:\d+$/.test(body.externalReference), body.externalReference);
+  assertEquals([body.value, body.dueDate], [prorata(10), plusDays(3)]);
+  assertEquals(puts(r).length, 0);
+  assertEquals(patches(r, "assinaturas").length, 0);
+  const brandWrites = patches(r, "agency_brands");
+  assert(brandWrites.length > 0);
+  for (const w of brandWrites) {
+    assert(!("plano" in w.body) && !("status" in w.body), JSON.stringify(w.body));
+    assert(Object.keys(w.body).every((k) => k.startsWith("upgrade_pendente_") || k === "upgrade_ultimo_payment_id"), JSON.stringify(w.body));
+  }
+  assert(brandWrites.some((w) => w.body.upgrade_pendente_payment_id === "pay_new"));
+});
+Deno.test(`${AG}: exactly 3 days -> charge due the day before the monthly due date`, async () => {
+  const r = await run(AG, { due: plusDays(3), subNextDue: plusDays(3) });
+  assertEquals([r.status, r.data.mode], [200, "pending_payment"]);
+  assertEquals(posts(r).length, 1);
+  assertEquals(posts(r)[0].body.dueDate, plusDays(2));
+  assertEquals(puts(r).length, 0);
+});
+Deno.test(`${AG}: 2 days -> included_now, PUT first then brand and subscription, no charge`, async () => {
+  const r = await run(AG, { due: plusDays(2), subNextDue: plusDays(2) });
+  assertEquals([r.status, r.data.mode], [200, "included_now"]);
+  assertEquals(posts(r).length, 0);
+  const iPut = r.calls.findIndex((c) => c.method === "PUT" && c.url.includes("/subscriptions/sub_test"));
+  const iBrand = r.calls.findIndex((c) => c.method === "PATCH" && c.url.includes("/rest/v1/agency_brands") && c.body.plano === "presenca");
+  const iSub = r.calls.findIndex((c) => c.method === "PATCH" && c.url.includes("/rest/v1/assinaturas"));
+  assert(iPut >= 0 && iBrand > iPut && iSub > iBrand, JSON.stringify([iPut, iBrand, iSub]));
+  assertEquals(r.calls[iPut].body.value, 994);
+});
+Deno.test(`${AG}: monthly PENDING due today -> included_now without charge`, async () => {
+  const r = await run(AG, { due: plusDays(0), subNextDue: plusDays(0) });
+  assertEquals([r.status, r.data.mode], [200, "included_now"]);
+  assertEquals(posts(r).length, 0);
+});
+Deno.test(`${AG}: OVERDUE monthly -> mensalidade_vencida, nothing written`, async () => {
+  const r = await run(AG, { due: plusDays(10), subNextDue: plusDays(10), overdue: true });
+  assertEquals(r.status, 200);
+  assertEquals([r.data.ok, r.data.reason, r.data.message], [false, "mensalidade_vencida", BLOCK_MESSAGES.mensalidade_vencida]);
+  assertNothingApplied(r);
+});
+Deno.test(`${AG}: pending lookup 503 -> pending_lookup_failed, nothing written`, async () => {
+  const r = await run(AG, { pendingFail: true });
+  assertEquals([r.status, r.data.ok, r.data.reason], [200, false, "pending_lookup_failed"]);
+  assertNothingApplied(r);
+});
+Deno.test(`${AG}: no next due and no pending -> no_next_due, nothing written`, async () => {
+  const r = await run(AG, { noNextDue: true, noPending: true });
+  assertEquals([r.status, r.data.ok, r.data.reason], [200, false, "no_next_due"]);
+  assertNothingApplied(r);
+});
+Deno.test(`${AG}: POST network failure -> 502, reservation released, plano/status never written, no PUT`, async () => {
+  const r = await run(AG, { due: plusDays(10), subNextDue: plusDays(10), postFail: true });
+  assertEquals(r.status, 502);
+  assertEquals(r.data.error, MSG_COBRANCA_NAO_GERADA);
+  assertEquals(puts(r).length, 0);
+  assertEquals(patches(r, "assinaturas").length, 0);
+  const brandWrites = patches(r, "agency_brands");
+  assert(brandWrites.every((w) => !("plano" in w.body) && !("status" in w.body)));
+  const iReserve = r.calls.findIndex((c) => c.method === "PATCH" && c.body?.upgrade_pendente_plano === "presenca");
+  const iPost = r.calls.findIndex((c) => c.method === "POST" && c.url.includes("/api/v3/payments"));
+  const iRelease = r.calls.findIndex((c, i) => i > iPost && c.method === "PATCH" && c.url.includes("/rest/v1/agency_brands") && c.body.upgrade_pendente_em === null);
+  assert(iReserve >= 0 && iPost > iReserve && iRelease > iPost, JSON.stringify([iReserve, iPost, iRelease]));
+});
+Deno.test(`${AG}: ciclo_contratado anual still uses the 30-day cycle`, async () => {
+  const r = await run(AG, { annual: true });
+  assertEquals([r.status, r.data.mode], [200, "pending_payment"]);
+  // O log novo não traz cycleDays; o teto de 30 dias restantes (vencimento em 2099) prova o ciclo de 30.
+  // 30 de 30 dias restantes: o proporcional é a diferença mensal inteira.
+  const d = agDiag(r.logs);
+  assertEquals([d.decision.daysLeft, r.data.diferenca], [30, d.delta]);
+});
+Deno.test(`${AG}: earliest future pending overrides advanced subscription nextDueDate`, async () => {
+  const r = await run(AG, { due: plusDays(10), subNextDue: plusDays(40) });
+  assertEquals(r.status, 200);
+  const d = agDiag(r.logs);
+  assertEquals([d.nextDue, d.decision.referenceDue, d.decision.daysLeft], [plusDays(40), plusDays(10), 10]);
+  assertEquals(r.data.diferenca, prorata(10));
 });
