@@ -4,7 +4,10 @@
 // contas individuais (não há linhas em agency_brands).
 // deno-lint-ignore-file no-explicit-any
 import { quoteAgency } from "./agency-pricing.ts";
-import { normalizeCiclo, type PlanoKey } from "./pricing.ts";
+import type { PlanoKey } from "./pricing.ts";
+
+/** Agências são só mensais (19/10 e 28/11): a promoção nunca usa o ciclo da linha. */
+const AGENCY_CICLO = "mensal" as const;
 
 export async function promoteAgencyIntent(supabase: any, userId: string, assinaturaId: string) {
   if (!userId) return;
@@ -23,8 +26,7 @@ export async function promoteAgencyIntent(supabase: any, userId: string, assinat
   }
   const priced = links.filter((l: any) => l.plano).map((l: any) => ({ brand_id: l.brand_id, plano: l.plano as PlanoKey }));
   if (priced.length === 0) return;
-  const { data: row } = await supabase.from("assinaturas").select("ciclo_contratado").eq("id", assinaturaId).maybeSingle();
-  const q = quoteAgency(priced, normalizeCiclo(row?.ciclo_contratado ?? "mensal"));
+  const q = quoteAgency(priced, AGENCY_CICLO);
   await supabase.from("assinaturas")
     .update({ valor_consolidado: q.total, desconto_volume_pct: q.discountPct }).eq("id", assinaturaId);
   console.log("[agency-promote]", userId, "marcas:", priced.length, "total:", q.total);

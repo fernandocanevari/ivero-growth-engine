@@ -1,5 +1,5 @@
 import { invalidateAccessCache } from "@/lib/access-cache";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Loader2, Percent } from "lucide-react";
@@ -13,8 +13,14 @@ import { useAccountType } from "@/hooks/useAccountType";
 import { useAgencyBrands } from "@/hooks/useAgencyBrands";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { quoteAgency, VOLUME_TIERS, type Ciclo } from "@/lib/agency-pricing";
-import { isPenaltyBlocked } from "@/lib/penalty";
-import { PenaltyBlockedNotice } from "@/components/PenaltyBlockedNotice";
+import { readFunctionErrorMessage } from "@/lib/function-error";
+import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
+import { AgencyBillingFrame } from "@/components/dashboard/AgencySubscriptionOverview";
+
+const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
+const ADD_BRAND_FALLBACK = "Não foi possível incluir a marca agora. Tente de novo em instantes.";
+/** Status em que a agência já tem assinatura para ver e pagar. */
+const SUBSCRIBED_STATUSES = ["trial", "ativo", "inadimplente"];
 
 const KEYS: PlanoSugerido[] = ["presenca", "influencia", "autoridade"];
 /** Agências contratam só no mensal no lançamento; quoteAgency segue aceitando "anual" para uso futuro. */
@@ -39,8 +45,8 @@ export default function AgencyBillingPage() {
   const { isAgency, isLoading: accountTypeLoading } = useAccountType();
   const [choice, setChoice] = useState<Record<string, PlanoSugerido>>({});
   const [busy, setBusy] = useState<string | null>(null);
-  // P26: multa pendente devolvida pelo create-checkout.
-  const [penaltyValor, setPenaltyValor] = useState<number | null>(null);
+  const reloadInvoicesRef = useRef<(() => void) | null>(null);
+  const subStatus = useSubscriptionStatus();
 
   const { data: sub } = useQuery({
     queryKey: ["agency-sub", userId],
@@ -70,6 +76,9 @@ export default function AgencyBillingPage() {
 
   const planosFor = (ids: string[]) => ids.map((id) => choice[id] ?? "presenca");
   const quote = useMemo(() => quoteAgency(planosFor(brands.map((b) => b.id)), AGENCY_CICLO), [brands, choice]); // eslint-disable-line react-hooks/exhaustive-deps
+  // P70: assinatura paga = só marcas já contratadas (o mesmo conjunto que o servidor cobra).
+  const contracted = useMemo(() => brands.filter((b) => !!b.plano), [brands]);
+  const contractedQuote = useMemo(() => quoteAgency(contracted.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [contracted]);
 
   const activate = async () => {
     setBusy("checkout");
@@ -85,17 +94,12 @@ export default function AgencyBillingPage() {
         },
       });
       invalidateAccessCache();
-      // P26: multa de cancelamento pendente — mensagem própria com "Pagar multa".
-      // Aviso fixo logo acima do botão de ativar, com "Pagar multa".
-      if (isPenaltyBlocked(data)) {
-        setPenaltyValor(Number(data.valor ?? 0));
-        setBusy(null);
-        return;
-      }
-      if (error || !data?.checkoutUrl) throw new Error(data?.error || error?.message || "Não foi possível abrir o pagamento.");
+      // Agência é só mensal: bloqueio de pendência anual nunca vira texto próprio aqui.
+      if (data?.ok === false && data?.reason === "multa_pendente") throw new Error(ACTIVATE_FALLBACK);
+      if (error || !data?.checkoutUrl) throw new Error(await readFunctionErrorMessage(error, data, ACTIVATE_FALLBACK));
       window.location.href = data.checkoutUrl;
     } catch (e) {
-      toast({ title: "Erro ao ativar", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "Erro ao ativar", description: (e as Error).message || ACTIVATE_FALLBACK, variant: "destructive" });
       setBusy(null);
     }
   };
@@ -106,7 +110,7 @@ export default function AgencyBillingPage() {
       const { data, error } = await supabase.functions.invoke("agency-manage-brand", {
         body: { action: "add_brand", brand_id: brandId, plano: choice[brandId] },
       });
-      if (error || !data?.ok) throw new Error(data?.message || data?.error || error?.message);
+      if (error || !data?.ok) throw new Error(await readFunctionErrorMessage(error, data, ADD_BRAND_FALLBACK));
       if (data.mode === "pending_payment") {
         // P69: a marca só entra depois do pagamento — nunca dizer que foi incluída.
         const url = data.invoiceUrl as string | null;
@@ -125,8 +129,9 @@ export default function AgencyBillingPage() {
       }
       qc.invalidateQueries({ queryKey: ["agency-brands"] });
       qc.invalidateQueries({ queryKey: ["agency-sub"] });
+      reloadInvoicesRef.current?.();
     } catch (e) {
-      toast({ title: "Não foi possível incluir", description: (e as Error).message, variant: "destructive" });
+      toast({ title: "Não foi possível incluir", description: (e as Error).message || ADD_BRAND_FALLBACK, variant: "destructive" });
     } finally {
       setBusy(null);
     }
@@ -140,6 +145,10 @@ export default function AgencyBillingPage() {
   const pending = brands.filter((b) => !b.plano);
   const semPlano = brands.filter((b) => !choice[b.id]);
   const motivoBloqueio = activateBlockReason({ brandsCount: brands.length, semPlano: semPlano.length, busy: busy === "checkout" });
+  const subscribed = !!sub && SUBSCRIBED_STATUSES.includes(subStatus.effectiveStatus);
+  const shownQuote = paid ? contractedQuote : quote;
+  const shownCount = paid ? contracted.length : brands.length;
+  const contractedValue = (id: string) => contractedQuote.values[contracted.findIndex((c) => c.id === id)] ?? 0;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -162,8 +171,11 @@ export default function AgencyBillingPage() {
         ))}
       </div>
 
+      {(() => {
+      const middle = (
+      <>
       <div className="rounded-xl border border-border bg-card divide-y divide-border">
-        {brands.map((b, i) => {
+        {brands.map((b) => {
           const locked = paid && !!b.plano;
           return (
             <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
@@ -175,7 +187,7 @@ export default function AgencyBillingPage() {
               </div>
               <div className="flex items-center gap-2">
                 {locked ? (
-                  <span className="text-sm font-semibold text-foreground">{formatBRL(quote.values[i])}</span>
+                  <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
                 ) : (
                   <>
                     <Select value={choice[b.id]} onValueChange={(v) => setChoice((p) => ({ ...p, [b.id]: v as PlanoSugerido }))}>
@@ -205,12 +217,11 @@ export default function AgencyBillingPage() {
       </div>
 
       <div className="rounded-xl border border-border bg-card p-5 space-y-2" data-testid="agency-quote">
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({brands.length} marcas)</span><span>{formatBRL(quote.subtotal)}</span></div>
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({quote.discountPct}%)</span><span>− {formatBRL(quote.discount)}</span></div>
-        <div className="flex justify-between font-semibold text-foreground pt-2 border-t border-border"><span>Total mensal</span><span>{formatBRL(quote.total)}</span></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({shownCount} marcas)</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span>− {formatBRL(shownQuote.discount)}</span></div>
+        <div className="flex justify-between font-semibold text-foreground pt-2 border-t border-border"><span>Total mensal</span><span>{formatBRL(shownQuote.total)}</span></div>
         {!paid && (
           <>
-            {penaltyValor !== null && <PenaltyBlockedNotice valor={penaltyValor} className="mt-3" />}
             <Button variant="hero" className="w-full mt-3" disabled={!!motivoBloqueio} onClick={activate}>
               {busy === "checkout" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Ativar assinatura da agência"}
             </Button>
@@ -223,6 +234,30 @@ export default function AgencyBillingPage() {
           <p className="text-xs text-muted-foreground pt-2">Todas as marcas estão na assinatura.</p>
         )}
       </div>
+      </>
+      );
+      if (!subscribed) return middle;
+      return (
+        <AgencyBillingFrame
+          effectiveStatus={subStatus.effectiveStatus}
+          plano={subStatus.plano}
+          trialEndsAt={subStatus.trialEndsAt}
+          carenciaAte={subStatus.carenciaAte}
+          isPaid={subStatus.isPaid}
+          statusLoading={subStatus.isLoading}
+          brandsCount={contracted.length}
+          valorTotal={sub?.valor_consolidado ?? null}
+          descontoPct={sub?.desconto_volume_pct ?? null}
+          reloadRef={reloadInvoicesRef}
+          onCardUpdated={() => {
+            qc.invalidateQueries({ queryKey: ["agency-brands"] });
+            qc.invalidateQueries({ queryKey: ["agency-sub"] });
+          }}
+        >
+          {middle}
+        </AgencyBillingFrame>
+      );
+      })()}
     </div>
   );
 }

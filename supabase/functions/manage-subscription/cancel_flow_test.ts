@@ -565,3 +565,76 @@ Deno.test("INVOICE-HISTORY 6) trial sem ids não faz nenhuma chamada ao Asaas", 
   assertEquals(r.data.invoices, []);
   assertEquals(r.asaasCalls.length, 0);
 });
+
+// P70 — cobranças proporcionais da agência no histórico (nunca next/overdue).
+const BRAND = "aaaaaaaa-bbbb-4ccc-8ddd-eeeeeeeeeeee";
+const agencyRef = (ts = 1764000000) => `prorata:${HID}:agency:${BRAND}:${ts}`;
+const ADD_DESC = "Ivero — marca adicionada à agência (5 dia(s) restantes do ciclo)";
+const RAISE_DESC = "Ivero — plano maior para marca da agência (5 dia(s) restantes do ciclo)";
+
+Deno.test("P70 list_invoices: proporcional da agência entra com agencyLabel e kind difference", async () => {
+  const r = await call("list_invoices", { id: HID, status: "ativo", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [pay("pay_next", "PENDING", { dueDate: "2099-12-10", value: 994 })] },
+    customerPayments: [
+      pay("pay_add", "RECEIVED", { externalReference: agencyRef(), description: ADD_DESC, value: 82.83, paymentDate: "2026-11-20" }),
+      pay("pay_up", "CONFIRMED", { externalReference: agencyRef(1764000001), description: RAISE_DESC, value: 66.67, paymentDate: "2026-11-21" }),
+    ],
+  });
+  assertEquals(r.status, 200);
+  const byId = Object.fromEntries((r.data.invoices as any[]).map((i) => [i.id, i]));
+  assertEquals(byId.pay_add.kind, "difference");
+  assertEquals(byId.pay_add.agencyLabel, "Marca adicionada");
+  assertEquals(byId.pay_up.kind, "difference");
+  assertEquals(byId.pay_up.agencyLabel, "Plano da marca alterado");
+  assertEquals("agencyLabel" in byId.pay_next, false);
+  assertEquals(r.data.next.id, "pay_next");
+});
+
+Deno.test("P70 list_invoices: proporcional PENDING da agência nunca vira next", async () => {
+  const r = await call("list_invoices", { id: HID, status: "ativo", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [pay("pay_next", "PENDING", { dueDate: "2099-12-10", value: 994 })] },
+    customerPayments: [pay("pay_add", "PENDING", { externalReference: agencyRef(), description: ADD_DESC, value: 82.83, dueDate: "2026-01-02" })],
+  });
+  assertEquals(ids(r).includes("pay_add"), true);
+  assertEquals(r.data.next.id, "pay_next");
+  assertEquals(r.data.overdue, null);
+});
+
+Deno.test("P70 list_invoices: proporcional OVERDUE da agência nunca vira overdue", async () => {
+  const r = await call("list_invoices", { id: HID, status: "ativo", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [pay("pay_ok", "CONFIRMED", { dueDate: "2026-11-10" })] },
+    customerPayments: [pay("pay_add", "OVERDUE", { externalReference: agencyRef(), description: ADD_DESC, value: 82.83, dueDate: "2026-11-01" })],
+  });
+  assertEquals(ids(r).includes("pay_add"), true);
+  assertEquals(r.data.overdue, null);
+  assertEquals(r.data.next?.id === "pay_add", false);
+});
+
+Deno.test("P70 list_invoices: mensal vencida continua sendo o overdue com proporcional vencido ao lado", async () => {
+  const r = await call("list_invoices", { id: HID, status: "inadimplente", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [pay("pay_late", "OVERDUE", { dueDate: "2026-11-10", value: 994 })] },
+    customerPayments: [pay("pay_add", "OVERDUE", { externalReference: agencyRef(), description: ADD_DESC, value: 82.83, dueDate: "2026-11-01" })],
+  });
+  assertEquals(r.data.overdue.id, "pay_late");
+});
+
+Deno.test("P70 list_invoices: ref de agência só casa no formato exato desta assinatura", async () => {
+  const r = await call("list_invoices", { id: HID, status: "ativo", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [] },
+    customerPayments: [
+      pay("pay_nots", "RECEIVED", { externalReference: `prorata:${HID}:agency:${BRAND}`, description: ADD_DESC }),
+      pay("pay_other", "RECEIVED", { externalReference: `prorata:${OTHER_HID}:agency:${BRAND}:1764000000`, description: ADD_DESC }),
+      pay("pay_tail", "RECEIVED", { externalReference: `${agencyRef()}:x`, description: ADD_DESC }),
+    ],
+  });
+  assertEquals(ids(r), []);
+});
+
+Deno.test("P70 list_invoices: diferença individual segue sem agencyLabel", async () => {
+  const r = await call("list_invoices", { id: HID, status: "ativo", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [] },
+    customerPayments: [pay("pay_dif", "RECEIVED", { externalReference: `prorata:${HID}:autoridade:1764000000000`, value: 480, paymentDate: "2026-11-20" })],
+  });
+  assertEquals(Object.keys(r.data.invoices[0]).sort(), ["billingType", "dueDate", "id", "invoiceUrl", "kind", "receiptUrl", "status", "value"]);
+  assertEquals(r.data.invoices[0].kind, "difference");
+});

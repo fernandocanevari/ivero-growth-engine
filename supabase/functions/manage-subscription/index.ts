@@ -1221,6 +1221,11 @@ Deno.serve(async (req) => {
       const m = ref.match(/^prorata:([0-9a-f-]{36}):(presenca|influencia|autoridade)(?::\d+)?$/);
       return !!m && m[1] === assinaturaIdForList;
     };
+    // P70: cobrança proporcional da agência (agency-manage-brand), fixada nesta assinatura.
+    const isAgencyDifferenceRef = (ref: string) => {
+      const m = ref.match(/^prorata:([0-9a-f-]{36}):agency:[0-9a-f-]{36}:\d+$/);
+      return !!m && m[1] === assinaturaIdForList;
+    };
     try {
       const customerIds = await customerIdsForUser(fetchAsaas, storedCustomerForList, await accountEmail());
       for (const customerId of customerIds) {
@@ -1232,7 +1237,7 @@ Deno.serve(async (req) => {
           }
           for (const p of res.json!.data as any[]) {
             const ref = String(p?.externalReference ?? "");
-            if (isPenaltyRef(ref) || isDifferenceRef(ref)) extraRows.push(p);
+            if (isPenaltyRef(ref) || isDifferenceRef(ref) || isAgencyDifferenceRef(ref)) extraRows.push(p);
           }
         } catch (err) {
           console.error("list_invoices one-off error:", err instanceof Error ? err.message : String(err));
@@ -1244,8 +1249,12 @@ Deno.serve(async (req) => {
     const kindOf = (p: any): "monthly" | "difference" | "penalty" => {
       const ref = String(p?.externalReference ?? "");
       if (isPenaltyRef(ref)) return "penalty";
-      if (isDifferenceRef(ref)) return "difference";
+      if (isDifferenceRef(ref) || isAgencyDifferenceRef(ref)) return "difference";
       return "monthly";
+    };
+    const agencyLabelOf = (p: any): string | null => {
+      if (!isAgencyDifferenceRef(String(p?.externalReference ?? ""))) return null;
+      return String(p?.description ?? "").startsWith("Ivero — marca adicionada") ? "Marca adicionada" : "Plano da marca alterado";
     };
     const toInvoice = (p: any) => ({
       id: p.id as string,
@@ -1256,6 +1265,7 @@ Deno.serve(async (req) => {
       receiptUrl: (p.transactionReceiptUrl ?? null) as string | null,
       billingType: (p.billingType ?? null) as string | null,
       kind: kindOf(p),
+      ...(agencyLabelOf(p) ? { agencyLabel: agencyLabelOf(p) as string } : {}),
     });
     const seen = new Set<string>();
     const invoices = [...rows, ...extraRows]

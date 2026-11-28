@@ -17,6 +17,8 @@ export interface BillingInvoice {
   billingType: string | null;
   /** Tipo da cobrança no histórico; ausente = "monthly". */
   kind?: "monthly" | "difference" | "penalty";
+  /** P70: rótulo da cobrança proporcional da agência (só nessas cobranças). */
+  agencyLabel?: string;
   scheduled?: boolean;
 }
 

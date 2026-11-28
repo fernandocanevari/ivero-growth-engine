@@ -126,7 +126,10 @@ describe("aviso fixo de multa pendente (sem toast)", () => {
     const ativar = await screen.findByRole("button", { name: "Ativar assinatura da agência" });
     await waitFor(() => expect(ativar).not.toBeDisabled());
     fireEvent.click(ativar);
-    await expectFixedNotice();
+    // P70: agência é só mensal — nunca o aviso de pendência; toast genérico.
+    const { toast } = await import("@/hooks/use-toast");
+    await waitFor(() => expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "Não foi possível abrir o pagamento agora. Tente de novo em instantes." })));
+    expect(screen.queryByTestId("penalty-blocked-notice")).toBeNull();
   });
 
   it("'Pagar multa' usa o fluxo existente (pay_penalty) e abre a fatura", async () => {
