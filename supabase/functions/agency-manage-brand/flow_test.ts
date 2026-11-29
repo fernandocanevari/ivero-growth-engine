@@ -239,8 +239,10 @@ Deno.test("P69 8) change_brand_plan: maior → pendente; menor → PUT e banco s
   assertEquals([r2.status, r2.body.ok], [200, true]);
   assertEquals(down.w.calls.find((c) => c.method === "PUT")!.body.value, 994);
   assertEquals(down.methods().includes("POST"), false);
-  assertEquals(linkB(down.w).plano, "presenca");
-  assertEquals(down.w.subPatches, [{ plano: "presenca", valor_consolidado: 994, desconto_volume_pct: 0 }]);
+  assertEquals(linkB(down.w).plano, "autoridade");
+  assertEquals([linkB(down.w).plano_agendado, linkB(down.w).plano_agendado_em], ["presenca", "2026-11-20"]);
+  assertEquals(r2.body.mode, "lowered_scheduled");
+  assertEquals(down.w.subPatches, [{ valor_consolidado: 994, desconto_volume_pct: 0 }]);
   const same = world({ links: [{ id: "L-A", brand_id: A, plano: "presenca", status: "ativo" }, { id: "L-B", brand_id: B, plano: "presenca", status: "ativo" }] });
   assertEquals((await same.run("change_brand_plan", B, "presenca")).status, 400);
 });
@@ -256,7 +258,9 @@ Deno.test("P69 9) remove_brand com pedido pendente remove a cobrança antes do P
   assertEquals(m, ["DELETE", "PUT"]);
   assertEquals(w.calls.find((c) => c.method === "DELETE")!.path, "/payments/pay_b");
   const b = linkB(w);
-  assertEquals([b.status, b.upgrade_pendente_payment_id, b.upgrade_ultimo_payment_id], ["removido", null, "pay_b"]);
+  assertEquals([b.status, b.upgrade_pendente_payment_id, b.upgrade_ultimo_payment_id], ["ativo", null, "pay_b"]);
+  assertEquals(b.saida_agendada_em, "2026-11-20");
+  assertEquals(r.body.mode, "scheduled");
 });
 
 Deno.test("P69 B4) quote inclui a marca pedida no 'depois'", async () => {

@@ -1,4 +1,5 @@
 - [x] Preservar histórico do trial e impedir checkouts duplicados.
+- [x] P78: protect schedule fields, implement agency paid-cycle scheduling/keep/turnover, test and report preserved individual flows.
 - [x] Corrigir vínculo exato do webhook e fallback único da reconciliação.
 - [x] Executar testes, publicar três funções e registrar janela de publicação/hashes.
 - [x] Resetar somente agencia01/Bimbo e conferir os valores gravados.

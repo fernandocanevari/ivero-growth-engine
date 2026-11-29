@@ -10,7 +10,7 @@ import { CLEAR_AGENCY_PENDING, runAgencyAction, type AgencyStore, type AsaasCall
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const LINK_COLS = "id, brand_id, plano, status, upgrade_pendente_plano, upgrade_pendente_payment_id, upgrade_pendente_em";
+const LINK_COLS = "id, brand_id, plano, status, upgrade_pendente_plano, upgrade_pendente_payment_id, upgrade_pendente_em, saida_agendada_em, plano_agendado, plano_agendado_em";
 
 export function supabaseAgencyStore(db: SupabaseClient): AgencyStore {
   const rows = (r: { data: unknown; error: { message: string; code?: string } | null }) =>

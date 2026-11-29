@@ -173,8 +173,11 @@ export type Database = {
           created_at: string
           id: string
           plano: string | null
+          plano_agendado: string | null
+          plano_agendado_em: string | null
           plano_pretendido: string | null
           removed_at: string | null
+          saida_agendada_em: string | null
           status: string
           updated_at: string
           upgrade_pendente_diferenca: number | null
@@ -191,8 +194,11 @@ export type Database = {
           created_at?: string
           id?: string
           plano?: string | null
+          plano_agendado?: string | null
+          plano_agendado_em?: string | null
           plano_pretendido?: string | null
           removed_at?: string | null
+          saida_agendada_em?: string | null
           status?: string
           updated_at?: string
           upgrade_pendente_diferenca?: number | null
@@ -209,8 +215,11 @@ export type Database = {
           created_at?: string
           id?: string
           plano?: string | null
+          plano_agendado?: string | null
+          plano_agendado_em?: string | null
           plano_pretendido?: string | null
           removed_at?: string | null
+          saida_agendada_em?: string | null
           status?: string
           updated_at?: string
           upgrade_pendente_diferenca?: number | null

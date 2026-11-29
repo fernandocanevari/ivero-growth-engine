@@ -6,6 +6,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { asaasApiKey, asaasBaseUrl } from "../_shared/asaas.ts";
 import { quoteAgency, highestPlan } from "../_shared/agency-pricing.ts";
 import { type PlanoKey } from "../_shared/pricing.ts";
+import { billingBrands, accessBrands, type Link } from "../_shared/agency-schedule.ts";
 
 export const AGENCY_UPGRADE_REF_RE = /^prorata:[0-9a-f-]{36}:agency:[0-9a-f-]{36}(?::\d+)?$/i;
 export const AGENCY_UPGRADE_EVENTS = new Set(["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_DELETED"]);
@@ -21,7 +22,7 @@ export interface PendingLink { id: string; agency_user_id: string; brand_id: str
 type Res = { error?: string | null; rows?: number };
 export interface AgencyWebhookStore {
   findPending(paymentId: string): Promise<{ data: PendingLink | null; error?: string | null }>;
-  activeLinks(agencyId: string): Promise<{ brand_id: string; plano: string | null; status: string }[]>;
+  activeLinks(agencyId: string): Promise<Link[]>;
   subscription(agencyId: string): Promise<{ id: string; status?: string | null; ciclo_contratado: string | null; asaas_subscription_id: string | null } | null>;
   /** UPDATE ... WHERE id AND upgrade_pendente_payment_id = paymentId. */
   updateLinkIfPending(linkId: string, paymentId: string, patch: Record<string, unknown>): Promise<Res>;
@@ -66,10 +67,11 @@ export async function handleAgencyUpgradePayment(
     if (!asaas) return permanent("chave_asaas_ausente");
 
     // Total novo calculado do BANCO agora (marcas ativas com plano + esta marca no plano pedido).
-    const brands = (await store.activeLinks(link.agency_user_id))
-      .filter((l) => l.status === "ativo" && l.plano && l.brand_id !== link.brand_id)
-      .map((l) => ({ brand_id: l.brand_id, plano: l.plano as PlanoKey }));
+    const links = (await store.activeLinks(link.agency_user_id)).filter((l) => l.brand_id !== link.brand_id);
+    const brands = billingBrands(links);
     brands.push({ brand_id: link.brand_id, plano: link.upgrade_pendente_plano as PlanoKey });
+    const access = accessBrands(links);
+    access.push({ brand_id: link.brand_id, plano: link.upgrade_pendente_plano as PlanoKey });
     const quote = quoteAgency(brands, "mensal") /* agência é só mensal */;
     const subPath = `/subscriptions/${encodeURIComponent(sub.asaas_subscription_id)}`;
 
@@ -107,7 +109,7 @@ export async function handleAgencyUpgradePayment(
       return { status: 200, body: { received: true, ignored: "already_applied" } };
     }
     const s = await store.updateSubscription(sub.id, {
-      plano: highestPlan(brands.map((b) => b.plano)), valor_consolidado: quote.total, desconto_volume_pct: quote.discountPct,
+      plano: highestPlan(access.map((b) => b.plano)), valor_consolidado: quote.total, desconto_volume_pct: quote.discountPct,
     });
     if (s.error || !s.rows) {
       // A marca já foi promovida e o Asaas já cobra o total: reenvio não casaria mais.
@@ -145,7 +147,7 @@ export function supabaseAgencyWebhookStore(db: SupabaseClient): AgencyWebhookSto
       return { data: data as PendingLink | null, error: error?.message ?? null };
     },
     async activeLinks(agencyId) {
-      const { data } = await db.from("agency_brands").select("brand_id, plano, status").eq("agency_user_id", agencyId).eq("status", "ativo");
+      const { data } = await db.from("agency_brands").select("brand_id, plano, status, saida_agendada_em, plano_agendado, plano_agendado_em").eq("agency_user_id", agencyId).eq("status", "ativo");
       return (data ?? []) as never;
     },
     async subscription(agencyId) {

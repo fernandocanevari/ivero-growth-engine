@@ -8,6 +8,7 @@ import { closeStaleUpgrade, handleUpgradePayment, parseUpgradeRef, UPGRADE_EVENT
 import { FIDELIDADE_EVENTS, handleFidelidadePayment, parseFidelidadeRef } from "./fidelidade-payment.ts";
 import { AGENCY_UPGRADE_EVENTS, fetchAgencyAsaas, handleAgencyUpgradePayment, isAgencyUpgradeRef, supabaseAgencyWebhookStore } from "./agency-upgrade-payment.ts";
 import { accessEndFromDueDate } from "../_shared/dates.ts";
+import { handleAgencyCycleTurnover, supabaseAgencyTurnoverStore } from "./agency-cycle-turnover.ts";
 import { bindCheckoutIds, boundElsewhereIn, discoverCheckoutBinding } from "../_shared/checkout-binding.ts";
 import {
   asaasDay, decideWebhookEvent, isOneOffPayment, onOrAfterCheckoutDay, paymentProofDay, payloadKeys, type AsaasPayment,
@@ -504,6 +505,11 @@ Deno.serve(async (req) => {
         console.log("[asaas-webhook] Ignored event:", event);
     }
 
+    try {
+      await handleAgencyCycleTurnover(supabaseAgencyTurnoverStore(supabase), fetchAgencyAsaas(), event, p);
+    } catch (error) {
+      console.error("ALERTA agência: virada de ciclo não aplicada", JSON.stringify({ paymentId: p.id, subscriptionId: paymentSubId, error: String(error) }));
+    }
     return json(200, { received: true });
   } catch (err) {
     console.error("[asaas-webhook] Unexpected error:", err);

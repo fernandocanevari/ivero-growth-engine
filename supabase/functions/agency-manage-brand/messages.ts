@@ -7,6 +7,8 @@ export const MSG_PEDIDO_NAO_REGISTRADO = "Não foi possível registrar o pedido.
 export const MSG_ASSINATURA_NAO_ATUALIZADA = "Não foi possível atualizar a assinatura agora. Nada foi alterado. Tente de novo em instantes.";
 
 export const BLOCK_MESSAGES: Record<string, string> = {
+  marca_saindo: "Esta marca já está marcada para sair no fim do ciclo. Se quiser ficar com ela, use “Manter marca”.",
+  mudanca_agendada: "Esta marca já tem uma mudança de plano marcada para o fim do ciclo. Use “Manter marca” para desfazê-la e depois escolha o novo plano.",
   mensalidade_vencida: MSG_MENSALIDADE_VENCIDA,
   no_next_due: MSG_NAO_CALCULADO,
   pending_lookup_failed: MSG_NAO_CALCULADO,

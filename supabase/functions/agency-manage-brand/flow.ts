@@ -5,6 +5,7 @@
 // hoje) a marca entra na hora, sem cobrança (B1-IMMEDIATE).
 import { type PlanoKey } from "../_shared/pricing.ts";
 import { quoteAgency, highestPlan } from "../_shared/agency-pricing.ts";
+import { billingBrands, accessBrands } from "../_shared/agency-schedule.ts";
 import { decideProration, listProrationPayments, prorationDay, type ProrationPayment } from "../_shared/proration.ts";
 import { UPGRADE_DUE_DAYS, UPGRADE_RESERVA_MS } from "../_shared/upgrade-window.ts";
 import {
@@ -34,6 +35,9 @@ export interface LinkRow {
   brand_id: string;
   plano: string | null;
   status: string;
+  saida_agendada_em?: string | null;
+  plano_agendado?: string | null;
+  plano_agendado_em?: string | null;
   upgrade_pendente_plano?: string | null;
   upgrade_pendente_payment_id?: string | null;
   upgrade_pendente_em?: string | null;
@@ -94,7 +98,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   const { store } = deps;
   const { userId, action, brandId } = input;
   const plano = input.plano as PlanoKey | undefined;
-  if (!["add_brand", "remove_brand", "quote", "change_brand_plan"].includes(action)) return out(400, { error: "action inválida" });
+  if (!["add_brand", "remove_brand", "quote", "change_brand_plan", "keep_brand"].includes(action)) return out(400, { error: "action inválida" });
   if (action !== "quote" && !/^[0-9a-f-]{36}$/i.test(brandId)) return out(400, { error: "brand_id inválido" });
   if ((action === "add_brand" || action === "change_brand_plan") && (!plano || !PLANOS.includes(plano))) return out(400, { error: "plano inválido" });
 
@@ -108,10 +112,14 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   if (sub?.ciclo_contratado === "anual") {
     console.warn("agency-manage-brand: assinatura de agência com ciclo anual (inesperado, mantido)", JSON.stringify({ userId, assinaturaId: sub.id }));
   }
-  const current = links.filter((l) => l.status === "ativo" && l.plano).map((l) => ({ brand_id: l.brand_id, plano: l.plano as PlanoKey }));
+  const current = billingBrands(links);
   let next = current.filter((b) => b.brand_id !== brandId);
   if (action === "add_brand" || action === "change_brand_plan" || (action === "quote" && plano && PLANOS.includes(plano) && brandId)) {
-    next = [...next, { brand_id: brandId, plano: plano! }];
+    if (plano) next = [...next, { brand_id: brandId, plano }];
+  }
+  if (action === "keep_brand") {
+    next = billingBrands(links.map((l) => l.brand_id === brandId
+      ? { ...l, saida_agendada_em: null, plano_agendado: null, plano_agendado_em: null } : l));
   }
   const before = quoteAgency(current, ciclo);
   const after = quoteAgency(next, ciclo);
@@ -120,13 +128,21 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   if (!sub || sub.status !== "ativo" || !sub.asaas_subscription_id) {
     return out(409, { error: "sem_assinatura_ativa", message: "Ative a assinatura da agência para incluir marcas." });
   }
-  const t = target!;
+  if (!target) return out(404, { error: "Marca não pertence à agência." });
+  const t = target;
   const inSubscription = t.status === "ativo" && !!t.plano;
   if (action === "add_brand" && inSubscription) return out(400, { error: "Marca já está na assinatura. Use a troca de plano." });
   if (action === "change_brand_plan") {
     if (!inSubscription) return out(400, { error: "Marca fora da assinatura. Use Incluir." });
+    if (t.saida_agendada_em) return blocked("marca_saindo");
+    if (t.plano_agendado) {
+      if (plano === t.plano_agendado) return out(200, { ok: true, mode: "lowered_scheduled", already: true, brandId, plano: t.plano, planoAgendado: t.plano_agendado, efetivoEm: t.plano_agendado_em, after });
+      return blocked("mudanca_agendada");
+    }
     if (t.plano === plano) return out(400, { error: "A marca já está nesse plano." });
   }
+  if (action === "remove_brand" && t.saida_agendada_em) return out(200, { ok: true, mode: "scheduled", already: true, saidaEm: t.saida_agendada_em, before, after });
+  if (action === "keep_brand" && (!inSubscription || (!t.saida_agendada_em && !t.plano_agendado))) return out(400, { error: "Não há nada agendado para esta marca." });
   if (action === "remove_brand" && next.length === 0) {
     return out(400, { error: "A agência precisa manter ao menos 1 marca. Para encerrar, cancele a assinatura." });
   }
@@ -145,9 +161,33 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
     } catch (e) { console.error("agency-manage-brand PUT erro", (e as Error).message); return false; }
   };
   const writeSubscription = async () => store.updateSubscription(sub.id, {
-    plano: highestPlan(next.map((b) => b.plano)), valor_consolidado: after.total, desconto_volume_pct: after.discountPct,
+    plano: highestPlan(accessBrands(links.map((l) => l.brand_id !== brandId ? l : action === "remove_brand"
+      ? { ...l, status: "removido" } : { ...l, plano: plano ?? l.plano, status: "ativo" })).map((b) => b.plano)),
+    valor_consolidado: after.total, desconto_volume_pct: after.discountPct,
   });
   const failed = (r: Res) => !!r.error || r.rows === 0;
+  const writeScheduledSubscription = () => store.updateSubscription(sub.id, {
+    valor_consolidado: after.total, desconto_volume_pct: after.discountPct,
+  });
+  // Read the same monthly payment lists as increases; delta=1 only inspects the cycle.
+  const paidCycle = async (cur: Record<string, any> | null): Promise<{ referenceDue: string | null; blocked?: string }> => {
+    if (!inSubscription) return { referenceDue: null };
+    try {
+      const pending = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=PENDING`);
+      const overdue = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=OVERDUE`);
+      const d = decideProration({ delta: 1, nextDueDate: cur?.nextDueDate ?? null, pendingPayments: pending, today: deps.now(), cycleDays: AGENCY_CYCLE_DAYS });
+      return { referenceDue: d.currentCycleUnpaid || overdue.some((p) => String(p.status ?? "OVERDUE").toUpperCase() === "OVERDUE") ? null : d.referenceDue };
+    } catch { return { referenceDue: null, blocked: "pending_lookup_failed" }; }
+  };
+
+  if (action === "keep_brand") {
+    if (!(await put())) return out(502, { error: MSG_ASSINATURA_NAO_ATUALIZADA });
+    const l = await store.updateLink(t.id, { saida_agendada_em: null, plano_agendado: null, plano_agendado_em: null });
+    const s = failed(l) ? l : await writeScheduledSubscription();
+    if (failed(l) || failed(s)) return out(500, { error: MSG_PEDIDO_NAO_REGISTRADO });
+    console.log("agency-manage-brand keep_brand", JSON.stringify({ userId, brandId, referenceDue: t.saida_agendada_em ?? t.plano_agendado_em, old: before.total, new: after.total }));
+    return out(200, { ok: true, mode: "kept", brandId, after });
+  }
 
   // ---------- remove_brand ----------
   if (action === "remove_brand") {
@@ -164,14 +204,22 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
       const c = await store.clearPending(t.id, pid);
       if (c.error) return out(500, { error: MSG_PEDIDO_NAO_REGISTRADO });
     }
+    const cycle = await paidCycle(cur.json);
+    if (cycle.blocked) return blocked(cycle.blocked);
     if (!(await put())) return out(502, { error: MSG_ASSINATURA_NAO_ATUALIZADA });
-    const l = await store.updateLink(t.id, { status: "removido" });
-    const s = failed(l) ? l : await writeSubscription();
+    const l = await store.updateLink(t.id, cycle.referenceDue
+      ? { saida_agendada_em: cycle.referenceDue, plano_agendado: null, plano_agendado_em: null }
+      : { status: "removido" });
+    const s = failed(l) ? l : cycle.referenceDue ? await writeScheduledSubscription() : await writeSubscription();
     if (failed(l) || failed(s)) {
       console.error("ALERTA agência: marca não gravada após PUT", JSON.stringify({ userId, brandId, linkId: t.id, assinaturaId: sub.id, error: l.error ?? s.error ?? "0 linhas" }));
       return out(500, { error: "Não foi possível concluir a remoção. Já fomos avisados." });
     }
     console.log("agency-manage-brand remove_brand", userId, brandId, "old:", cur.json?.value, "new:", after.total);
+    if (cycle.referenceDue) {
+      console.log("agency-manage-brand scheduled", JSON.stringify({ userId, brandId, referenceDue: cycle.referenceDue, old: before.total, new: after.total }));
+      return out(200, { ok: true, mode: "scheduled", saidaEm: cycle.referenceDue, before, after, proRata: null });
+    }
     return out(200, { ok: true, before, after, proRata: null });
   }
 
@@ -191,7 +239,19 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   };
 
   // ---------- change_brand_plan para plano menor: sem crédito nem cobrança ----------
-  if (action === "change_brand_plan" && (PLAN_RANK[plano!] ?? 0) < (PLAN_RANK[t.plano!] ?? 0)) {
+  if (action === "change_brand_plan" && (PLAN_RANK[plano ?? ""] ?? 0) < (PLAN_RANK[t.plano ?? ""] ?? 0)) {
+    const cur = await call(`/subscriptions/${subId}`);
+    if (!cur.ok) return blocked("pending_lookup_failed");
+    const cycle = await paidCycle(cur.json);
+    if (cycle.blocked) return blocked(cycle.blocked);
+    if (cycle.referenceDue) {
+      if (!(await put())) return out(502, { error: MSG_ASSINATURA_NAO_ATUALIZADA });
+      const l = await store.updateLink(t.id, { plano_agendado: plano, plano_agendado_em: cycle.referenceDue });
+      const s = failed(l) ? l : await writeScheduledSubscription();
+      if (failed(l) || failed(s)) return out(500, { error: MSG_PEDIDO_NAO_REGISTRADO });
+      console.log("agency-manage-brand lowered_scheduled", JSON.stringify({ userId, brandId, referenceDue: cycle.referenceDue, old: before.total, new: after.total }));
+      return out(200, { ok: true, mode: "lowered_scheduled", brandId, plano: t.plano, planoAgendado: plano, efetivoEm: cycle.referenceDue, after });
+    }
     return applyNow("lowered", null);
   }
 
