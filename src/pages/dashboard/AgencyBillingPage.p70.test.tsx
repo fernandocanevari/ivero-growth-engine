@@ -72,3 +72,37 @@ describe("AgencyBillingPage P70", () => {
     expect(document.body.textContent ?? "").not.toMatch(/multa/i);
   });
 });
+
+describe("AgencyBillingPage P70b: blocos só com assinatura real no Asaas", () => {
+  const row = (st: string, subId: string | null) => ({ status: st, ciclo_contratado: "mensal", asaas_subscription_id: subId, valor_consolidado: subId ? 497 : null, desconto_volume_pct: 0 });
+  const st = (eff: string) => ({ effectiveStatus: eff, isLoading: false, isPaid: eff === "ativo", plano: null, trialEndsAt: "2026-12-05T00:00:00Z", carenciaAte: null });
+
+  it("trial SEM asaas_subscription_id: sem blocos, sem 'Teste grátis', sem list_invoices, sem 'multa'", async () => {
+    subRow = row("trial", null);
+    status = st("trial");
+    brands = [brand("b1", null)];
+    renderPage();
+    expect(await screen.findByRole("button", { name: "Ativar assinatura da agência" })).toBeInTheDocument();
+    expect(screen.queryByTestId("agency-current-card")).toBeNull();
+    expect(screen.queryByTestId("agency-next-charge")).toBeNull();
+    expect(screen.queryByTestId("agency-invoice-history")).toBeNull();
+    expect(screen.queryByText("Teste grátis")).toBeNull();
+    expect(screen.queryByRole("button", { name: "Atualizar cartão" })).toBeNull();
+    expect(invoke).not.toHaveBeenCalled();
+    expect(document.body.textContent ?? "").not.toMatch(/multa/i);
+  });
+
+  for (const eff of ["trial", "ativo", "inadimplente"]) {
+    it(`${eff} COM asaas_subscription_id: blocos exibidos, sem 'multa'`, async () => {
+      subRow = row(eff, "sub_1");
+      status = st(eff);
+      brands = [brand("b1", "presenca")];
+      renderPage();
+      expect(await screen.findByTestId("agency-current-card")).toBeInTheDocument();
+      expect(screen.getByTestId("agency-next-charge")).toBeInTheDocument();
+      expect(await screen.findByTestId("agency-invoice-history")).toBeInTheDocument();
+      expect(invoke.mock.calls.some((c) => c[0] === "manage-subscription")).toBe(true);
+      expect(document.body.textContent ?? "").not.toMatch(/multa/i);
+    });
+  }
+});

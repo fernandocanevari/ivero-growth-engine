@@ -145,7 +145,7 @@ export default function AgencyBillingPage() {
   const pending = brands.filter((b) => !b.plano);
   const semPlano = brands.filter((b) => !choice[b.id]);
   const motivoBloqueio = activateBlockReason({ brandsCount: brands.length, semPlano: semPlano.length, busy: busy === "checkout" });
-  const subscribed = !!sub && SUBSCRIBED_STATUSES.includes(subStatus.effectiveStatus);
+  const subscribed = !!sub?.asaas_subscription_id && SUBSCRIBED_STATUSES.includes(subStatus.effectiveStatus);
   const shownQuote = paid ? contractedQuote : quote;
   const shownCount = paid ? contracted.length : brands.length;
   const contractedValue = (id: string) => contractedQuote.values[contracted.findIndex((c) => c.id === id)] ?? 0;
