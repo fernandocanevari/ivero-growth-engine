@@ -202,6 +202,9 @@ export default function AgencyBillingPage() {
                 {locked ? (
                   <>
                     <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
+                    {b.pendente && (
+                      <span className="text-xs font-medium text-muted-foreground whitespace-nowrap" data-testid="agency-pending-label">Aguardando pagamento</span>
+                    )}
                     {!b.pendente && (
                       <AgencyBrandManage
                         brand={{ id: b.id, name: b.brand_name, plano: b.plano as PlanoSugerido }}

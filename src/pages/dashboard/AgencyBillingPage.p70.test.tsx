@@ -120,3 +120,24 @@ describe("AgencyBillingPage P71: menu Gerenciar", () => {
     expect(within(rows[2]).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
   });
 });
+
+describe("AgencyBillingPage P71b: rótulo Aguardando pagamento em marca contratada", () => {
+  it("contratada+pendente: rótulo e sem Gerenciar; contratada sem pendente: Gerenciar sem rótulo; fora da assinatura inalterada", async () => {
+    subRow = { status: "ativo", ciclo_contratado: "mensal", asaas_subscription_id: "sub_1", valor_consolidado: 994, desconto_volume_pct: 0 };
+    status = { effectiveStatus: "ativo", isLoading: false, isPaid: true, plano: "presenca", trialEndsAt: null, carenciaAte: null };
+    brands = [brand("b1", "presenca"), { ...brand("b2", "presenca"), pendente: { plano: "influencia", invoiceUrl: null } }, brand("b3", null), { ...brand("b4", null), pendente: { plano: "presenca", invoiceUrl: null } }];
+    renderPage();
+    await screen.findByTestId("agency-current-card");
+    const rows = screen.getAllByTestId("agency-billing-row");
+    expect(await within(rows[0]).findByRole("button", { name: /Gerenciar/ })).toBeInTheDocument();
+    expect(within(rows[0]).queryByTestId("agency-pending-label")).toBeNull();
+    expect(within(rows[1]).getByTestId("agency-pending-label")).toHaveTextContent("Aguardando pagamento");
+    expect(within(rows[1]).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
+    expect(txt(rows[1])).toContain("R$ 497");
+    expect(within(rows[2]).getByRole("button", { name: "Incluir" })).toBeInTheDocument();
+    expect(within(rows[2]).queryByTestId("agency-pending-label")).toBeNull();
+    expect(within(rows[3]).getByTestId("agency-pending-label")).toBeInTheDocument();
+    expect(within(rows[3]).queryByRole("button", { name: "Incluir" })).toBeNull();
+    expect(document.body.textContent ?? "").not.toMatch(/multa|anual|12 meses|pix|boleto/i);
+  });
+});
