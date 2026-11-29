@@ -7,7 +7,7 @@ import { toast } from "@/hooks/use-toast";
 import { useAccountType } from "@/hooks/useAccountType";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAgencyBrands";
-import { brandInitials, scoreTone, NEUTRAL_TILE } from "@/components/dashboard/agency-billing-theme";
+import { brandInitials, scoreTone, NEUTRAL_TILE, AGENCY_TONES } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
 import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands";
 
@@ -16,7 +16,7 @@ const PLAN_LABEL: Record<string, string> = { presenca: "Presença", influencia: 
 export default function MarcasPage() {
   const navigate = useNavigate();
   const { agencyName } = useAccountType();
-  const { plano } = useSubscriptionStatus();
+  const { plano, isPaid, isTrial } = useSubscriptionStatus();
   const { data: brands = [], isLoading } = useAgencyBrands();
   const switchBrand = useSwitchBrand();
   const activeId = useActiveBrandId();
@@ -67,6 +67,10 @@ export default function MarcasPage() {
   }
 
   const planLabel = plano ? PLAN_LABEL[plano] ?? plano : "—";
+  // P82: agência paga — marca sem plano está fora da assinatura (não exibe plano emprestado).
+  const unplanned = (b: { plano: string | null }) => !!isPaid && !isTrial && !b.plano;
+  const anyUnplanned = brands.some(unplanned);
+  const plannedCount = brands.filter((b) => !!b.plano).length;
 
   return (
     <div className="space-y-6">
@@ -75,6 +79,7 @@ export default function MarcasPage() {
           <h1 className="font-display text-2xl font-bold text-foreground">Visão Geral das Marcas</h1>
           <p className="text-sm text-muted-foreground">
             {brands.length} {brands.length === 1 ? "marca" : "marcas"}
+            {anyUnplanned ? ` · ${plannedCount} na assinatura` : ""}
             {agencyName ? ` · ${agencyName}` : ""}
           </p>
         </div>
@@ -96,10 +101,11 @@ export default function MarcasPage() {
         {brands.map((b) => {
           const done = !!b.onboarding_completed_at;
           const active = b.id === activeId;
+          const semPlano = unplanned(b);
           const outline = done
             ? active ? "border-[#7F77DD] ring-[3px] ring-[#EEEDFE]" : "border-[#CECBF6]"
             : active ? "border-[#D4537E] ring-[3px] ring-[#FBEAF0]" : "border-[#F4C0D1]";
-          const planoTile = done ? { bg: "bg-[#EEEDFE]", label: "text-[#534AB7]", value: "text-[#3C3489]" } : NEUTRAL_TILE;
+          const planoTile = semPlano ? { bg: "bg-[#FAEEDA]", label: "text-[#854F0B]", value: "text-[#633806]" } : done ? { bg: "bg-[#EEEDFE]", label: "text-[#534AB7]", value: "text-[#3C3489]" } : NEUTRAL_TILE;
           const scoreT = done ? scoreTone(b.score) : NEUTRAL_TILE;
           const vitrineTile = done ? { bg: "bg-[#FBEAF0]", label: "text-[#993556]", value: "text-[#72243E]" } : NEUTRAL_TILE;
           return (
@@ -119,7 +125,11 @@ export default function MarcasPage() {
                   </span>
                   <h2 className="font-semibold text-foreground">{b.brand_name || "Marca sem nome"}</h2>
                 </div>
-                {done ? (
+                {done && semPlano ? (
+                  <span data-testid="agency-unplanned-pill" className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#FAEEDA] text-[#633806]">
+                    <Clock className="h-3.5 w-3.5" /> Sem assinatura
+                  </span>
+                ) : done ? (
                   <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#EAF3DE] text-[#27500A]">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Ativa
                   </span>
@@ -140,7 +150,7 @@ export default function MarcasPage() {
               <dl className="grid grid-cols-3 gap-2 text-center">
                 <div data-testid="agency-tile-plano" className={`rounded-lg p-2 ${planoTile.bg}`}>
                   <dt className={`text-[11px] ${planoTile.label}`}>Plano</dt>
-                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
+                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{semPlano ? "Sem plano" : b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
                 </div>
                 <div data-testid="agency-tile-score" className={`rounded-lg p-2 ${scoreT.bg}`}>
                   <dt className={`text-[11px] ${scoreT.label}`}>Score</dt>
@@ -163,6 +173,14 @@ export default function MarcasPage() {
                   </dd>
                 </div>
               </dl>
+              {semPlano && (
+                <div data-testid="agency-unplanned-notice" className="space-y-2">
+                  <p className="text-xs text-muted-foreground">Escolha um plano para liberar esta marca.</p>
+                  <Button size="sm" className={`w-full ${AGENCY_TONES.purple.solid}`} onClick={() => navigate("/dashboard/marcas/assinatura")}>
+                    Escolher plano
+                  </Button>
+                </div>
+              )}
               <Button variant="outline" size="sm" className="w-full border-[#AFA9EC] text-[#3C3489] hover:bg-[#EEEDFE] hover:text-[#3C3489]" onClick={() => openBrand(b.id, done)}>
                 {done ? "Abrir painel da marca" : "Continuar cadastro"}
               </Button>
