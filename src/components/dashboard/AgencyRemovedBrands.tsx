@@ -1,12 +1,13 @@
 import { useContext } from "react";
 import { QueryClientContext, useQueryClient } from "@tanstack/react-query";
+import { Archive } from "lucide-react";
 import { Card } from "@/components/ui/card";
 import { invalidateAccessCache } from "@/lib/access-cache";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { useRemovedAgencyBrands } from "@/hooks/useRemovedAgencyBrands";
 import { AgencyBrandManage } from "@/components/dashboard/AgencyBrandManage";
 import { AgencyPendingPayment } from "@/components/dashboard/AgencyPendingPayment";
-import { REMOVED_AVATAR, SCHEDULE_PILL, brandInitials, formatDdMm, scoreTone } from "@/components/dashboard/agency-billing-theme";
+import { AGENCY_TONES, REMOVED_AVATAR, SCHEDULE_PILL, brandInitials, formatDdMm, scoreTone } from "@/components/dashboard/agency-billing-theme";
 
 const PILL = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium";
 
@@ -28,18 +29,21 @@ function RemovedBrandsSection() {
     invalidateAccessCache();
   };
   return (
-    <Card className="p-5 space-y-4" data-testid="agency-removed-brands">
+    <Card className={`p-6 space-y-4 ${AGENCY_TONES.purple.accent}`} data-testid="agency-removed-brands">
       <div>
-        <h2 className="font-display text-lg font-semibold text-foreground">Marcas desativadas</h2>
-        <p className="text-sm text-muted-foreground">Saíram da assinatura, mas o histórico de cada uma está guardado. Reativar não refaz o cadastro.</p>
+        <h2 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+          <Archive className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
+          Marcas desativadas
+        </h2>
+        <p className="mt-2 text-sm text-muted-foreground">Saíram da assinatura, mas o histórico de cada uma está guardado. Reativar não refaz o cadastro.</p>
       </div>
-      <div className="divide-y divide-border">
+      <div className="flex flex-col gap-3">
         {data.map((b) => {
           const last = (b.plano && PLANOS[b.plano as PlanoSugerido] ? b.plano : "presenca") as PlanoSugerido;
           const tone = scoreTone(b.score);
           const name = b.brand_name || "Marca sem nome";
           return (
-            <div key={b.id} data-testid="agency-removed-row" className="py-3 first:pt-0 last:pb-0">
+            <div key={b.id} data-testid="agency-removed-row" className="rounded-lg border border-border p-4">
               <div className="flex flex-wrap items-center justify-between gap-3">
                 <div className="flex min-w-0 items-center gap-3">
                   <span aria-hidden="true" className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-xs font-semibold ${REMOVED_AVATAR}`}>

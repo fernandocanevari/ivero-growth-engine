@@ -54,7 +54,7 @@ export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm
   };
 
   return (
-    <div className="space-y-2 rounded-lg bg-muted/40 p-3" data-testid="agency-brand-schedule">
+    <div className={`space-y-2 rounded-lg p-3 ${leaving ? "bg-[#FAEEDA]/40 border border-[#FAEEDA]" : "bg-[#E6F1FB]/40 border border-[#E6F1FB]"}`} data-testid="agency-brand-schedule">
       <span className={leaving ? SCHEDULE_PILL.leaving : SCHEDULE_PILL.lower}>
         {leaving ? `Saindo em ${d}` : `Plano menor em ${d}`}
       </span>
