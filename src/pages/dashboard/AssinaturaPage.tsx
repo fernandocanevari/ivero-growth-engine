@@ -6,7 +6,7 @@ import { motion } from "framer-motion";
 
 import {
   CreditCard, Download, Layers, ArrowRight, Calendar, Loader2,
-  ArrowUpRight, HelpCircle, ExternalLink, Lock, Flag, Clock, Info,
+  ArrowUpRight, HelpCircle, Receipt, ExternalLink, Lock, Flag, Clock, Info,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -52,6 +52,7 @@ import { formatDateBR } from "@/lib/date-display";
 import { BillingInfoBlocks, BILLING_CARD_CTA_CLASS } from "@/components/dashboard/BillingInfoBlocks";
 import { nextChargeStatusLabel, upgradePendingDueDay, upgradeDueBlockText, showChosenPlanNotice } from "@/lib/billing-display";
 import { payPenaltyAndOpen } from "@/lib/penalty-flow";
+import { BILLING_PILL, billingStatusPillClass } from "@/components/dashboard/agency-billing-theme";
 
 /**
  * AssinaturaPage — área financeira do cliente, ligada ao Asaas de verdade.
@@ -617,7 +618,7 @@ function AssinaturaPageContent() {
       {/* Top: Plano atual + Próxima cobrança */}
       <div className={status === "cancelado" ? "grid grid-cols-1 md:grid-cols-2 gap-4" : "grid grid-cols-1 lg:grid-cols-2 gap-4"}>
         {/* Plano atual */}
-        <Card className={status === "cancelado" ? "p-6 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent flex flex-col" : "p-6 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent"}>
+        <Card className={status === "cancelado" ? "p-6 border-t-4 border-t-[#534AB7] flex flex-col" : "p-6 border-t-4 border-t-[#534AB7]"}>
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-muted-foreground" />
@@ -626,7 +627,7 @@ function AssinaturaPageContent() {
               </span>
             </div>
             {status === "trial" && (
-              <Badge className="bg-primary/15 text-primary border-0 hover:bg-primary/20">
+              <Badge className="bg-[#EEEDFE] text-[#3C3489] border-0 hover:bg-[#EEEDFE]">
                 Teste grátis
               </Badge>
             )}
@@ -642,7 +643,7 @@ function AssinaturaPageContent() {
             )}
           </div>
 
-          <h2 className="text-2xl font-bold text-foreground mb-1">
+          <h2 className="text-2xl font-bold text-[#3C3489] mb-1">
             Plano {planoInfo?.name ?? "—"}
           </h2>
           <p className="text-sm text-muted-foreground mb-4">
@@ -806,7 +807,7 @@ function AssinaturaPageContent() {
           </Card>
         ) : (
         /* Próxima cobrança */
-        <Card className="p-6">
+        <Card className="p-6 border-t-4 border-t-[#D4537E]">
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="w-4 h-4 text-muted-foreground" />
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
@@ -837,7 +838,7 @@ function AssinaturaPageContent() {
             </>
           ) : next ? (
             <>
-              <h2 className="text-2xl font-bold text-foreground mb-1">
+              <h2 className="text-2xl font-bold text-[#72243E] mb-1">
                 {formatBRL(next.value)}
               </h2>
               <p className="text-sm text-muted-foreground mb-4">
@@ -846,13 +847,13 @@ function AssinaturaPageContent() {
               <div className="space-y-2 pt-4 border-t border-border">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Status</span>
-                  <span className="font-semibold text-foreground">
+                  <span className={billingStatusPillClass(next.status)} data-pill="next-status">
                     {nextChargeStatusLabel(next, INVOICE_STATUS_LABEL[next.status] ?? next.status)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Forma de pagamento</span>
-                  <span className="font-semibold text-foreground">
+                  <span className={BILLING_PILL.teal} data-pill="next-method">
                     {next.billingType === "CREDIT_CARD" ? "Cartão de crédito" : next.billingType ?? "—"}
                   </span>
                 </div>
@@ -860,7 +861,7 @@ function AssinaturaPageContent() {
             </>
           ) : effectiveStatus === "trial" && trialEndsAt ? (
             <>
-              <h2 className="text-2xl font-bold text-foreground mb-1">
+              <h2 className="text-2xl font-bold text-[#72243E] mb-1">
                 {valorMensalAtual !== null ? formatBRL(valorMensalAtual) : "A definir"}
               </h2>
               <p className="text-sm text-muted-foreground">
@@ -927,14 +928,16 @@ function AssinaturaPageContent() {
         <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
           <div>
             <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-muted-foreground" />
+              <span aria-hidden="true" className="h-[30px] w-[30px] rounded-lg bg-[#E1F5EE] flex items-center justify-center shrink-0">
+                <CreditCard className="w-4 h-4 text-[#0F6E56]" aria-hidden="true" />
+              </span>
               Forma de pagamento
             </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               A atualização do cartão acontece na página segura do nosso provedor.
             </p>
           </div>
-          <Button variant="outline" size="sm" onClick={handleUpdateCard} disabled={busy === "card"}>
+          <Button variant="outline" size="sm" className="bg-[#0F6E56] text-white border-[#0F6E56] hover:bg-[#0B5A46] hover:text-white" onClick={handleUpdateCard} disabled={busy === "card"}>
             {busy === "card" ? (
               <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" />
             ) : (
@@ -943,26 +946,27 @@ function AssinaturaPageContent() {
             Atualizar cartão
           </Button>
         </div>
+        <div aria-hidden="true" className="h-0.5 w-full bg-[#9FE1CB] rounded-full mb-4" />
 
         {invoicesLoading ? (
           <Skeleton className="h-16 w-full" data-testid="payment-method-loading" />
         ) : next?.billingType === "CREDIT_CARD" ? (
-          <div className="rounded-lg border border-border p-4 flex items-center gap-3">
-            <CreditCard className="w-5 h-5 text-muted-foreground" />
+          <div className="rounded-lg border border-[#9FE1CB] bg-[#E1F5EE] p-4 flex items-center gap-3">
+            <CreditCard className="w-5 h-5 text-[#0F6E56]" />
             <div>
-              <p className="text-sm font-medium text-foreground">Cartão de crédito ativo</p>
-              <p className="text-xs text-muted-foreground">
+              <p className="text-sm font-medium text-[#085041]">Cartão de crédito ativo</p>
+              <p className="text-xs text-[#0F6E56]">
                 Cobrança recorrente do plano {planoInfo?.name ?? "—"}.
               </p>
             </div>
           </div>
         ) : isOverdue || invoices.some((i) => i.billingType === "CREDIT_CARD") ? (
-          <div className="rounded-lg border border-border p-4 flex items-center gap-3">
+          <div className="rounded-lg border border-[#9FE1CB] p-4 flex items-center gap-3">
             <CreditCard className="w-5 h-5 text-muted-foreground" />
             <p className="text-sm font-medium text-foreground">Cartão de crédito</p>
           </div>
         ) : (
-          <div className="rounded-lg border border-dashed border-border p-6 text-center">
+          <div className="rounded-lg border border-dashed border-[#9FE1CB] p-6 text-center">
             <CreditCard className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
             <p className="text-sm text-muted-foreground">Nenhum cartão cadastrado ainda.</p>
             <p className="text-xs text-muted-foreground/70 mt-1">
@@ -976,12 +980,18 @@ function AssinaturaPageContent() {
       <Card className="p-6">
         <div className="flex items-center justify-between mb-4">
           <div>
-            <h3 className="text-base font-semibold text-foreground">Histórico de faturas</h3>
+            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
+              <span aria-hidden="true" className="h-[30px] w-[30px] rounded-lg bg-[#E6F1FB] flex items-center justify-center shrink-0">
+                <Receipt className="w-4 h-4 text-[#185FA5]" aria-hidden="true" />
+              </span>
+              Histórico de faturas
+            </h3>
             <p className="text-xs text-muted-foreground mt-0.5">
               Todas as cobranças e recibos da sua conta.
             </p>
           </div>
         </div>
+        <div aria-hidden="true" className="h-0.5 w-full bg-[#B5D4F4] rounded-full mb-4" />
 
         {invoicesLoading ? (
           <div className="space-y-2">
@@ -990,7 +1000,7 @@ function AssinaturaPageContent() {
             <Skeleton className="h-10 w-full" />
           </div>
         ) : invoices.length === 0 ? (
-          <div className="rounded-lg border border-dashed border-border p-8 text-center">
+          <div className="rounded-lg border border-dashed border-[#B5D4F4] p-8 text-center">
             <p className="text-sm text-muted-foreground">Nenhuma cobrança ainda.</p>
             <p className="text-xs text-muted-foreground/70 mt-1">
               As faturas aparecem aqui após a primeira cobrança do seu plano.
@@ -999,7 +1009,7 @@ function AssinaturaPageContent() {
         ) : (
           <div className="rounded-lg border border-border overflow-x-auto">
             <table className="w-full text-sm">
-              <thead className="bg-muted/40 border-b border-border">
+              <thead className="bg-[#F1F5FA] border-b border-border">
                 <tr className="text-left">
                   <th className="px-4 py-2.5 font-medium text-xs uppercase tracking-wider text-muted-foreground">
                     Data
@@ -1032,7 +1042,7 @@ function AssinaturaPageContent() {
                         {formatBRL(inv.value)}
                       </td>
                       <td className="px-4 py-3">
-                        <span className="text-xs text-muted-foreground">
+                        <span className={billingStatusPillClass(inv.status)}>
                           {INVOICE_STATUS_LABEL[inv.status] ?? inv.status}
                         </span>
                       </td>
@@ -1040,7 +1050,7 @@ function AssinaturaPageContent() {
                         <Button
                           variant="ghost"
                           size="sm"
-                          className="text-xs h-7"
+                          className="text-xs h-7 text-[#185FA5] hover:text-[#185FA5]"
                           disabled={!link}
                           asChild={!!link}
                         >
@@ -1066,12 +1076,15 @@ function AssinaturaPageContent() {
       {/* FAQ */}
       <Card className="p-6">
         <div className="flex items-center gap-2 mb-1">
-          <HelpCircle className="w-4 h-4 text-muted-foreground" />
+          <span aria-hidden="true" className="h-[30px] w-[30px] rounded-lg bg-[#FAEEDA] flex items-center justify-center shrink-0">
+            <HelpCircle className="w-4 h-4 text-[#854F0B]" aria-hidden="true" />
+          </span>
           <h3 className="text-base font-semibold text-foreground">Perguntas frequentes</h3>
         </div>
         <p className="text-xs text-muted-foreground mb-4">
           Tudo o que você precisa saber sobre o trial e a cobrança.
         </p>
+        <div aria-hidden="true" className="h-0.5 w-full bg-[#FAC775] rounded-full mb-4" />
 
         <Accordion type="single" collapsible className="w-full">
           <AccordionItem value="trial">

@@ -72,3 +72,18 @@ export function scoreTone(score: number | null | undefined): ScoreTone {
   if (score >= 50) return { bg: "bg-[#FAEEDA]", label: "text-[#854F0B]", value: "text-[#633806]" };
   return { bg: "bg-[#FCEBEB]", label: "text-[#A32D2D]", value: "text-[#791F1F]" };
 }
+
+/** P76 — pílulas da tela individual (Próxima cobrança e Histórico). Só apresentação. */
+export const BILLING_PILL = {
+  green: `${PILL_BASE} bg-[#EAF3DE] text-[#27500A]`,
+  amber: `${PILL_BASE} bg-[#FAEEDA] text-[#633806]`,
+  red: `${PILL_BASE} bg-[#F7C1C1] text-[#791F1F]`,
+  neutral: `${PILL_BASE} bg-[#F1EFE8] text-[#444441]`,
+  teal: `${PILL_BASE} bg-[#E1F5EE] text-[#085041]`,
+} as const;
+export function billingStatusPillClass(status: string | null | undefined): string {
+  if (status && PAID.includes(status)) return BILLING_PILL.green;
+  if (status === "PENDING") return BILLING_PILL.amber;
+  if (status === "OVERDUE") return BILLING_PILL.red;
+  return BILLING_PILL.neutral;
+}
