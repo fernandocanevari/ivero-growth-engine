@@ -1,0 +1,1 @@
+- Agency cancel (manage-subscription) never charges a fee and closes agency_brands.upgrade_pendente_* (DELETE best-effort); a paid prorata after cancel is only cleared, never promoted; create-checkout refuses agency reactivation while the cancelled access runs (reativacao_apos_acesso) — agencies are monthly-only and must not re-enter before access ends.
