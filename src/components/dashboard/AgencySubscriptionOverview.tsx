@@ -4,7 +4,7 @@
  * para "várias marcas". Gestão de marcas fica fora daqui.
  */
 import { useEffect, useState, type ReactNode, type MutableRefObject } from "react";
-import { Calendar, CreditCard, Download, ExternalLink, Layers, Loader2 } from "lucide-react";
+import { Calendar, CreditCard, Download, ExternalLink, Layers, Loader2, Receipt, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
@@ -20,6 +20,21 @@ import { formatDateBR } from "@/lib/date-display";
 import { formatBRL } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { AgencyCancelDialog } from "@/components/dashboard/AgencyCancelDialog";
+import { AGENCY_TONES, STATUS_PILL, invoicePillClass, type AgencyTone } from "@/components/dashboard/agency-billing-theme";
+
+/** P74: cabeçalho de seção com ícone e linha na cor do tom. */
+export function AgencySectionHeader({ icon: Icon, title, tone, testId }: { icon: LucideIcon; title: string; tone: AgencyTone; testId?: string }) {
+  const t = AGENCY_TONES[tone];
+  return (
+    <div className="flex items-center gap-3" data-testid={testId}>
+      <span className={`flex h-[30px] w-[30px] shrink-0 items-center justify-center rounded-lg ${t.chip}`}>
+        <Icon size={17} />
+      </span>
+      <h3 className="text-base font-semibold text-foreground">{title}</h3>
+      <span className={`h-0.5 flex-1 rounded-full ${t.line}`} />
+    </div>
+  );
+}
 
 const PAID_STATUSES = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 const INVOICE_KIND_LABEL: Record<"monthly" | "difference" | "penalty", string> = {
@@ -90,7 +105,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
         {/* Assinatura atual */}
-        <Card className="p-6 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent" data-testid="agency-current-card">
+        <Card className={`p-6 ${AGENCY_TONES.purple.accent}`} data-testid="agency-current-card">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-muted-foreground" />
@@ -112,7 +127,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             <p className="text-sm text-muted-foreground mb-4">Desconto por volume de {pct}% já incluído.</p>
           )}
           <div className="flex items-baseline gap-2 mb-6">
-            <span className="text-3xl font-bold text-foreground">{valor !== null ? formatBRL(valor) : "—"}</span>
+            <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
           {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
@@ -121,7 +136,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
         </Card>
 
         {/* Próxima cobrança */}
-        <Card className="p-6" data-testid="agency-next-charge">
+        <Card className={`p-6 ${AGENCY_TONES.pink.accent}`} data-testid="agency-next-charge">
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="w-4 h-4 text-muted-foreground" />
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Próxima Cobrança</span>
@@ -150,13 +165,13 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
               <div className="space-y-2 pt-4 border-t border-border">
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Status</span>
-                  <span className="font-semibold text-foreground">
+                  <span className={next.status === "OVERDUE" ? STATUS_PILL.softRed : next.status === "PENDING" || PAID_STATUSES.includes(next.status) ? STATUS_PILL.green : STATUS_PILL.neutral}>
                     {nextChargeStatusLabel(next, INVOICE_STATUS_LABEL[next.status] ?? next.status)}
                   </span>
                 </div>
                 <div className="flex items-center justify-between text-sm">
                   <span className="text-muted-foreground">Forma de pagamento</span>
-                  <span className="font-semibold text-foreground">
+                  <span className={STATUS_PILL.neutral}>
                     {next.billingType === "CREDIT_CARD" ? "Cartão de crédito" : next.billingType ?? "—"}
                   </span>
                 </div>
@@ -183,16 +198,14 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
       </div>
 
       {/* Forma de pagamento */}
+      <div className="space-y-3">
+      <AgencySectionHeader icon={CreditCard} title="Forma de pagamento" tone="teal" testId="agency-section-payment" />
       <Card className="p-6">
         <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
           <div>
-            <h3 className="text-base font-semibold text-foreground flex items-center gap-2">
-              <CreditCard className="w-4 h-4 text-muted-foreground" />
-              Forma de pagamento
-            </h3>
-            <p className="text-xs text-muted-foreground mt-0.5">A atualização do cartão acontece na página segura do nosso provedor.</p>
+            <p className="text-xs text-muted-foreground">A atualização do cartão acontece na página segura do nosso provedor.</p>
           </div>
-          <Button variant="outline" size="sm" onClick={handleUpdateCard} disabled={busy}>
+          <Button size="sm" className={AGENCY_TONES.teal.solid} onClick={handleUpdateCard} disabled={busy}>
             {busy ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5 mr-1.5" />}
             Atualizar cartão
           </Button>
@@ -220,6 +233,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
           </div>
         )}
       </Card>
+      </div>
     </>
   );
 }
@@ -227,11 +241,12 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
 export function AgencyInvoiceHistory({ invoices, isLoading }: { invoices: BillingInvoice[]; isLoading: boolean }) {
   const rows = invoices.filter((inv) => inv.status !== "DELETED");
   return (
+    <div className="space-y-3">
+    <AgencySectionHeader icon={Receipt} title="Histórico de faturas" tone="blue" testId="agency-section-history" />
     <Card className="p-6" data-testid="agency-invoice-history">
       <div className="flex items-center justify-between mb-4">
         <div>
-          <h3 className="text-base font-semibold text-foreground">Histórico de faturas</h3>
-          <p className="text-xs text-muted-foreground mt-0.5">Todas as cobranças e recibos da sua conta.</p>
+          <p className="text-xs text-muted-foreground">Todas as cobranças e recibos da sua conta.</p>
         </div>
       </div>
       {isLoading ? (
@@ -268,7 +283,7 @@ export function AgencyInvoiceHistory({ invoices, isLoading }: { invoices: Billin
                     </td>
                     <td className="px-4 py-3 text-foreground font-medium">{formatBRL(inv.value)}</td>
                     <td className="px-4 py-3">
-                      <span className="text-xs text-muted-foreground">{INVOICE_STATUS_LABEL[inv.status] ?? inv.status}</span>
+                      <span className={invoicePillClass(inv.status)}>{INVOICE_STATUS_LABEL[inv.status] ?? inv.status}</span>
                     </td>
                     <td className="px-4 py-3 text-right">
                       <Button variant="ghost" size="sm" className="text-xs h-7" disabled={!link} asChild={!!link}>
@@ -290,6 +305,7 @@ export function AgencyInvoiceHistory({ invoices, isLoading }: { invoices: Billin
         </div>
       )}
     </Card>
+    </div>
   );
 }
 
@@ -350,7 +366,7 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children }: { bra
   return (
     <>
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
-        <Card className="p-6 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent" data-testid="agency-current-card">
+        <Card className={`p-6 ${AGENCY_TONES.purple.accent}`} data-testid="agency-current-card">
           <div className="flex items-start justify-between mb-4">
             <div className="flex items-center gap-2">
               <Layers className="w-4 h-4 text-muted-foreground" />
@@ -369,7 +385,7 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children }: { bra
             </p>
           </div>
         </Card>
-        <Card className="p-6" data-testid="agency-next-charge">
+        <Card className={`p-6 ${AGENCY_TONES.pink.accent}`} data-testid="agency-next-charge">
           <div className="flex items-center gap-2 mb-4">
             <Calendar className="w-4 h-4 text-muted-foreground" />
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Próxima Cobrança</span>

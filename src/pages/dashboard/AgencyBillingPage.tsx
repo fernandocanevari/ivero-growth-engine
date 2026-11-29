@@ -2,7 +2,7 @@ import { invalidateAccessCache } from "@/lib/access-cache";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Percent } from "lucide-react";
+import { ArrowLeft, Loader2, Percent, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToastAction } from "@/components/ui/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -15,9 +15,10 @@ import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { quoteAgency, VOLUME_TIERS, type Ciclo } from "@/lib/agency-pricing";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
-import { AgencyBillingFrame, AgencyCancelledFrame } from "@/components/dashboard/AgencySubscriptionOverview";
+import { AgencyBillingFrame, AgencyCancelledFrame, AgencySectionHeader } from "@/components/dashboard/AgencySubscriptionOverview";
 import { Card } from "@/components/ui/card";
-import { AgencyPendingPayment, AgencyPendingHelp } from "@/components/dashboard/AgencyPendingPayment";
+import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/AgencyPendingPayment";
+import { AGENCY_TONES, SUMMARY_ACCENT, brandInitials } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
@@ -193,78 +194,99 @@ export default function AgencyBillingPage() {
       {(() => {
       const middle = (
       <>
-      <div className="rounded-xl border border-border bg-card divide-y divide-border">
+      <div className="space-y-3">
+      <AgencySectionHeader icon={Store} title="Marcas da agência" tone="pink" testId="agency-section-brands" />
+      <Card className="divide-y divide-border">
         {brands.map((b) => {
           const locked = paid && !!b.plano;
+          const avatar = (contracted: boolean) => (
+            <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-xs font-semibold ${contracted ? AGENCY_TONES.purple.chip : AGENCY_TONES.pink.chip}`} aria-hidden="true">
+              {brandInitials(b.brand_name)}
+            </span>
+          );
           if (cancelledRunning) {
             return (
               <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
-                <div className="min-w-0">
-                  <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {b.plano ? `Plano ${PLANOS[b.plano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
-                  </p>
+                <div className="flex min-w-0 items-center gap-3">
+                  {avatar(!!b.plano)}
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {b.plano ? `Plano ${PLANOS[b.plano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
+                    </p>
+                  </div>
                 </div>
                 {b.plano && <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>}
               </div>
             );
           }
+          const pendPlano = (b.pendente?.plano ?? b.plano) as PlanoSugerido | null;
+          const pendPlan = pendPlano ? PLANOS[pendPlano] : null;
           return (
-            <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
-              <div className="min-w-0">
-                <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
-                <p className="text-xs text-muted-foreground">
-                  {locked ? `Plano ${PLANOS[b.plano as PlanoSugerido].name} · contratado` : paid ? "Ainda fora da assinatura" : "Escolha o plano"}
-                </p>
-                {b.pendente && <AgencyPendingHelp kind={locked ? "raise" : "new"} />}
+            <div key={b.id} data-testid="agency-billing-row" className="p-4">
+              <div className="flex flex-wrap items-center justify-between gap-3">
+                <div className="flex min-w-0 items-center gap-3">
+                  {avatar(locked)}
+                  <div className="min-w-0">
+                    <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
+                    <p className="text-xs text-muted-foreground">
+                      {locked ? (
+                        <>Plano {PLANOS[b.plano as PlanoSugerido].name} · <span className="text-green-700">contratado</span></>
+                      ) : b.pendente && pendPlan ? (
+                        `Plano ${pendPlan.name} · ${formatBRL(pendPlan.monthlyPrice)} por mês`
+                      ) : paid ? "Ainda fora da assinatura" : "Escolha o plano"}
+                    </p>
+                  </div>
+                </div>
+                <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
+                  {locked ? (
+                    <>
+                      <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
+                      {b.pendente && <AgencyPendingChip />}
+                      {!b.pendente && (
+                        <AgencyBrandManage
+                          brand={{ id: b.id, name: b.brand_name, plano: b.plano as PlanoSugerido }}
+                          contractedCount={contracted.length}
+                          onDone={onManageDone}
+                        />
+                      )}
+                    </>
+                  ) : (
+                    <>
+                      {!b.pendente && (
+                        <Select value={choice[b.id]} onValueChange={(v) => setChoice((p) => ({ ...p, [b.id]: v as PlanoSugerido }))}>
+                          <SelectTrigger className="w-full sm:w-64 [&>span]:line-clamp-none" aria-label={`Plano de ${b.brand_name}`}><SelectValue placeholder="Escolher plano" /></SelectTrigger>
+                          <SelectContent>
+                            {KEYS.map((k) => (
+                              <SelectItem key={k} value={k}>
+                                {PLANOS[k].name} · {formatBRL(PLANOS[k].monthlyPrice)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      )}
+                      {paid && b.pendente && <AgencyPendingChip />}
+                      {paid && !b.pendente && (
+                        <Button size="sm" variant="hero" disabled={busy === b.id} onClick={() => addBrand(b.id)}>
+                          {busy === b.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Incluir"}
+                        </Button>
+                      )}
+                    </>
+                  )}
+                </div>
               </div>
-              <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
-                {locked ? (
-                  <>
-                    <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
-                    {b.pendente && (
-                      <AgencyPendingPayment pendente={b.pendente} />
-                    )}
-                    {!b.pendente && (
-                      <AgencyBrandManage
-                        brand={{ id: b.id, name: b.brand_name, plano: b.plano as PlanoSugerido }}
-                        contractedCount={contracted.length}
-                        onDone={onManageDone}
-                      />
-                    )}
-                  </>
-                ) : (
-                  <>
-                    <Select value={b.pendente ? (b.pendente.plano ?? undefined) : choice[b.id]} disabled={!!b.pendente} onValueChange={(v) => setChoice((p) => ({ ...p, [b.id]: v as PlanoSugerido }))}>
-                      <SelectTrigger className="w-full sm:w-64 [&>span]:line-clamp-none" aria-label={`Plano de ${b.brand_name}`}><SelectValue placeholder="Escolher plano" /></SelectTrigger>
-                      <SelectContent>
-                        {KEYS.map((k) => (
-                          <SelectItem key={k} value={k}>
-                            {PLANOS[k].name} · {formatBRL(PLANOS[k].monthlyPrice)}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                    {paid && b.pendente && (
-                      <AgencyPendingPayment pendente={b.pendente} />
-                    )}
-                    {paid && !b.pendente && (
-                      <Button size="sm" variant="hero" disabled={busy === b.id} onClick={() => addBrand(b.id)}>
-                        {busy === b.id ? <Loader2 className="h-4 w-4 animate-spin" /> : "Incluir"}
-                      </Button>
-                    )}
-                  </>
-                )}
-              </div>
+              {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} />}
             </div>
           );
         })}
+      </Card>
       </div>
 
-      <div className="rounded-xl border border-border bg-card p-5 space-y-2" data-testid="agency-quote">
+      <Card className={`p-5 space-y-2 ${SUMMARY_ACCENT}`} data-testid="agency-quote">
+        <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RESUMO MENSAL</p>
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({shownCount} marcas)</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span>− {formatBRL(shownQuote.discount)}</span></div>
-        <div className="flex justify-between font-semibold text-foreground pt-2 border-t border-border"><span>Total mensal</span><span>{formatBRL(shownQuote.total)}</span></div>
+        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span className="text-green-700">− {formatBRL(shownQuote.discount)}</span></div>
+        <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(shownQuote.total)}</span></div>
         {!paid && !cancelledRunning && (
           <>
             <Button variant="hero" className="w-full mt-3" disabled={!!motivoBloqueio} onClick={activate}>
@@ -281,7 +303,7 @@ export default function AgencyBillingPage() {
         {paid && pending.length === 0 && (
           <p className="text-xs text-muted-foreground pt-2">Todas as marcas estão na assinatura.</p>
         )}
-      </div>
+      </Card>
       </>
       );
       if (cancelledRunning) {

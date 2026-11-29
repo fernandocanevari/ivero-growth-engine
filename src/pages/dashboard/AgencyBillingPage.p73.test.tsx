@@ -54,12 +54,12 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     brands = [brand("b1", "presenca"), { ...brand("b2", null), plano_pretendido: "autoridade", pendente: { plano: "presenca", invoiceUrl: URL_PAY, diferenca: 402.57 } }];
     renderPage();
     const r = (await rowsReady())[1];
-    expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento de R$ 402,57");
-    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("Assim que o pagamento for confirmado, a marca entra na assinatura.");
+    expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
+    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 402,57");
+    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
     expect(within(r).getByRole("button", { name: "Pagar agora" })).toBeInTheDocument();
-    const sel = within(r).getByRole("combobox", { name: "Plano de Marca b2" });
-    expect(sel).toBeDisabled();
-    expect(sel).toHaveTextContent("Presença");
+    expect(within(r).queryByRole("combobox")).toBeNull();
+    expect(txt(r)).toContain("Plano Presença · R$ 497 por mês");
     expect(within(r).queryByRole("button", { name: "Incluir" })).toBeNull();
   });
 
@@ -94,9 +94,10 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     brands = [{ ...brand("b1", "presenca"), pendente: { plano: "influencia", invoiceUrl: URL_PAY, diferenca: 133.33 } }];
     renderPage();
     const r = (await rowsReady())[0];
-    expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento de R$ 133,33");
+    expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
+    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33");
     expect(within(r).getByTestId("agency-pay-now")).toBeInTheDocument();
-    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("Assim que o pagamento for confirmado, o novo plano passa a valer.");
+    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
     expect(within(r).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
   });
 
@@ -106,7 +107,7 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     renderPage();
     const r = (await rowsReady())[1];
     expect(within(r).queryByTestId("agency-pay-now")).toBeNull();
-    expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento · veja em Histórico de faturas");
+    expect(txt(within(r).getByTestId("agency-pending-help"))).toBe("Abra o Histórico de faturas, logo abaixo, para pagar.");
   });
 
   it("6. sem diferenca: só 'Aguardando pagamento' e botão presente", async () => {
@@ -114,7 +115,7 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     brands = [brand("b1", "presenca"), { ...brand("b2", null), pendente: { plano: "presenca", invoiceUrl: URL_PAY } }];
     renderPage();
     const r = (await rowsReady())[1];
-    expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
+    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento");
     expect(within(r).getByTestId("agency-pay-now")).toBeInTheDocument();
   });
 

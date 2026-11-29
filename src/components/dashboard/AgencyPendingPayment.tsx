@@ -1,5 +1,7 @@
+import { AlertCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/pricing-rules";
+import { AGENCY_TONES, STATUS_PILL } from "@/components/dashboard/agency-billing-theme";
 
 export interface PendingCharge {
   plano: string | null;
@@ -7,33 +9,38 @@ export interface PendingCharge {
   diferenca?: number | null;
 }
 
-/** P73: status + "Pagar agora" sempre visível para a cobrança proporcional em aberto. Só abre o link; não altera dados. */
-export function AgencyPendingPayment({ pendente }: { pendente: PendingCharge }) {
+/** P74: chip discreto de status da cobrança proporcional em aberto. */
+export function AgencyPendingChip() {
+  return (
+    <span className={`${STATUS_PILL.softRed} shrink-0`} data-testid="agency-pending-label">
+      <AlertCircle size={14} />
+      Aguardando pagamento
+    </span>
+  );
+}
+
+/** P73/P74: bloco "Falta só o pagamento" + "Pagar agora" sempre visível. Só abre o link; não altera dados. */
+export function AgencyPendingPayment({ pendente, kind }: { pendente: PendingCharge; kind: "new" | "raise" }) {
   const url = pendente.invoiceUrl || null;
   const valor = typeof pendente.diferenca === "number" && Number.isFinite(pendente.diferenca) ? pendente.diferenca : null;
-  const label = !url
-    ? "Aguardando pagamento · veja em Histórico de faturas"
-    : valor != null
-      ? `Aguardando pagamento de ${formatBRL(valor)}`
-      : "Aguardando pagamento";
+  const help = !url
+    ? "Abra o Histórico de faturas, logo abaixo, para pagar."
+    : kind === "new"
+      ? "É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura."
+      : "É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.";
   return (
-    <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
-      <span className="text-xs font-medium text-muted-foreground break-words" data-testid="agency-pending-label">{label}</span>
+    <div className="mt-3 flex flex-col gap-3 rounded-lg bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
+      <div className="min-w-0">
+        <p className="text-sm font-medium text-foreground break-words" data-testid="agency-pending-amount">
+          {valor != null ? `Falta só o pagamento de ${formatBRL(valor)}` : "Falta só o pagamento"}
+        </p>
+        <p className="text-xs text-muted-foreground" data-testid="agency-pending-help">{help}</p>
+      </div>
       {url && (
-        <Button size="sm" variant="hero" data-testid="agency-pay-now" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
+        <Button size="sm" className={`w-full sm:w-auto shrink-0 ${AGENCY_TONES.purple.solid}`} data-testid="agency-pay-now" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>
           Pagar agora
         </Button>
       )}
     </div>
-  );
-}
-
-export function AgencyPendingHelp({ kind }: { kind: "new" | "raise" }) {
-  return (
-    <p className="text-xs text-muted-foreground" data-testid="agency-pending-help">
-      {kind === "new"
-        ? "Assim que o pagamento for confirmado, a marca entra na assinatura."
-        : "Assim que o pagamento for confirmado, o novo plano passa a valer."}
-    </p>
   );
 }
