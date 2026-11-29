@@ -109,8 +109,12 @@ export const PLANOS_ARRAY: PlanoInfo[] = [
 // ----- Helpers de apresentação -----
 
 export function formatBRL(value: number): string {
-  // "R$ 1.497" — sem centavos, separador de milhar brasileiro
-  return `R$ ${value.toLocaleString("pt-BR")}`;
+  // Arredonda a centavos: reais inteiros sem decimais, demais valores com duas casas.
+  const cents = Math.round(value * 100);
+  const roundedValue = cents / 100;
+  return `R$ ${roundedValue.toLocaleString("pt-BR", cents % 100 === 0
+    ? { maximumFractionDigits: 0 }
+    : { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
 
 export function annualSavingBRL(plano: PlanoSugerido): string {

@@ -95,6 +95,48 @@ describe("edge <-> frontend price sync", () => {
 });
 
 describe("helpers de apresentação", () => {
+  it.each([
+    [497, "R$ 497"],
+    [897, "R$ 897"],
+    [1497, "R$ 1.497"],
+    [994, "R$ 994"],
+    [0, "R$ 0"],
+    [397, "R$ 397"],
+    [1200, "R$ 1.200"],
+    [2160, "R$ 2.160"],
+    [3600, "R$ 3.600"],
+  ])("formatBRL mantém reais inteiros: %s → %s", (value, expected) => {
+    expect(formatBRL(value)).toBe(expected);
+  });
+
+  it.each([
+    [1341.9, "R$ 1.341,90"],
+    [238.8, "R$ 238,80"],
+    [1789.2, "R$ 1.789,20"],
+    [149.1, "R$ 149,10"],
+    [2149.2, "R$ 2.149,20"],
+    [0.5, "R$ 0,50"],
+    [1234.56, "R$ 1.234,56"],
+  ])("formatBRL mostra dois dígitos de centavos: %s → %s", (value, expected) => {
+    expect(formatBRL(value)).toBe(expected);
+  });
+
+  it.each([
+    [0.1 + 0.2, "R$ 0,30"],
+    [1341.9000000000001, "R$ 1.341,90"],
+    [994.0000000001, "R$ 994"],
+  ])("formatBRL arredonda ruído de ponto flutuante: %s → %s", (value, expected) => {
+    expect(formatBRL(value)).toBe(expected);
+  });
+
+  it.each([
+    [NaN, "R$ NaN"],
+    [Infinity, "R$ ∞"],
+    [-Infinity, "R$ -∞"],
+  ])("formatBRL preserva valores não finitos: %s → %s", (value, expected) => {
+    expect(formatBRL(value)).toBe(expected);
+  });
+
   it("formatBRL usa separador brasileiro", () => {
     expect(formatBRL(1497)).toBe("R$ 1.497");
     expect(formatBRL(397)).toBe("R$ 397");
