@@ -62,3 +62,13 @@ export function brandInitials(name: string | null | undefined): string {
   const s = words.length >= 2 ? words[0][0] + words[1][0] : words[0].slice(0, 2);
   return s.toUpperCase();
 }
+
+/** P75 — tom do bloco Score nos cards de marca. Só apresentação. */
+export type ScoreTone = { bg: string; label: string; value: string };
+export const NEUTRAL_TILE: ScoreTone = { bg: "bg-[#F1EFE8]", label: "text-[#5F5E5A]", value: "text-[#444441]" };
+export function scoreTone(score: number | null | undefined): ScoreTone {
+  if (typeof score !== "number" || !Number.isFinite(score)) return NEUTRAL_TILE;
+  if (score >= 70) return { bg: "bg-[#EAF3DE]", label: "text-[#3B6D11]", value: "text-[#27500A]" };
+  if (score >= 50) return { bg: "bg-[#FAEEDA]", label: "text-[#854F0B]", value: "text-[#633806]" };
+  return { bg: "bg-[#FCEBEB]", label: "text-[#A32D2D]", value: "text-[#791F1F]" };
+}

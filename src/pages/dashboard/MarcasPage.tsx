@@ -7,6 +7,7 @@ import { toast } from "@/hooks/use-toast";
 import { useAccountType } from "@/hooks/useAccountType";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAgencyBrands";
+import { brandInitials, scoreTone, NEUTRAL_TILE } from "@/components/dashboard/agency-billing-theme";
 
 const PLAN_LABEL: Record<string, string> = { presenca: "Presença", influencia: "Influência", autoridade: "Autoridade" };
 
@@ -92,37 +93,53 @@ export default function MarcasPage() {
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {brands.map((b) => {
           const done = !!b.onboarding_completed_at;
+          const active = b.id === activeId;
+          const outline = done
+            ? active ? "border-[#7F77DD] ring-[3px] ring-[#EEEDFE]" : "border-[#CECBF6]"
+            : active ? "border-[#D4537E] ring-[3px] ring-[#FBEAF0]" : "border-[#F4C0D1]";
+          const planoTile = done ? { bg: "bg-[#EEEDFE]", label: "text-[#534AB7]", value: "text-[#3C3489]" } : NEUTRAL_TILE;
+          const scoreT = done ? scoreTone(b.score) : NEUTRAL_TILE;
+          const vitrineTile = done ? { bg: "bg-[#FBEAF0]", label: "text-[#993556]", value: "text-[#72243E]" } : NEUTRAL_TILE;
           return (
             <div
               key={b.id}
               data-testid="agency-brand-card"
-              className={`rounded-xl border bg-card p-5 space-y-4 ${b.id === activeId ? "border-primary" : "border-border"}`}
+              className={`rounded-xl border-[1.5px] bg-card p-5 space-y-4 ${outline}`}
             >
               <div className="flex items-start justify-between gap-2">
-                <h2 className="font-semibold text-foreground">{b.brand_name || "Marca sem nome"}</h2>
+                <div className="flex items-center gap-2.5 min-w-0">
+                  <span
+                    aria-hidden="true"
+                    data-testid="agency-brand-avatar"
+                    className={`h-[34px] w-[34px] shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${done ? "bg-[#EEEDFE] text-[#3C3489]" : "bg-[#FBEAF0] text-[#72243E]"}`}
+                  >
+                    {brandInitials(b.brand_name)}
+                  </span>
+                  <h2 className="font-semibold text-foreground">{b.brand_name || "Marca sem nome"}</h2>
+                </div>
                 {done ? (
-                  <span className="inline-flex items-center gap-1 text-xs text-primary">
+                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#EAF3DE] text-[#27500A]">
                     <CheckCircle2 className="h-3.5 w-3.5" /> Ativa
                   </span>
                 ) : (
-                  <span className="inline-flex items-center gap-1 text-xs text-muted-foreground">
+                  <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#F1EFE8] text-[#444441]">
                     <Clock className="h-3.5 w-3.5" /> Em cadastro
                   </span>
                 )}
               </div>
               {b.website && (
-                <p className="flex items-center gap-1.5 text-sm text-muted-foreground truncate">
-                  <Globe className="h-3.5 w-3.5 shrink-0" /> {b.website}
+                <p className="flex items-center gap-1.5 text-sm text-[#185FA5] truncate">
+                  <Globe className="h-3.5 w-3.5 shrink-0 text-[#185FA5]" /> {b.website}
                 </p>
               )}
               <dl className="grid grid-cols-3 gap-2 text-center">
-                <div className="rounded-lg bg-muted/50 p-2">
-                  <dt className="text-[11px] text-muted-foreground">Plano</dt>
-                  <dd className="text-sm font-semibold text-foreground">{b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
+                <div data-testid="agency-tile-plano" className={`rounded-lg p-2 ${planoTile.bg}`}>
+                  <dt className={`text-[11px] ${planoTile.label}`}>Plano</dt>
+                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
                 </div>
-                <div className="rounded-lg bg-muted/50 p-2">
-                  <dt className="text-[11px] text-muted-foreground">Score</dt>
-                  <dd className="text-sm font-semibold text-foreground flex items-center justify-center gap-1">
+                <div data-testid="agency-tile-score" className={`rounded-lg p-2 ${scoreT.bg}`}>
+                  <dt className={`text-[11px] ${scoreT.label}`}>Score</dt>
+                  <dd className={`text-sm font-semibold ${scoreT.value} flex items-center justify-center gap-1`}>
                     {b.score ?? "—"}
                     {b.delta !== null && b.delta !== 0 && (
                       <span className={`inline-flex items-center text-[11px] ${b.delta > 0 ? "text-primary" : "text-destructive"}`}>
@@ -132,16 +149,16 @@ export default function MarcasPage() {
                     )}
                   </dd>
                 </div>
-                <div className="rounded-lg bg-muted/50 p-2">
-                  <dt className="text-[11px] text-muted-foreground inline-flex items-center gap-1">
+                <div data-testid="agency-tile-vitrine" className={`rounded-lg p-2 ${vitrineTile.bg}`}>
+                  <dt className={`text-[11px] ${vitrineTile.label} inline-flex items-center gap-1`}>
                     <ShoppingBag className="h-3 w-3" /> Vitrine
                   </dt>
-                  <dd className="text-sm font-semibold text-foreground">
+                  <dd className={`text-sm font-semibold ${vitrineTile.value}`}>
                     {b.vitrineTerms} {b.vitrineTerms === 1 ? "termo" : "termos"}
                   </dd>
                 </div>
               </dl>
-              <Button variant="outline" size="sm" className="w-full" onClick={() => openBrand(b.id, done)}>
+              <Button variant="outline" size="sm" className="w-full border-[#AFA9EC] text-[#3C3489] hover:bg-[#EEEDFE] hover:text-[#3C3489]" onClick={() => openBrand(b.id, done)}>
                 {done ? "Abrir painel da marca" : "Continuar cadastro"}
               </Button>
             </div>
