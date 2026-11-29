@@ -3,7 +3,7 @@
  * mesmos textos da tela individual (AssinaturaPage), adaptados de "um plano"
  * para "várias marcas". Gestão de marcas fica fora daqui.
  */
-import { useEffect, useState, type ReactNode, type MutableRefObject } from "react";
+import { createContext, useEffect, useState, type ReactNode, type MutableRefObject } from "react";
 import { Calendar, CreditCard, Download, ExternalLink, Layers, Loader2, Receipt, type LucideIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
@@ -21,6 +21,9 @@ import { formatBRL } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { AgencyCancelDialog } from "@/components/dashboard/AgencyCancelDialog";
 import { AGENCY_TONES, STATUS_PILL, invoicePillClass, type AgencyTone } from "@/components/dashboard/agency-billing-theme";
+
+/** P79: próximo vencimento mensal (YYYY-MM-DD) para os diálogos das marcas; null fora da moldura. */
+export const AgencyNextDueContext = createContext<string | null>(null);
 
 /** P74: cabeçalho de seção com ícone e linha na cor do tom. */
 export function AgencySectionHeader({ icon: Icon, title, tone, testId }: { icon: LucideIcon; title: string; tone: AgencyTone; testId?: string }) {
@@ -339,7 +342,7 @@ export function AgencyBillingFrame({
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
         onCancelClick={cancel ? () => setCancelOpen(true) : undefined}
       />
-      {children}
+      <AgencyNextDueContext.Provider value={next?.dueDate ?? null}>{children}</AgencyNextDueContext.Provider>
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
       {cancel && (
         <AgencyCancelDialog

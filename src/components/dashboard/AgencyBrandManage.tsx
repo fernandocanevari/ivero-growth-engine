@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useContext, useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { ChevronDown, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -11,6 +11,8 @@ import { toast } from "@/hooks/use-toast";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { getBrandScope, invalidateBrandScope, setActiveBrand } from "@/lib/brand-scope";
+import { AgencyNextDueContext } from "@/components/dashboard/AgencySubscriptionOverview";
+import { REACTIVATE_BUTTON } from "@/components/dashboard/agency-billing-theme";
 
 const KEYS: PlanoSugerido[] = ["presenca", "influencia", "autoridade"];
 const RANK: Record<PlanoSugerido, number> = { presenca: 0, influencia: 1, autoridade: 2 };
@@ -19,6 +21,7 @@ export const MIN_ONE_BRAND_TEXT = "A agência precisa de pelo menos uma marca. P
 const QUOTE_ERROR = "Não conseguimos calcular agora. Tente de novo em instantes.";
 const CHANGE_FALLBACK = "Não foi possível trocar o plano agora. Tente de novo em instantes.";
 const REMOVE_FALLBACK = "Não foi possível remover a marca agora. Tente de novo em instantes.";
+const ADD_BRAND_FALLBACK = "Não foi possível incluir a marca agora. Tente de novo em instantes.";
 
 /** "2026-12-05" → "05/12". */
 const ddMM = (iso: unknown) => (typeof iso === "string" && /^\d{4}-\d{2}-\d{2}/.test(iso) ? `${iso.slice(8, 10)}/${iso.slice(5, 7)}` : "");
@@ -44,10 +47,13 @@ interface Props {
   contractedCount: number;
   /** A página recarrega; removedBrandId vem só após remoção bem-sucedida. */
   onDone: (r?: { removedBrandId?: string }) => void;
+  /** P79: marca desativada — botão "Reativar marca" e diálogo próprio (add_brand); brand.plano = último plano. */
+  reactivate?: boolean;
 }
 
-export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
-  const [dialog, setDialog] = useState<"plan" | "remove" | null>(null);
+export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate = false }: Props) {
+  const [dialog, setDialog] = useState<"plan" | "remove" | "reactivate" | null>(null);
+  const nextDue = ddMM(useContext(AgencyNextDueContext));
   const others = KEYS.filter((k) => k !== brand.plano);
   const [plano, setPlano] = useState<PlanoSugerido>(others[0]);
   const [busy, setBusy] = useState(false);
@@ -56,9 +62,10 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
 
   useEffect(() => {
     if (dialog === "plan") setPlano(others[0]);
+    if (dialog === "reactivate") setPlano(brand.plano);
   }, [dialog]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const quotePlano = dialog === "plan" ? plano : undefined;
+  const quotePlano = dialog === "plan" || dialog === "reactivate" ? plano : undefined;
   const quote = useQuery({
     queryKey: ["agency-brand-quote", brand.id, dialog, quotePlano ?? null],
     enabled: dialog !== null,
@@ -72,7 +79,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
       const b = Number(data?.before?.total);
       const a = Number(data?.after?.total);
       if (error || !Number.isFinite(b) || !Number.isFinite(a) || data?.before?.total == null || data?.after?.total == null) throw new Error("quote");
-      return { before: b, after: a };
+      return { before: b, after: a, beforePct: Number(data?.before?.discountPct) || 0, afterPct: Number(data?.after?.discountPct) || 0 };
     },
   });
 
@@ -100,6 +107,10 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
         });
       } else if (data.mode === "included_now") {
         toast({ title: "Plano atualizado", description: `Ele já vale e entra na cobrança da próxima mensalidade (dia ${ddMM(data.nextDueDate)}).` });
+      } else if (data.mode === "lowered_scheduled") {
+        const atual = PLANOS[(data.plano ?? brand.plano) as PlanoSugerido]?.name ?? "";
+        const novo = PLANOS[(data.planoAgendado ?? plano) as PlanoSugerido]?.name ?? "";
+        toast({ title: "Combinado", description: `${name} segue no plano ${atual} até ${ddMM(data.efetivoEm)} e depois passa para ${novo}. A mensalidade já cai a partir da próxima cobrança.` });
       } else {
         toast({ title: "Plano atualizado", description: "A nova mensalidade vale a partir da próxima cobrança." });
       }
@@ -120,15 +131,60 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
         body: { action: "remove_brand", brand_id: brand.id },
       });
       if (error || !data?.ok) throw new Error(await readFunctionErrorMessage(error, data, REMOVE_FALLBACK));
-      toast({ title: "Marca removida", description: "A marca saiu da assinatura." });
+      const afterTotal = Number.isFinite(Number(data.after?.total)) && data.after?.total != null ? Number(data.after.total) : quote.data?.after ?? 0;
       setDialog(null);
-      onDone({ removedBrandId: brand.id });
+      if (data.mode === "scheduled") {
+        // P79: a marca segue ativa até saidaEm — nunca trocar a marca ativa aqui.
+        toast({ title: "Combinado", description: `${name} continua com acesso até ${ddMM(data.saidaEm)} e depois sai. A mensalidade cai para ${formatBRL(afterTotal)} a partir da próxima cobrança.` });
+        onDone();
+      } else {
+        toast({ title: "Marca removida", description: `${name} saiu agora, porque a mensalidade em aberto ainda não tinha sido paga. Sua mensalidade passou a ${formatBRL(afterTotal)}.` });
+        onDone({ removedBrandId: brand.id });
+      }
     } catch (e) {
       toast({ title: "Não foi possível remover a marca", description: (e as Error).message || REMOVE_FALLBACK, variant: "destructive" });
     } finally {
       setBusy(false);
     }
   };
+
+  const confirmReactivate = async () => {
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.functions.invoke("agency-manage-brand", {
+        body: { action: "add_brand", brand_id: brand.id, plano },
+      });
+      if (error || !data?.ok) throw new Error(await readFunctionErrorMessage(error, data, ADD_BRAND_FALLBACK));
+      if (data.mode === "pending_payment") {
+        const url = data.invoiceUrl as string | null;
+        toast({
+          title: "Cobrança gerada",
+          description: `Cobrança de ${formatBRL(Number(data.diferenca))} gerada (parte proporcional até o fim do ciclo). A marca entra assim que o pagamento for confirmado, até ${ddMM(data.dueDate)}.`,
+          action: url ? (
+            <ToastAction altText="Pagar agora" onClick={() => window.open(url, "_blank", "noopener,noreferrer")}>Pagar agora</ToastAction>
+          ) : undefined,
+        });
+      } else {
+        toast({ title: "Marca reativada", description: `${name} voltou agora, sem cobrança extra, porque faltam poucos dias para a próxima mensalidade.` });
+      }
+      setDialog(null);
+      onDone();
+    } catch (e) {
+      toast({ title: "Não foi possível incluir", description: (e as Error).message || ADD_BRAND_FALLBACK, variant: "destructive" });
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const quoteCell = (v: "before" | "after") =>
+    quote.isFetching ? "Calculando…" : quote.isError || !quote.data ? QUOTE_ERROR : formatBRL(quote.data[v]);
+  const rows = (afterLabel: string) => (
+    <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1.5 text-sm" data-testid="agency-manage-summary">
+      <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Mensalidade hoje</span><span className="font-semibold text-foreground">{quoteCell("before")}</span></div>
+      <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{afterLabel}</span><span className="font-semibold text-foreground">{quoteCell("after")}</span></div>
+    </div>
+  );
 
   const summary = (
     <div className="rounded-lg border border-border bg-muted/40 p-3 flex items-center justify-between text-sm" data-testid="agency-manage-summary">
@@ -138,6 +194,50 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
       </span>
     </div>
   );
+
+  if (reactivate) {
+    const gainsDiscount = quoteReady && quote.data!.afterPct > quote.data!.beforePct;
+    return (
+      <>
+        <Button size="sm" className={REACTIVATE_BUTTON} onClick={() => setDialog("reactivate")}>Reativar marca</Button>
+        <Dialog open={dialog === "reactivate"} onOpenChange={(o) => !o && close()}>
+          <DialogContent className="sm:max-w-md">
+            <DialogHeader>
+              <DialogTitle>Reativar a {name}?</DialogTitle>
+              <DialogDescription>A marca volta com todo o histórico, sem refazer o cadastro. Escolha o plano.</DialogDescription>
+            </DialogHeader>
+            <div className="space-y-4">
+              <Select value={plano} onValueChange={(v) => setPlano(v as PlanoSugerido)} disabled={busy}>
+                <SelectTrigger aria-label="Plano"><SelectValue /></SelectTrigger>
+                <SelectContent>
+                  {KEYS.map((k) => (
+                    <SelectItem key={k} value={k}>{PLANOS[k].name} · {formatBRL(PLANOS[k].monthlyPrice)}</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {rows(`Mensalidade com a ${name}`)}
+              {gainsDiscount && (
+                <p className="text-sm text-green-700" data-testid="agency-reactivate-discount">Com ela, sua agência passa a ter {quote.data!.afterPct}% de desconto na mensalidade.</p>
+              )}
+              <p className="text-sm text-muted-foreground">Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado.</p>
+            </div>
+            <DialogFooter>
+              <Button variant="outline" onClick={close} disabled={busy}>Voltar</Button>
+              <Button className={REACTIVATE_BUTTON} onClick={confirmReactivate} disabled={busy || !quoteReady}>
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : "Reativar e pagar"}
+              </Button>
+            </DialogFooter>
+          </DialogContent>
+        </Dialog>
+      </>
+    );
+  }
+
+  const atualNome = PLANOS[brand.plano].name;
+  const novoNome = PLANOS[plano].name;
+  const lowerText = nextDue
+    ? `${name} segue no plano ${atualNome} até ${nextDue}, o fim do ciclo de pagamento que você já pagou. Depois passa para ${novoNome}. Se você pagar a próxima mensalidade antes de ${nextDue}, a mudança vale no dia do pagamento.`
+    : `${name} segue no plano ${atualNome} até o fim do ciclo de pagamento que você já pagou. Depois passa para ${novoNome}. Se você pagar a próxima mensalidade antes do vencimento, a mudança vale no dia do pagamento.`;
 
   return (
     <>
@@ -182,13 +282,13 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
             <p className="text-sm text-muted-foreground">
               {raise
                 ? "O plano novo começa assim que o pagamento da parte proporcional for confirmado. Vamos gerar essa cobrança agora, com o link para pagar."
-                : "O plano menor vale a partir de agora e a mensalidade já cai na próxima cobrança. O que você já pagou deste mês não volta como crédito."}
+                : lowerText}
             </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={close} disabled={busy}>{raise ? "Agora não" : "Manter plano"}</Button>
             <Button variant="hero" onClick={confirmPlan} disabled={busy || !quoteReady}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? "Gerar cobrança" : `Trocar para ${PLANOS[plano].name}`}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? "Gerar cobrança" : "Mudar no fim do ciclo"}
             </Button>
           </DialogFooter>
         </DialogContent>
@@ -197,17 +297,26 @@ export function AgencyBrandManage({ brand, contractedCount, onDone }: Props) {
       <Dialog open={dialog === "remove"} onOpenChange={(o) => !o && close()}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>
-            <DialogTitle>Remover {name} da assinatura?</DialogTitle>
+            <DialogTitle>Remover a {name}?</DialogTitle>
             <DialogDescription className="sr-only">Remover da assinatura</DialogDescription>
           </DialogHeader>
           <div className="space-y-4">
-            {summary}
-            <p className="text-sm text-muted-foreground">A marca perde o acesso agora e a mensalidade da agência diminui. O período já pago não é devolvido.</p>
+            <p className="text-sm text-foreground">
+              {nextDue
+                ? `A ${name} continua com acesso até ${nextDue}, que é o fim do ciclo de pagamento que você já pagou. Depois disso ela sai da assinatura.`
+                : `A ${name} continua com acesso até o fim do ciclo de pagamento que você já pagou. Depois disso ela sai da assinatura.`}
+            </p>
+            {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança")}
+            <p className="text-sm text-muted-foreground">
+              {nextDue
+                ? `Nada é devolvido, porque o ciclo já foi pago e a marca segue usando até lá. Se você pagar a próxima mensalidade antes de ${nextDue}, a marca sai no dia do pagamento.`
+                : "Nada é devolvido, porque o ciclo já foi pago e a marca segue usando até lá. Se você pagar a próxima mensalidade antes do vencimento, a marca sai no dia do pagamento."}
+            </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={close} disabled={busy}>Manter marca</Button>
+            <Button variant="outline" onClick={close} disabled={busy}>Voltar</Button>
             <Button variant="destructive" onClick={confirmRemove} disabled={busy || !quoteReady}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : "Remover marca"}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : "Remover no fim do ciclo"}
             </Button>
           </DialogFooter>
         </DialogContent>

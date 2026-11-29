@@ -20,6 +20,7 @@ import { Card } from "@/components/ui/card";
 import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/AgencyPendingPayment";
 import { AGENCY_TONES, SUMMARY_ACCENT, brandInitials } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
+import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
 const ADD_BRAND_FALLBACK = "Não foi possível incluir a marca agora. Tente de novo em instantes.";
@@ -275,6 +276,11 @@ export default function AgencyBillingPage() {
                   )}
                 </div>
               </div>
+              {locked && (b.saidaAgendadaEm || b.planoAgendado) && (
+                <div className="mt-3">
+                  <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} onDone={() => onManageDone()} />
+                </div>
+              )}
               {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} />}
             </div>
           );

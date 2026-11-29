@@ -87,3 +87,20 @@ export function billingStatusPillClass(status: string | null | undefined): strin
   if (status === "OVERDUE") return BILLING_PILL.red;
   return BILLING_PILL.neutral;
 }
+
+/** P79 — agendamentos (saída / plano menor) e reativação. Só apresentação. */
+export const SCHEDULE_PILL = {
+  leaving: `${PILL_BASE} bg-[#FAEEDA] text-[#633806]`,
+  lower: `${PILL_BASE} bg-[#E6F1FB] text-[#0C447C]`,
+} as const;
+export const KEEP_BUTTON = "border-[#AFA9EC] text-[#3C3489] hover:bg-[#EEEDFE] hover:text-[#3C3489]";
+export const REACTIVATE_BUTTON = "bg-[#534AB7] text-white hover:bg-[#3C3489]";
+export const REMOVED_AVATAR = "bg-[#F1EFE8] text-[#444441]";
+/** "2026-12-20" → "20/12" (ou "20/12/2026" com withYear). Só divide a string: sem fuso. "" se inválida. */
+export function formatDdMm(date: string | null | undefined, withYear = false): string {
+  const m = typeof date === "string" ? /^(\d{4})-(\d{2})-(\d{2})/.exec(date) : null;
+  if (!m) return "";
+  const [, y, mo, d] = m;
+  if (+mo < 1 || +mo > 12 || +d < 1 || +d > 31) return "";
+  return withYear ? `${d}/${mo}/${y}` : `${d}/${mo}`;
+}
