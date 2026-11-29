@@ -17,6 +17,7 @@ import { readFunctionErrorMessage } from "@/lib/function-error";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { AgencyBillingFrame, AgencyCancelledFrame } from "@/components/dashboard/AgencySubscriptionOverview";
 import { Card } from "@/components/ui/card";
+import { AgencyPendingPayment, AgencyPendingHelp } from "@/components/dashboard/AgencyPendingPayment";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
@@ -215,13 +216,14 @@ export default function AgencyBillingPage() {
                 <p className="text-xs text-muted-foreground">
                   {locked ? `Plano ${PLANOS[b.plano as PlanoSugerido].name} · contratado` : paid ? "Ainda fora da assinatura" : "Escolha o plano"}
                 </p>
+                {b.pendente && <AgencyPendingHelp kind={locked ? "raise" : "new"} />}
               </div>
-              <div className="flex items-center gap-2">
+              <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
                 {locked ? (
                   <>
                     <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
                     {b.pendente && (
-                      <span className="text-xs font-medium text-muted-foreground whitespace-nowrap" data-testid="agency-pending-label">Aguardando pagamento</span>
+                      <AgencyPendingPayment pendente={b.pendente} />
                     )}
                     {!b.pendente && (
                       <AgencyBrandManage
@@ -233,7 +235,7 @@ export default function AgencyBillingPage() {
                   </>
                 ) : (
                   <>
-                    <Select value={choice[b.id]} onValueChange={(v) => setChoice((p) => ({ ...p, [b.id]: v as PlanoSugerido }))}>
+                    <Select value={b.pendente ? (b.pendente.plano ?? undefined) : choice[b.id]} disabled={!!b.pendente} onValueChange={(v) => setChoice((p) => ({ ...p, [b.id]: v as PlanoSugerido }))}>
                       <SelectTrigger className="w-full sm:w-64 [&>span]:line-clamp-none" aria-label={`Plano de ${b.brand_name}`}><SelectValue placeholder="Escolher plano" /></SelectTrigger>
                       <SelectContent>
                         {KEYS.map((k) => (
@@ -244,7 +246,7 @@ export default function AgencyBillingPage() {
                       </SelectContent>
                     </Select>
                     {paid && b.pendente && (
-                      <span className="text-xs font-medium text-muted-foreground whitespace-nowrap" data-testid="agency-pending-label">Aguardando pagamento</span>
+                      <AgencyPendingPayment pendente={b.pendente} />
                     )}
                     {paid && !b.pendente && (
                       <Button size="sm" variant="hero" disabled={busy === b.id} onClick={() => addBrand(b.id)}>

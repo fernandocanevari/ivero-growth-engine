@@ -16,7 +16,7 @@ export interface AgencyBrandRow {
   plano: string | null;
   plano_pretendido: string | null;
   /** P69: pedido aguardando pagamento da cobrança proporcional (null = nenhum). */
-  pendente: { plano: string | null; invoiceUrl: string | null } | null;
+  pendente: { plano: string | null; invoiceUrl: string | null; diferenca?: number | null } | null;
 }
 
 /** Carteira da agência: marcas vinculadas + score, variação e termos da Vitrine. */
@@ -32,7 +32,7 @@ export function useAgencyBrands(enabled = true) {
     queryFn: async (): Promise<AgencyBrandRow[]> => {
       const { data: links, error } = await supabase
         .from("agency_brands")
-        .select("brand_id, added_at, plano, plano_pretendido, upgrade_pendente_plano, upgrade_pendente_payment_id, upgrade_pendente_invoice_url")
+        .select("brand_id, added_at, plano, plano_pretendido, upgrade_pendente_plano, upgrade_pendente_diferenca, upgrade_pendente_payment_id, upgrade_pendente_invoice_url")
         .eq("agency_user_id", userId!)
         .eq("status", "ativo")
         .order("added_at", { ascending: true });
@@ -55,7 +55,7 @@ export function useAgencyBrands(enabled = true) {
       for (const v of (vitrineRes.data ?? []) as { brand_id: string }[]) {
         terms.set(v.brand_id, (terms.get(v.brand_id) ?? 0) + 1);
       }
-      const planById = new Map((links ?? []).map((l) => [l.brand_id as string, l as { plano: string | null; plano_pretendido: string | null; upgrade_pendente_plano?: string | null; upgrade_pendente_payment_id?: string | null; upgrade_pendente_invoice_url?: string | null }]));
+      const planById = new Map((links ?? []).map((l) => [l.brand_id as string, l as { plano: string | null; plano_pretendido: string | null; upgrade_pendente_plano?: string | null; upgrade_pendente_diferenca?: number | string | null; upgrade_pendente_payment_id?: string | null; upgrade_pendente_invoice_url?: string | null }]));
       const byId = new Map((brandsRes.data ?? []).map((b) => [b.id as string, b]));
       return ids
         .map((id) => byId.get(id))
@@ -70,7 +70,7 @@ export function useAgencyBrands(enabled = true) {
             plano: planById.get(b!.id as string)?.plano ?? null,
             plano_pretendido: planById.get(b!.id as string)?.plano_pretendido ?? null,
             pendente: planById.get(b!.id as string)?.upgrade_pendente_payment_id
-              ? { plano: planById.get(b!.id as string)?.upgrade_pendente_plano ?? null, invoiceUrl: planById.get(b!.id as string)?.upgrade_pendente_invoice_url ?? null }
+              ? { plano: planById.get(b!.id as string)?.upgrade_pendente_plano ?? null, invoiceUrl: planById.get(b!.id as string)?.upgrade_pendente_invoice_url ?? null, diferenca: planById.get(b!.id as string)?.upgrade_pendente_diferenca == null ? null : Number(planById.get(b!.id as string)?.upgrade_pendente_diferenca) }
               : null,
           };
         });
