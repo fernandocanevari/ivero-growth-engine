@@ -106,3 +106,17 @@ describe("AgencyBillingPage P70b: blocos só com assinatura real no Asaas", () =
     });
   }
 });
+
+describe("AgencyBillingPage P71: menu Gerenciar", () => {
+  it("só nas marcas contratadas sem pedido pendente", async () => {
+    subRow = { status: "ativo", ciclo_contratado: "mensal", asaas_subscription_id: "sub_1", valor_consolidado: 994, desconto_volume_pct: 0 };
+    status = { effectiveStatus: "ativo", isLoading: false, isPaid: true, plano: "presenca", trialEndsAt: null, carenciaAte: null };
+    brands = [brand("b1", "presenca"), { ...brand("b2", "presenca"), pendente: { plano: "influencia", invoiceUrl: null } }, brand("b3", null)];
+    renderPage();
+    await screen.findByTestId("agency-current-card");
+    const rows = screen.getAllByTestId("agency-billing-row");
+    expect(await within(rows[0]).findByRole("button", { name: /Gerenciar/ })).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
+    expect(within(rows[2]).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
+  });
+});

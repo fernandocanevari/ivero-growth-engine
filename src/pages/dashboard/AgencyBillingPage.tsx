@@ -16,6 +16,7 @@ import { quoteAgency, VOLUME_TIERS, type Ciclo } from "@/lib/agency-pricing";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { AgencyBillingFrame } from "@/components/dashboard/AgencySubscriptionOverview";
+import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
 const ADD_BRAND_FALLBACK = "Não foi possível incluir a marca agora. Tente de novo em instantes.";
@@ -137,6 +138,18 @@ export default function AgencyBillingPage() {
     }
   };
 
+  // P71: mesma atualização do addBrand após trocar plano/remover marca.
+  const onManageDone = async (r?: { removedBrandId?: string }) => {
+    qc.invalidateQueries({ queryKey: ["agency-brands"] });
+    qc.invalidateQueries({ queryKey: ["agency-sub"] });
+    reloadInvoicesRef.current?.();
+    invalidateAccessCache();
+    if (r?.removedBrandId) {
+      const next = await healActiveBrandAfterRemoval(userId, r.removedBrandId);
+      if (next) qc.removeQueries({ predicate: (q) => !["auth-user-id", "auth-user", "user_roles", "assinaturas", "agency-brands"].includes(String(q.queryKey[0])) });
+    }
+  };
+
   // Guarda de tipo de conta: o faturamento consolidado é exclusivo de agências.
   // Enquanto o tipo carrega, skeleton (sem flash da página errada).
   if (isLoading || accountTypeLoading) return <div className="h-40 rounded-xl bg-muted/40 animate-pulse" />;
@@ -187,7 +200,16 @@ export default function AgencyBillingPage() {
               </div>
               <div className="flex items-center gap-2">
                 {locked ? (
-                  <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
+                  <>
+                    <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
+                    {!b.pendente && (
+                      <AgencyBrandManage
+                        brand={{ id: b.id, name: b.brand_name, plano: b.plano as PlanoSugerido }}
+                        contractedCount={contracted.length}
+                        onDone={onManageDone}
+                      />
+                    )}
+                  </>
                 ) : (
                   <>
                     <Select value={choice[b.id]} onValueChange={(v) => setChoice((p) => ({ ...p, [b.id]: v as PlanoSugerido }))}>
