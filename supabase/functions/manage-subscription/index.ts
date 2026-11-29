@@ -220,6 +220,11 @@ Deno.serve(async (req) => {
       if (assinatura.status === "cancelado") {
         return json(200, { ok: false, reason: "assinatura_cancelada", message: PREVIEW_ALREADY_CANCELLED_MESSAGE });
       }
+      // P72: agência é só mensal — a prévia nunca mostra diferença a pagar.
+      const { data: previewProf } = await supabaseAdmin.from("profiles").select("account_type").eq("user_id", userId).maybeSingle();
+      if (previewProf?.account_type === "agency") {
+        return json(200, { ok: true, multa: { valor: 0, ciclos: 0 }, emCompromisso: false });
+      }
       const m = calcularMultaCancelamento(assinatura);
       return json(200, { ok: true, multa: { valor: m.valor, ciclos: m.ciclos }, emCompromisso: m.emCompromisso });
     }
@@ -803,6 +808,45 @@ Deno.serve(async (req) => {
             ...(row.multa_pendente_payment_id ? {} : { error: "cobranca_indisponivel" }),
           }
           : null;
+      // P72: agência — sem cobrança no cancelamento e pedidos proporcionais
+      // pendentes (agency_brands.upgrade_pendente_*) encerrados junto.
+      const { data: cancelProf } = await supabaseAdmin.from("profiles").select("account_type").eq("user_id", userId).maybeSingle();
+      const isAgencyCancel = cancelProf?.account_type === "agency";
+      const cleanAgencyPending = async () => {
+        if (!isAgencyCancel) return;
+        const { data: links, error: linksError } = await supabaseAdmin
+          .from("agency_brands")
+          .select("id, upgrade_pendente_payment_id, upgrade_pendente_em")
+          .eq("agency_user_id", userId)
+          .or("upgrade_pendente_payment_id.not.is.null,upgrade_pendente_em.not.is.null");
+        if (linksError) {
+          console.error("ALERTA cancel agência: pendências não lidas", userId, assinatura.id, linksError.message);
+          return;
+        }
+        for (const l of (links ?? []) as { id: string; upgrade_pendente_payment_id: string | null }[]) {
+          const pid = l.upgrade_pendente_payment_id ?? null;
+          if (pid) {
+            let removed = false;
+            if (asaasKey) {
+              try {
+                const del = await fetchAsaas(`/payments/${encodeURIComponent(pid)}`, { method: "DELETE" });
+                removed = del.ok || del.status === 404;
+              } catch { removed = false; }
+            }
+            if (!removed) {
+              console.error("ALERTA cancel agência: cobrança pendente não removida", JSON.stringify({ assinaturaId: assinatura.id, linkId: l.id, paymentId: pid }));
+            }
+          }
+          let q = supabaseAdmin.from("agency_brands").update({
+            upgrade_pendente_plano: null, upgrade_pendente_diferenca: null, upgrade_pendente_payment_id: null,
+            upgrade_pendente_invoice_url: null, upgrade_pendente_em: null,
+            ...(pid ? { upgrade_ultimo_payment_id: pid } : {}),
+          }).eq("id", l.id);
+          q = pid ? q.eq("upgrade_pendente_payment_id", pid) : q.is("upgrade_pendente_payment_id", null);
+          const { error: clearError } = await q;
+          if (clearError) console.error("ALERTA cancel agência: pendência não limpa", l.id, pid, clearError.message);
+        }
+      };
       /** P26: linha já cancelada → nada é recalculado nem cobrado de novo. */
       const reusedCancel = (row: CancelRow, cleaned: string[] = []) => {
         const pagos = Number(row.ciclos_pagos ?? 0);
@@ -819,7 +863,7 @@ Deno.serve(async (req) => {
           endsNow: cancelledTrial && (Number.isNaN(untilMs) || untilMs <= Date.now()),
           ciclo: normalizeCiclo(row.ciclo_contratado),
           ciclosPagos: pagos,
-          multa: penaltyOf(row),
+          multa: isAgencyCancel ? null : penaltyOf(row),
           ...(cleaned.length ? { cleaned } : {}),
         });
       };
@@ -906,6 +950,7 @@ Deno.serve(async (req) => {
         const cleaned = cleanup.deleted;
         if (cleaned.length) console.log(`cancel: limpeza repetida removeu ${cleaned.join(",")}`, userId, assinatura.id);
         else console.log("cancel: assinatura já cancelada, nada recalculado", userId, assinatura.id);
+        await cleanAgencyPending();
         return reusedCancel(assinatura as CancelRow, cleaned);
       }
 
@@ -917,7 +962,7 @@ Deno.serve(async (req) => {
       const ciclosPagos = Number(assinatura.ciclos_pagos ?? 0);
       const calculo = calcularMultaCancelamento(assinatura);
       const ciclosComDesconto = calculo.ciclos;
-      const multaValue = calculo.valor;
+      const multaValue = isAgencyCancel ? 0 : calculo.valor;
 
       let removedSubId: string | null = subId;
       if (registeredWithProvider) {
@@ -989,7 +1034,7 @@ Deno.serve(async (req) => {
         multa = cobranca
           ? { value: multaValue, ciclos: ciclosComDesconto, invoiceUrl: cobranca.invoiceUrl }
           : { value: multaValue, ciclos: ciclosComDesconto, invoiceUrl: null, error: "cobranca_indisponivel" };
-      } else if (calculo.abaixoDoMinimo) {
+      } else if (!isAgencyCancel && calculo.abaixoDoMinimo) {
         console.log("cancel: multa abaixo do mínimo de cobrança, não gerada:", userId);
       }
       const undoCharge = async () => {
@@ -1095,6 +1140,7 @@ Deno.serve(async (req) => {
         }
       }
 
+      await cleanAgencyPending();
       console.log(
         "cancel:",
         userId,

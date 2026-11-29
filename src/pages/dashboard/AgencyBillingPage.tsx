@@ -15,7 +15,8 @@ import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { quoteAgency, VOLUME_TIERS, type Ciclo } from "@/lib/agency-pricing";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
-import { AgencyBillingFrame } from "@/components/dashboard/AgencySubscriptionOverview";
+import { AgencyBillingFrame, AgencyCancelledFrame } from "@/components/dashboard/AgencySubscriptionOverview";
+import { Card } from "@/components/ui/card";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
@@ -159,8 +160,12 @@ export default function AgencyBillingPage() {
   const semPlano = brands.filter((b) => !choice[b.id]);
   const motivoBloqueio = activateBlockReason({ brandsCount: brands.length, semPlano: semPlano.length, busy: busy === "checkout" });
   const subscribed = !!sub?.asaas_subscription_id && SUBSCRIBED_STATUSES.includes(subStatus.effectiveStatus);
-  const shownQuote = paid ? contractedQuote : quote;
-  const shownCount = paid ? contracted.length : brands.length;
+  // P72: cancelada com acesso em curso = só leitura; acesso encerrado = reativar.
+  const cancelledRunning = subStatus.effectiveStatus === "cancelado" && !!subStatus.canceladoAcessoAte;
+  const cancelledEnded = subStatus.effectiveStatus === "cancelado" && !subStatus.canceladoAcessoAte;
+  const useContracted = paid || cancelledRunning;
+  const shownQuote = useContracted ? contractedQuote : quote;
+  const shownCount = useContracted ? contracted.length : brands.length;
   const contractedValue = (id: string) => contractedQuote.values[contracted.findIndex((c) => c.id === id)] ?? 0;
 
   return (
@@ -190,6 +195,19 @@ export default function AgencyBillingPage() {
       <div className="rounded-xl border border-border bg-card divide-y divide-border">
         {brands.map((b) => {
           const locked = paid && !!b.plano;
+          if (cancelledRunning) {
+            return (
+              <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
+                <div className="min-w-0">
+                  <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
+                  <p className="text-xs text-muted-foreground">
+                    {b.plano ? `Plano ${PLANOS[b.plano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
+                  </p>
+                </div>
+                {b.plano && <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>}
+              </div>
+            );
+          }
           return (
             <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
               <div className="min-w-0">
@@ -245,11 +263,14 @@ export default function AgencyBillingPage() {
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({shownCount} marcas)</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span>− {formatBRL(shownQuote.discount)}</span></div>
         <div className="flex justify-between font-semibold text-foreground pt-2 border-t border-border"><span>Total mensal</span><span>{formatBRL(shownQuote.total)}</span></div>
-        {!paid && (
+        {!paid && !cancelledRunning && (
           <>
             <Button variant="hero" className="w-full mt-3" disabled={!!motivoBloqueio} onClick={activate}>
-              {busy === "checkout" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Ativar assinatura da agência"}
+              {busy === "checkout" ? <Loader2 className="h-4 w-4 animate-spin" /> : cancelledEnded ? "Reativar assinatura da agência" : "Ativar assinatura da agência"}
             </Button>
+            {cancelledEnded && (
+              <p className="text-xs text-muted-foreground pt-1" data-testid="reactivate-charge-now">A cobrança acontece na hora, sem novo período de teste.</p>
+            )}
             {motivoBloqueio && (
               <p className="text-xs text-muted-foreground pt-1" data-testid="activate-block-reason">{motivoBloqueio}</p>
             )}
@@ -261,6 +282,24 @@ export default function AgencyBillingPage() {
       </div>
       </>
       );
+      if (cancelledRunning) {
+        return (
+          <AgencyCancelledFrame brandsCount={contracted.length} acessoAte={subStatus.canceladoAcessoAte ?? null}>
+            {middle}
+          </AgencyCancelledFrame>
+        );
+      }
+      if (cancelledEnded) {
+        return (
+          <>
+            <Card className="p-6" data-testid="agency-cancelled-ended">
+              <h2 className="text-xl font-bold text-foreground mb-1">Sua assinatura foi cancelada</h2>
+              <p className="text-sm text-muted-foreground">Suas marcas e planos continuam guardados. Para voltar, é só reativar.</p>
+            </Card>
+            {middle}
+          </>
+        );
+      }
       if (!subscribed) return middle;
       return (
         <AgencyBillingFrame
@@ -274,6 +313,14 @@ export default function AgencyBillingPage() {
           valorTotal={sub?.valor_consolidado ?? null}
           descontoPct={sub?.desconto_volume_pct ?? null}
           reloadRef={reloadInvoicesRef}
+          cancel={{
+            ciclosPagos: subStatus.ciclosPagos ?? 0,
+            dataVencimento: subStatus.dataVencimento ?? null,
+            onCancelled: () => {
+              qc.invalidateQueries({ queryKey: ["agency-brands"] });
+              qc.invalidateQueries({ queryKey: ["agency-sub"] });
+            },
+          }}
           onCardUpdated={() => {
             qc.invalidateQueries({ queryKey: ["agency-brands"] });
             qc.invalidateQueries({ queryKey: ["agency-sub"] });

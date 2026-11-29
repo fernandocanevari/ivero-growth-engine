@@ -287,6 +287,22 @@ Deno.serve(async (req) => {
           status: 403, headers: { ...corsHeaders, "Content-Type": "application/json" },
         });
       }
+      // P72: agência cancelada só reativa depois do fim do acesso (mesma regra
+      // do guarda: linha mais recente 'cancelado' com data_vencimento futura).
+      {
+        const { data: ultima } = await adm.from("assinaturas").select("status, data_vencimento")
+          .eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
+        const ateMs = ultima?.data_vencimento ? new Date(ultima.data_vencimento as string).getTime() : NaN;
+        if (ultima?.status === "cancelado" && !Number.isNaN(ateMs) && ateMs > Date.now()) {
+          const ate = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ateMs));
+          console.log("create-checkout: agência cancelada com acesso em curso", userId, ultima.data_vencimento);
+          return new Response(JSON.stringify({
+            ok: false,
+            reason: "reativacao_apos_acesso",
+            message: `Sua assinatura foi cancelada e o acesso continua até ${ate}. Você poderá reativar depois dessa data.`,
+          }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+      }
       const { data: links } = await adm.from("agency_brands").select("brand_id")
         .eq("agency_user_id", userId).eq("status", "ativo");
       const activeIds = new Set((links ?? []).map((l) => l.brand_id as string));

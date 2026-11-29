@@ -19,6 +19,7 @@ import { nextChargeStatusLabel } from "@/lib/billing-display";
 import { formatDateBR } from "@/lib/date-display";
 import { formatBRL } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
+import { AgencyCancelDialog } from "@/components/dashboard/AgencyCancelDialog";
 
 const PAID_STATUSES = ["RECEIVED", "CONFIRMED", "RECEIVED_IN_CASH"];
 const INVOICE_KIND_LABEL: Record<"monthly" | "difference" | "penalty", string> = {
@@ -44,7 +45,11 @@ export interface AgencyOverviewProps {
   overdue: OverdueInvoice | null;
   invoicesLoading: boolean;
   onCardUpdated?: () => void;
+  /** P72: abre a confirmação de cancelamento (botão "Cancelar" no card). */
+  onCancelClick?: () => void;
 }
+
+const CANCELLABLE_STATUSES = ["trial", "ativo", "inadimplente"];
 
 export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
   const { effectiveStatus, next, overdue, invoices, invoicesLoading, statusLoading } = p;
@@ -110,6 +115,9 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             <span className="text-3xl font-bold text-foreground">{valor !== null ? formatBRL(valor) : "—"}</span>
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
+          {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
+            <Button variant="outline" size="sm" onClick={p.onCancelClick}>Cancelar</Button>
+          )}
         </Card>
 
         {/* Próxima cobrança */}
@@ -290,12 +298,15 @@ export function AgencyInvoiceHistory({ invoices, isLoading }: { invoices: Billin
  * página no meio e histórico embaixo. Só aqui as faturas são carregadas.
  */
 export function AgencyBillingFrame({
-  children, reloadRef, ...overview
-}: Omit<AgencyOverviewProps, "invoices" | "next" | "overdue" | "invoicesLoading"> & {
+  children, reloadRef, cancel, ...overview
+}: Omit<AgencyOverviewProps, "invoices" | "next" | "overdue" | "invoicesLoading" | "onCancelClick"> & {
   children: ReactNode;
   reloadRef?: MutableRefObject<(() => void) | null>;
+  /** P72: dados do diálogo de cancelamento (mesma cadeia de datas da individual). */
+  cancel?: { ciclosPagos: number; dataVencimento: string | null; onCancelled: () => void };
 }) {
   const { invoices, next, overdue, isLoading, reload } = useBillingInvoices();
+  const [cancelOpen, setCancelOpen] = useState(false);
   useEffect(() => {
     if (!reloadRef) return;
     reloadRef.current = () => void reload();
@@ -310,7 +321,63 @@ export function AgencyBillingFrame({
         overdue={overdue}
         invoicesLoading={isLoading}
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
+        onCancelClick={cancel ? () => setCancelOpen(true) : undefined}
       />
+      {children}
+      <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
+      {cancel && (
+        <AgencyCancelDialog
+          open={cancelOpen}
+          onOpenChange={setCancelOpen}
+          effectiveStatus={overview.effectiveStatus}
+          ciclosPagos={cancel.ciclosPagos}
+          dataVencimento={cancel.dataVencimento}
+          nextDueDate={next?.dueDate ?? null}
+          trialEndsAt={overview.trialEndsAt}
+          onCancelled={() => { cancel.onCancelled(); void reload(); }}
+        />
+      )}
+    </>
+  );
+}
+
+/**
+ * P72 — agência cancelada com acesso em curso: só leitura. Sem cancelar, sem
+ * forma de pagamento; histórico de faturas mantido.
+ */
+export function AgencyCancelledFrame({ brandsCount, acessoAte, children }: { brandsCount: number; acessoAte: string | null; children: ReactNode }) {
+  const { invoices, isLoading } = useBillingInvoices();
+  return (
+    <>
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <Card className="p-6 border-primary/20 bg-gradient-to-br from-primary/5 to-transparent" data-testid="agency-current-card">
+          <div className="flex items-start justify-between mb-4">
+            <div className="flex items-center gap-2">
+              <Layers className="w-4 h-4 text-muted-foreground" />
+              <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Assinatura atual</span>
+            </div>
+            <Badge variant="outline" className="border-destructive/40 text-destructive">Cancelada</Badge>
+          </div>
+          <h2 className="text-2xl font-bold text-foreground mb-1">{brandsCount === 1 ? "1 marca" : `${brandsCount} marcas`}</h2>
+          <div className="border-t border-border pt-4 mt-4 space-y-3" data-testid="agency-cancelled-summary">
+            <div className="flex items-center justify-between gap-3 text-sm">
+              <span className="text-muted-foreground">Seu acesso vai até</span>
+              <span className="font-medium text-foreground" data-testid="agency-cancelled-access-date">{formatDate(acessoAte)}</span>
+            </div>
+            <p className="text-sm text-muted-foreground">
+              Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados.
+            </p>
+          </div>
+        </Card>
+        <Card className="p-6" data-testid="agency-next-charge">
+          <div className="flex items-center gap-2 mb-4">
+            <Calendar className="w-4 h-4 text-muted-foreground" />
+            <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Próxima Cobrança</span>
+          </div>
+          <h2 className="text-2xl font-bold text-foreground mb-1">Cobrança encerrada</h2>
+          <p className="text-sm text-muted-foreground">Não haverá novas cobranças.</p>
+        </Card>
+      </div>
       {children}
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
     </>

@@ -22,7 +22,7 @@ type Res = { error?: string | null; rows?: number };
 export interface AgencyWebhookStore {
   findPending(paymentId: string): Promise<{ data: PendingLink | null; error?: string | null }>;
   activeLinks(agencyId: string): Promise<{ brand_id: string; plano: string | null; status: string }[]>;
-  subscription(agencyId: string): Promise<{ id: string; ciclo_contratado: string | null; asaas_subscription_id: string | null } | null>;
+  subscription(agencyId: string): Promise<{ id: string; status?: string | null; ciclo_contratado: string | null; asaas_subscription_id: string | null } | null>;
   /** UPDATE ... WHERE id AND upgrade_pendente_payment_id = paymentId. */
   updateLinkIfPending(linkId: string, paymentId: string, patch: Record<string, unknown>): Promise<Res>;
   updateSubscription(subId: string, patch: Record<string, unknown>): Promise<Res>;
@@ -55,7 +55,14 @@ export async function handleAgencyUpgradePayment(
     }
     if (pedido === 0) return permanent("sem_upgrade_pendente_plano");
     const sub = await store.subscription(link.agency_user_id);
-    if (!sub?.asaas_subscription_id) return permanent("assinatura_sem_asaas_subscription_id");
+    // P72: pago depois do cancelamento (ou sem assinatura no Asaas): nada é
+    // promovido nem enviado ao Asaas; o pedido é encerrado para devolução manual.
+    if (!sub || sub.status === "cancelado" || !sub.asaas_subscription_id) {
+      console.error("ALERTA agência: pagamento recebido depois do cancelamento (devolver manualmente)", JSON.stringify({ linkId: link.id, brandId: link.brand_id, assinaturaId: sub?.id ?? null, paymentId }));
+      const c = await clear();
+      if (c.error) console.error("ALERTA agência: pendência não limpa", link.id, paymentId, c.error);
+      return { status: 200, body: { received: true, ignored: "agency_subscription_cancelled" } };
+    }
     if (!asaas) return permanent("chave_asaas_ausente");
 
     // Total novo calculado do BANCO agora (marcas ativas com plano + esta marca no plano pedido).
@@ -142,7 +149,7 @@ export function supabaseAgencyWebhookStore(db: SupabaseClient): AgencyWebhookSto
       return (data ?? []) as never;
     },
     async subscription(agencyId) {
-      const { data } = await db.from("assinaturas").select("id, ciclo_contratado, asaas_subscription_id")
+      const { data } = await db.from("assinaturas").select("id, status, ciclo_contratado, asaas_subscription_id")
         .eq("user_id", agencyId).order("created_at", { ascending: false }).limit(1).maybeSingle();
       return data as never;
     },

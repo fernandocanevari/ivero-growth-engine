@@ -8,7 +8,7 @@ const UID = "11111111-1111-4111-8111-111111111111";
 const A = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const B = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 
-function world(opts: { bPlano?: string | null; pedido?: string; asaasValue?: number; ciclo?: string } = {}) {
+function world(opts: { bPlano?: string | null; pedido?: string; asaasValue?: number; ciclo?: string; subStatus?: string; subId?: string | null } = {}) {
   const w = {
     links: [
       { id: "L-A", agency_user_id: UID, brand_id: A, plano: "presenca", status: "ativo" } as Record<string, unknown>,
@@ -21,7 +21,7 @@ function world(opts: { bPlano?: string | null; pedido?: string; asaasValue?: num
   const store: AgencyWebhookStore = {
     findPending: (pid) => Promise.resolve({ data: (w.links.find((l) => l.upgrade_pendente_payment_id === pid) ?? null) as never }),
     activeLinks: () => Promise.resolve(w.links.filter((l) => l.status === "ativo") as never),
-    subscription: () => Promise.resolve({ id: "S", ciclo_contratado: opts.ciclo ?? "mensal", asaas_subscription_id: "sub_1" }),
+    subscription: () => Promise.resolve({ id: "S", status: opts.subStatus ?? "ativo", ciclo_contratado: opts.ciclo ?? "mensal", asaas_subscription_id: opts.subId === undefined ? "sub_1" : opts.subId }),
     updateLinkIfPending: (id, pid, patch) => {
       const l = w.links.find((x) => x.id === id && x.upgrade_pendente_payment_id === pid);
       if (!l) return Promise.resolve({ rows: 0 });
@@ -119,4 +119,21 @@ Deno.test("P69c) assinatura de agência marcada 'anual' no pagamento: PUT com to
   const r = await send("PAYMENT_CONFIRMED");
   assertEquals(r?.status, 200);
   assertEquals(w.calls.find((c) => c.method === "PUT")!.body.value, 994);
+});
+
+Deno.test("P72 B: pago depois do cancelamento → sem PUT, sem promoção, pendência limpa, 200 e ALERTA", async () => {
+  for (const o of [{ subStatus: "cancelado", subId: null }, { subStatus: "cancelado", subId: "sub_1" }, { subStatus: "ativo", subId: null }]) {
+    const { w, b, send } = world(o);
+    const errors: string[] = [];
+    const orig = console.error;
+    console.error = (...a: unknown[]) => { errors.push(a.map(String).join(" ")); };
+    try {
+      const r = await send("PAYMENT_CONFIRMED");
+      assertEquals(r?.status, 200);
+    } finally { console.error = orig; }
+    assertEquals(w.calls.some((c) => c.method === "PUT"), false);
+    assertEquals(w.subPatches.length, 0);
+    assertEquals([b().plano, b().status, b().upgrade_pendente_payment_id, b().upgrade_pendente_plano, b().upgrade_ultimo_payment_id], [null, "ativo", null, null, "pay_b"]);
+    assert(errors.some((e) => e.includes("ALERTA agência: pagamento recebido depois do cancelamento (devolver manualmente)") && e.includes("pay_b")));
+  }
 });
