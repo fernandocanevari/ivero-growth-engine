@@ -20,7 +20,7 @@ import { formatDateBR } from "@/lib/date-display";
 import { formatBRL } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { AgencyCancelDialog } from "@/components/dashboard/AgencyCancelDialog";
-import { AGENCY_TONES, STATUS_PILL, invoicePillClass, type AgencyTone } from "@/components/dashboard/agency-billing-theme";
+import { AGENCY_TONES, STATUS_PILL, formatDdMm, invoicePillClass, type AgencyTone } from "@/components/dashboard/agency-billing-theme";
 
 /** P79: próximo vencimento mensal (YYYY-MM-DD) para os diálogos das marcas; null fora da moldura. */
 export const AgencyNextDueContext = createContext<string | null>(null);
@@ -65,6 +65,8 @@ export interface AgencyOverviewProps {
   onCardUpdated?: () => void;
   /** P72: abre a confirmação de cancelamento (botão "Cancelar" no card). */
   onCancelClick?: () => void;
+  /** P83: mudança agendada para o próximo ciclo (data, novo total, marcas). */
+  nextChange?: { date: string; valor: number; brandsCount: number } | null;
 }
 
 const CANCELLABLE_STATUSES = ["trial", "ativo", "inadimplente"];
@@ -133,6 +135,9 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
+          {p.nextChange && (
+            <p className="text-sm text-muted-foreground -mt-4 mb-6" data-testid="agency-current-next-change">Em {formatDdMm(p.nextChange.date)} passa para {formatBRL(p.nextChange.valor)}, com {p.nextChange.brandsCount === 1 ? "1 marca" : `${p.nextChange.brandsCount} marcas`}.</p>
+          )}
           {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
             <Button variant="outline" size="sm" onClick={p.onCancelClick}>Cancelar</Button>
           )}

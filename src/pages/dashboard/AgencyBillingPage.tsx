@@ -14,6 +14,7 @@ import { useAgencyBrands } from "@/hooks/useAgencyBrands";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { quoteAgency, VOLUME_TIERS, type Ciclo } from "@/lib/agency-pricing";
 import { readFunctionErrorMessage } from "@/lib/function-error";
+import { nextCycleSummary } from "@/lib/agency-next-cycle";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { AgencyBillingFrame, AgencyCancelledFrame, AgencySectionHeader } from "@/components/dashboard/AgencySubscriptionOverview";
 import { Card } from "@/components/ui/card";
@@ -84,6 +85,8 @@ export default function AgencyBillingPage() {
   // P70: assinatura paga = só marcas já contratadas (o mesmo conjunto que o servidor cobra).
   const contracted = useMemo(() => brands.filter((b) => !!b.plano), [brands]);
   const contractedQuote = useMemo(() => quoteAgency(contracted.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [contracted]);
+  // P83: com saída/downgrade agendado, o card mostra o valor de HOJE e a mudança do próximo ciclo.
+  const nextChange = nextCycleSummary(contracted);
 
   const activate = async () => {
     setBusy("checkout");
@@ -340,8 +343,9 @@ export default function AgencyBillingPage() {
           isPaid={subStatus.isPaid}
           statusLoading={subStatus.isLoading}
           brandsCount={contracted.length}
-          valorTotal={sub?.valor_consolidado ?? null}
-          descontoPct={sub?.desconto_volume_pct ?? null}
+          valorTotal={nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
+          descontoPct={nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
+          nextChange={nextChange}
           reloadRef={reloadInvoicesRef}
           cancel={{
             ciclosPagos: subStatus.ciclosPagos ?? 0,
