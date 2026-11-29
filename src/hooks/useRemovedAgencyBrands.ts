@@ -16,10 +16,12 @@ export interface RemovedAgencyBrandRow {
   pendente: { plano: string | null; invoiceUrl: string | null; diferenca: number | null } | null;
 }
 
-type Link = {
-  brand_id: string; plano: string | null; removed_at: string | null;
+type RpcRow = {
+  brand_id: string; brand_name: string; website: string; sector: string;
+  plano: string | null; removed_at: string | null;
   upgrade_pendente_plano: string | null; upgrade_pendente_diferenca: number | string | null;
   upgrade_pendente_payment_id: string | null; upgrade_pendente_invoice_url: string | null;
+  score: number | string | null; vitrine_terms: number | null;
 };
 
 /** P79: marcas desativadas da agência (status "removido"), mais recente primeiro. */
@@ -31,47 +33,22 @@ export function useRemovedAgencyBrands() {
     enabled: !!userId,
     staleTime: 30 * 1000,
     queryFn: async (): Promise<RemovedAgencyBrandRow[]> => {
-      const { data: links, error } = await supabase
-        .from("agency_brands")
-        .select("brand_id, plano, removed_at, upgrade_pendente_plano, upgrade_pendente_diferenca, upgrade_pendente_payment_id, upgrade_pendente_invoice_url")
-        .eq("agency_user_id", userId!)
-        .eq("status", "removido")
-        .order("removed_at", { ascending: false });
+      // P81: leitura via RPC — as policies (has_brand_access) ocultam marcas "removido".
+      const { data, error } = await supabase.rpc("list_removed_agency_brands");
       if (error) throw error;
-      const list = (links ?? []) as Link[];
-      const ids = list.map((l) => l.brand_id);
-      if (ids.length === 0) return [];
-      const [brandsRes, auditsRes, vitrineRes] = await Promise.all([
-        supabase.from("brand_settings").select("id, brand_name, website, sector").in("id", ids),
-        supabase.from("audit_reports").select("brand_id, overall_score, created_at").in("brand_id", ids).order("created_at", { ascending: false }),
-        supabase.from("vitrine_queries").select("brand_id").in("brand_id", ids).eq("ativo", true),
-      ]);
-      if (brandsRes.error) throw brandsRes.error;
-      const scores = new Map<string, number>();
-      for (const a of (auditsRes.data ?? []) as { brand_id: string; overall_score: number }[]) {
-        if (!scores.has(a.brand_id)) scores.set(a.brand_id, a.overall_score);
-      }
-      const terms = new Map<string, number>();
-      for (const v of (vitrineRes.data ?? []) as { brand_id: string }[]) terms.set(v.brand_id, (terms.get(v.brand_id) ?? 0) + 1);
-      const byId = new Map((brandsRes.data ?? []).map((b) => [b.id as string, b]));
-      return list
-        .filter((l) => byId.has(l.brand_id))
-        .map((l) => {
-          const b = byId.get(l.brand_id)!;
-          return {
-            id: l.brand_id,
-            brand_name: b.brand_name as string,
-            website: b.website as string,
-            sector: b.sector as string,
-            plano: l.plano,
-            removed_at: l.removed_at,
-            score: scores.get(l.brand_id) ?? null,
-            vitrineTerms: terms.get(l.brand_id) ?? 0,
-            pendente: l.upgrade_pendente_payment_id
-              ? { plano: l.upgrade_pendente_plano, invoiceUrl: l.upgrade_pendente_invoice_url, diferenca: l.upgrade_pendente_diferenca == null ? null : Number(l.upgrade_pendente_diferenca) }
-              : null,
-          };
-        });
+      return ((data ?? []) as RpcRow[]).map((l) => ({
+        id: l.brand_id,
+        brand_name: l.brand_name,
+        website: l.website,
+        sector: l.sector,
+        plano: l.plano,
+        removed_at: l.removed_at,
+        score: l.score == null ? null : Number(l.score),
+        vitrineTerms: l.vitrine_terms ?? 0,
+        pendente: l.upgrade_pendente_payment_id
+          ? { plano: l.upgrade_pendente_plano, invoiceUrl: l.upgrade_pendente_invoice_url, diferenca: l.upgrade_pendente_diferenca == null ? null : Number(l.upgrade_pendente_diferenca) }
+          : null,
+      }));
     },
   });
 

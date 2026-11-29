@@ -1448,6 +1448,23 @@ export type Database = {
         }
         Returns: boolean
       }
+      list_removed_agency_brands: {
+        Args: never
+        Returns: {
+          brand_id: string
+          brand_name: string
+          plano: string
+          removed_at: string
+          score: number
+          sector: string
+          upgrade_pendente_diferenca: number
+          upgrade_pendente_invoice_url: string
+          upgrade_pendente_payment_id: string
+          upgrade_pendente_plano: string
+          vitrine_terms: number
+          website: string
+        }[]
+      }
       normalize_expired_trials: { Args: never; Returns: number }
       record_checkout_payment: {
         Args: { _assinatura_id: string; _payment_id: string }
