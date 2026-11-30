@@ -28,7 +28,7 @@ describe("MarcasPage P79", () => {
     render(<QueryClientProvider client={new QueryClient()}><MarcasPage /></QueryClientProvider>);
     const [a, b] = screen.getAllByTestId("agency-brand-card");
     const block = within(a).getByTestId("agency-brand-schedule");
-    expect(within(block).getByText("Saindo em 20/12")).toBeInTheDocument();
+    expect(within(block).getByText("Termina em 20/12")).toBeInTheDocument();
     const tiles = within(a).getByTestId("agency-tile-plano");
     expect(block.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(a).getByRole("button", { name: "Abrir painel da marca" })).toBeInTheDocument();

@@ -56,20 +56,20 @@ export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm
   return (
     <div className={`space-y-2 rounded-lg p-3 ${leaving ? "bg-[#FAEEDA]/40 border border-[#FAEEDA]" : "bg-[#E6F1FB]/40 border border-[#E6F1FB]"}`} data-testid="agency-brand-schedule">
       <span className={leaving ? SCHEDULE_PILL.leaving : SCHEDULE_PILL.lower}>
-        {leaving ? `Saindo em ${d}` : `Plano menor em ${d}`}
+        {leaving ? `Termina em ${d}` : `Plano ${planName(planoAgendado)} inicia em ${d}`}
       </span>
       <p className="text-sm text-foreground">
         {leaving
-          ? `Continua com acesso até ${d}. A mensalidade já cai a partir da próxima cobrança.`
-          : `Segue no plano ${planName(plano)} até ${d} e depois passa para ${planName(planoAgendado)}.`}
+          ? "Até lá a marca continua com você. Já na próxima mensalidade não tem mais."
+          : `Até lá segue no plano ${planName(plano)}.`}
       </p>
       <p className="text-xs text-muted-foreground">
         {leaving
-          ? `Se a próxima mensalidade for paga antes de ${d}, a marca sai no dia do pagamento.`
-          : `Se a próxima mensalidade for paga antes de ${d}, o plano menor começa no dia do pagamento.`}
+          ? "Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento."
+          : `Se você pagar a próxima mensalidade antes, o plano ${planName(planoAgendado)} começa no dia do pagamento.`}
       </p>
       <Button variant="outline" size="sm" className={KEEP_BUTTON} disabled={busy} onClick={keep}>
-        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : leaving ? "Manter marca" : "Manter plano atual"}
+        {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : leaving ? "Manter marca" : "Manter o plano atual"}
       </Button>
     </div>
   );

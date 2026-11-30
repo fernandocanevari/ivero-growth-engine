@@ -34,22 +34,22 @@ describe("AgencyBrandSchedule (P79)", () => {
 
   it("marca saindo: pílula âmbar, textos e Manter marca", () => {
     setup({ saidaAgendadaEm: "2026-12-20" });
-    const pill = screen.getByText("Saindo em 20/12");
+    const pill = screen.getByText("Termina em 20/12");
     expect(pill.className).toContain("bg-[#FAEEDA]");
     expect(pill.className).toContain("text-[#633806]");
-    expect(screen.getByText("Continua com acesso até 20/12. A mensalidade já cai a partir da próxima cobrança.")).toBeInTheDocument();
-    expect(screen.getByText("Se a próxima mensalidade for paga antes de 20/12, a marca sai no dia do pagamento.")).toBeInTheDocument();
+    expect(screen.getByText("Até lá a marca continua com você. Já na próxima mensalidade não tem mais.")).toBeInTheDocument();
+    expect(screen.getByText("Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Manter marca" })).toBeInTheDocument();
   });
 
-  it("plano menor: pílula azul, nomes dos planos e Manter plano atual", () => {
+  it("plano menor: pílula azul, nomes dos planos e Manter o plano atual", () => {
     setup({ planoAgendado: "presenca", planoAgendadoEm: "2026-12-20" });
-    const pill = screen.getByText("Plano menor em 20/12");
+    const pill = screen.getByText("Plano Presença inicia em 20/12");
     expect(pill.className).toContain("bg-[#E6F1FB]");
     expect(pill.className).toContain("text-[#0C447C]");
-    expect(screen.getByText("Segue no plano Autoridade até 20/12 e depois passa para Presença.")).toBeInTheDocument();
-    expect(screen.getByText("Se a próxima mensalidade for paga antes de 20/12, o plano menor começa no dia do pagamento.")).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Manter plano atual" })).toBeInTheDocument();
+    expect(screen.getByText("Até lá segue no plano Autoridade.")).toBeInTheDocument();
+    expect(screen.getByText("Se você pagar a próxima mensalidade antes, o plano Presença começa no dia do pagamento.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Manter o plano atual" })).toBeInTheDocument();
   });
 
   it("Manter: keep_brand uma vez, toast, onDone e invalidação", async () => {
@@ -67,7 +67,7 @@ describe("AgencyBrandSchedule (P79)", () => {
   it("falha: toast destrutivo com a mensagem do servidor, sem onDone", async () => {
     invoke.mockResolvedValue({ data: { ok: false, reason: "mudanca_agendada", message: "Já existe uma mudança agendada." }, error: null });
     const { user, onDone } = setup({ planoAgendado: "presenca", planoAgendadoEm: "2026-12-20" });
-    await user.click(screen.getByRole("button", { name: "Manter plano atual" }));
+    await user.click(screen.getByRole("button", { name: "Manter o plano atual" }));
     await waitFor(() => expect(toastMock).toHaveBeenCalled());
     expect(toastMock.mock.calls[0][0]).toMatchObject({ description: "Já existe uma mudança agendada.", variant: "destructive" });
     expect(onDone).not.toHaveBeenCalled();
