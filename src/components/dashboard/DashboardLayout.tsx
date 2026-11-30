@@ -21,6 +21,7 @@ import { useHasDiagnostic } from "@/hooks/useHasDiagnostic";
 import { useSubscriptionGate } from "@/components/ProtectedRoute";
 import { useAccountType } from "@/hooks/useAccountType";
 import { isAgencyAccountRoute } from "@/lib/subscription-status";
+import { AgencyUnplannedBrandGate } from "./AgencyUnplannedBrandGate";
 
 
 
@@ -75,6 +76,8 @@ export default function DashboardLayout() {
   // disparado ao voltar o foco da aba — não renderizamos a tela de bloqueio.
   // Mantém a tela atual/nada até resolver, evitando o flash "Recurso premium".
   const showLockedScreen = !allowAccess && !subscriptionLoading;
+  // P84: agência paga com marca ativa sem plano vê o pedido de escolha de plano.
+  const gateUnplanned = isAgency && isPaid && !isTrial && !isAdmin && !subscriptionLoading && !isAgencyAccountRoute(location.pathname);
   const lockedInfo = showLockedScreen ? getLockedRouteInfo(location.pathname) : null;
   const lockedRequiredTier = showLockedScreen
     ? getRequiredTier(location.pathname) ?? undefined
@@ -135,7 +138,7 @@ export default function DashboardLayout() {
                     }}
                   />
                 )}
-                <Outlet />
+                {gateUnplanned ? <AgencyUnplannedBrandGate><Outlet /></AgencyUnplannedBrandGate> : <Outlet />}
               </>
             )}
           </main>
