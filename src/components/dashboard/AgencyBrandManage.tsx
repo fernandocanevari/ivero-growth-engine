@@ -251,7 +251,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
           <DropdownMenuItem onSelect={() => setDialog("plan")}>Trocar plano</DropdownMenuItem>
           <DropdownMenuItem
             disabled={!canRemove}
-            className="text-destructive focus:text-destructive"
+            className="text-destructive focus:bg-destructive/10 focus:text-destructive"
             onSelect={() => canRemove && setDialog("remove")}
           >
             Remover da assinatura
