@@ -290,3 +290,42 @@ Deno.test("P69c) assinatura de agência marcada 'anual' ainda é precificada no 
   const d = JSON.parse(line.slice("agency proration diagnostic:".length));
   assertEquals([d.before, d.after, d.delta, d.cycleDays, d.ciclo], [497, 994, 497, 30, "mensal"]);
 });
+
+// P86 — descrição da cobrança: reativação diz "reativada"; demais textos inalterados.
+const removedLinks = (): Link[] => [
+  { id: "L-A", brand_id: A, plano: "presenca", status: "ativo" },
+  { id: "L-B", brand_id: B, plano: "presenca", status: "removido" },
+];
+Deno.test("P86 a) reativação paga: descrição 'marca reativada', valor/vencimento/ref iguais a uma marca nova", async () => {
+  const re = world({ links: removedLinks() });
+  const r = await re.run("add_brand", B, "influencia");
+  const fresh = world();
+  const rf = await fresh.run("add_brand", B, "influencia");
+  assertEquals([r.status, r.body.mode], [200, "pending_payment"]);
+  const post = re.w.calls.find((c) => c.method === "POST")!;
+  const postF = fresh.w.calls.find((c) => c.method === "POST")!;
+  assertEquals(post.body.description, "Ivero — marca reativada na agência (10 dia(s) restantes do ciclo)");
+  assertEquals([post.body.value, post.body.dueDate, post.body.externalReference, post.body.billingType], [postF.body.value, postF.body.dueDate, postF.body.externalReference, postF.body.billingType]);
+  assertEquals(r.body.diferenca, rf.body.diferenca);
+  assertEquals(re.methods().includes("PUT"), false);
+  const b = linkB(re.w);
+  assertEquals([b.plano, b.status, b.upgrade_pendente_plano, b.upgrade_pendente_payment_id, b.upgrade_pendente_diferenca], ["presenca", "removido", "influencia", "pay_new", rf.body.diferenca]);
+});
+Deno.test("P86 b) marca ativa sem plano: descrição continua 'marca adicionada'", async () => {
+  const { w, run } = world();
+  await run("add_brand", B, "presenca");
+  assertEquals(w.calls.find((c) => c.method === "POST")!.body.description, "Ivero — marca adicionada à agência (10 dia(s) restantes do ciclo)");
+});
+Deno.test("P86 c) change_brand_plan maior: descrição continua 'plano maior'", async () => {
+  const { w, run } = world({ links: [{ id: "L-A", brand_id: A, plano: "presenca", status: "ativo" }, { id: "L-B", brand_id: B, plano: "presenca", status: "ativo" }] });
+  const r = await run("change_brand_plan", B, "influencia");
+  assertEquals(r.body.mode, "pending_payment");
+  assertEquals(w.calls.find((c) => c.method === "POST")!.body.description, "Ivero — plano maior para marca da agência (10 dia(s) restantes do ciclo)");
+});
+Deno.test("P86 d) reativação nos últimos dias: included_now, sem POST /payments", async () => {
+  const { w, run, methods } = world({ nextDue: "2026-11-12", links: removedLinks() });
+  const r = await run("add_brand", B, "influencia");
+  assertEquals([r.status, r.body.mode], [200, "included_now"]);
+  assertEquals(methods().includes("POST"), false);
+  assertEquals(w.calls.some((c) => c.path === "/payments"), false);
+});

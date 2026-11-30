@@ -299,6 +299,8 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
         dueDate: decision.dueDate,
         description: isRaise
           ? `Ivero — plano maior para marca da agência (${decision.daysLeft} dia(s) restantes do ciclo)`
+          : t.status === "removido"
+          ? `Ivero — marca reativada na agência (${decision.daysLeft} dia(s) restantes do ciclo)`
           : `Ivero — marca adicionada à agência (${decision.daysLeft} dia(s) restantes do ciclo)`,
         externalReference,
       }),
