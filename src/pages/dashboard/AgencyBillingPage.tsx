@@ -169,7 +169,8 @@ export default function AgencyBillingPage() {
   // P72: cancelada com acesso em curso = só leitura; acesso encerrado = reativar.
   const cancelledRunning = subStatus.effectiveStatus === "cancelado" && !!subStatus.canceladoAcessoAte;
   const cancelledEnded = subStatus.effectiveStatus === "cancelado" && !subStatus.canceladoAcessoAte;
-  const useContracted = paid || cancelledRunning;
+  const overdue = !!sub?.asaas_subscription_id && subStatus.effectiveStatus === "inadimplente";
+  const useContracted = paid || cancelledRunning || overdue;
   const shownQuote = useContracted ? contractedQuote : quote;
   const shownCount = useContracted ? contracted.length : brands.length;
   const contractedValue = (id: string) => contractedQuote.values[contracted.findIndex((c) => c.id === id)] ?? 0;
@@ -208,7 +209,7 @@ export default function AgencyBillingPage() {
               {brandInitials(b.brand_name)}
             </span>
           );
-          if (cancelledRunning) {
+          if (cancelledRunning || overdue) {
             return (
               <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-center gap-3">
@@ -289,6 +290,7 @@ export default function AgencyBillingPage() {
           );
         })}
       </Card>
+      {overdue && <p className="text-xs text-muted-foreground" data-testid="agency-overdue-brands-note">Assim que a mensalidade for paga, você volta a ajustar as marcas por aqui.</p>}
       </div>
 
       <Card className={`p-5 space-y-2 ${SUMMARY_ACCENT}`} data-testid="agency-quote">
@@ -296,7 +298,7 @@ export default function AgencyBillingPage() {
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({shownCount} marcas)</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
         <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span className="text-green-700">− {formatBRL(shownQuote.discount)}</span></div>
         <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(shownQuote.total)}</span></div>
-        {!paid && !cancelledRunning && (
+        {!paid && !cancelledRunning && !overdue && (
           <>
             <Button variant="hero" className="w-full mt-3" disabled={!!motivoBloqueio} onClick={activate}>
               {busy === "checkout" ? <Loader2 className="h-4 w-4 animate-spin" /> : cancelledEnded ? "Reativar assinatura da agência" : "Ativar assinatura da agência"}
@@ -309,7 +311,7 @@ export default function AgencyBillingPage() {
             )}
           </>
         )}
-        {paid && pending.length === 0 && (
+        {paid && !overdue && pending.length === 0 && (
           <p className="text-xs text-muted-foreground pt-2">Todas as marcas estão na assinatura.</p>
         )}
       </Card>
