@@ -284,7 +284,7 @@ export default function AgencyBillingPage() {
                   <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} onDone={() => onManageDone()} />
                 </div>
               )}
-              {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} />}
+              {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} brandName={b.brand_name} newPlanName={b.pendente.plano ? PLANOS[b.pendente.plano as PlanoSugerido]?.name : undefined} />}
             </div>
           );
         })}

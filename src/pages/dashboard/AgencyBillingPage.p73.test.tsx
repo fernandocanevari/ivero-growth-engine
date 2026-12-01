@@ -95,7 +95,7 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     renderPage();
     const r = (await rowsReady())[0];
     expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
-    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33");
+    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33 para Marca b1 passar para o plano Influência.");
     expect(within(r).getByTestId("agency-pay-now")).toBeInTheDocument();
     expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
     expect(within(r).queryByRole("button", { name: /Gerenciar/ })).toBeNull();

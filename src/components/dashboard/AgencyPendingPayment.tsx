@@ -20,7 +20,7 @@ export function AgencyPendingChip() {
 }
 
 /** P73/P74: bloco "Falta só o pagamento" + "Pagar agora" sempre visível. Só abre o link; não altera dados. */
-export function AgencyPendingPayment({ pendente, kind }: { pendente: PendingCharge; kind: "new" | "raise" }) {
+export function AgencyPendingPayment({ pendente, kind, brandName, newPlanName }: { pendente: PendingCharge; kind: "new" | "raise"; brandName?: string | null; newPlanName?: string | null }) {
   const url = pendente.invoiceUrl || null;
   const valor = typeof pendente.diferenca === "number" && Number.isFinite(pendente.diferenca) ? pendente.diferenca : null;
   const help = !url
@@ -32,7 +32,11 @@ export function AgencyPendingPayment({ pendente, kind }: { pendente: PendingChar
     <div className="mt-3 flex flex-col gap-3 rounded-lg bg-muted/50 p-3 sm:flex-row sm:items-center sm:justify-between">
       <div className="min-w-0">
         <p className="text-sm font-medium text-foreground break-words" data-testid="agency-pending-amount">
-          {valor != null ? `Falta só o pagamento de ${formatBRL(valor)}` : "Falta só o pagamento"}
+          {valor != null
+            ? kind === "raise" && brandName && newPlanName
+              ? `Falta só o pagamento de ${formatBRL(valor)} para ${brandName} passar para o plano ${newPlanName}.`
+              : `Falta só o pagamento de ${formatBRL(valor)}`
+            : "Falta só o pagamento"}
         </p>
         <p className="text-xs text-muted-foreground" data-testid="agency-pending-help">{help}</p>
       </div>
