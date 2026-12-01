@@ -26,6 +26,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           acoes_criadas?: number
           audit_report_id: string
@@ -91,6 +92,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           audit_report_id?: string | null
           brand_id?: string | null
@@ -187,6 +189,7 @@ export type Database = {
           upgrade_pendente_plano: string | null
           upgrade_ultimo_payment_id: string | null
         }
+        ComputedFields: never
         Insert: {
           added_at?: string
           agency_user_id: string
@@ -248,14 +251,15 @@ export type Database = {
           created_at: string
           experience_score: number
           id: string
-          keyword_cloud: Json
-          models_ok: Json
+          keyword_cloud: NonNullable<Json>
+          models_ok: NonNullable<Json>
           overall_score: number
-          perception_snapshot: Json
+          perception_snapshot: NonNullable<Json>
           positioning_score: number
           source: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           authority_score?: number
           brand_id?: string | null
@@ -264,10 +268,10 @@ export type Database = {
           created_at?: string
           experience_score?: number
           id?: string
-          keyword_cloud?: Json
-          models_ok?: Json
+          keyword_cloud?: NonNullable<Json>
+          models_ok?: NonNullable<Json>
           overall_score?: number
-          perception_snapshot?: Json
+          perception_snapshot?: NonNullable<Json>
           positioning_score?: number
           source?: string
           user_id: string
@@ -280,10 +284,10 @@ export type Database = {
           created_at?: string
           experience_score?: number
           id?: string
-          keyword_cloud?: Json
-          models_ok?: Json
+          keyword_cloud?: NonNullable<Json>
+          models_ok?: NonNullable<Json>
           overall_score?: number
-          perception_snapshot?: Json
+          perception_snapshot?: NonNullable<Json>
           positioning_score?: number
           source?: string
           user_id?: string
@@ -342,6 +346,7 @@ export type Database = {
           user_id: string
           valor_consolidado: number | null
         }
+        ComputedFields: never
         Insert: {
           asaas_checkout_created_at?: string | null
           asaas_checkout_id?: string | null
@@ -432,42 +437,43 @@ export type Database = {
       }
       audit_reports: {
         Row: {
-          ai_engines: Json
+          ai_engines: NonNullable<Json>
           brand_id: string | null
           created_at: string
           id: string
-          keyword_cloud: Json
+          keyword_cloud: NonNullable<Json>
           overall_score: number
-          pillar_details: Json
-          radar_data: Json
+          pillar_details: NonNullable<Json>
+          radar_data: NonNullable<Json>
           site_url: string
           source: string
           status_label: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          ai_engines?: Json
+          ai_engines?: NonNullable<Json>
           brand_id?: string | null
           created_at?: string
           id?: string
-          keyword_cloud?: Json
+          keyword_cloud?: NonNullable<Json>
           overall_score?: number
-          pillar_details?: Json
-          radar_data?: Json
+          pillar_details?: NonNullable<Json>
+          radar_data?: NonNullable<Json>
           site_url?: string
           source?: string
           status_label?: string
           user_id: string
         }
         Update: {
-          ai_engines?: Json
+          ai_engines?: NonNullable<Json>
           brand_id?: string | null
           created_at?: string
           id?: string
-          keyword_cloud?: Json
+          keyword_cloud?: NonNullable<Json>
           overall_score?: number
-          pillar_details?: Json
-          radar_data?: Json
+          pillar_details?: NonNullable<Json>
+          radar_data?: NonNullable<Json>
           site_url?: string
           source?: string
           status_label?: string
@@ -500,6 +506,7 @@ export type Database = {
           titulo: string
           updated_at: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           created_at?: string
@@ -555,6 +562,7 @@ export type Database = {
           user_id: string | null
           website: string
         }
+        ComputedFields: never
         Insert: {
           brand_name?: string
           contact_email?: string
@@ -612,6 +620,7 @@ export type Database = {
           updated_at: string
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           end_date?: string | null
@@ -648,6 +657,7 @@ export type Database = {
           token: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           expires_at: string
           token: string
@@ -675,6 +685,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           completed?: boolean
           created_at?: string
@@ -715,6 +726,7 @@ export type Database = {
           sugerido_por_ia: boolean
           url: string | null
         }
+        ComputedFields: never
         Insert: {
           aprovado_pelo_usuario?: boolean
           brand_id: string
@@ -753,6 +765,7 @@ export type Database = {
           visited_diagnostico: boolean
           visited_score: boolean
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -776,9 +789,9 @@ export type Database = {
       generated_content: {
         Row: {
           article_md: string
-          context_used: Json
+          context_used: NonNullable<Json>
           created_at: string
-          faq_json: Json
+          faq_json: NonNullable<Json>
           formats: string[]
           id: string
           model_used: string
@@ -787,11 +800,12 @@ export type Database = {
           topic: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           article_md?: string
-          context_used?: Json
+          context_used?: NonNullable<Json>
           created_at?: string
-          faq_json?: Json
+          faq_json?: NonNullable<Json>
           formats?: string[]
           id?: string
           model_used?: string
@@ -802,9 +816,9 @@ export type Database = {
         }
         Update: {
           article_md?: string
-          context_used?: Json
+          context_used?: NonNullable<Json>
           created_at?: string
-          faq_json?: Json
+          faq_json?: NonNullable<Json>
           formats?: string[]
           id?: string
           model_used?: string
@@ -828,6 +842,7 @@ export type Database = {
           status: Database["public"]["Enums"]["lead_status"]
           status_updated_at: string | null
         }
+        ComputedFields: never
         Insert: {
           admin_notes?: string
           created_at?: string
@@ -874,6 +889,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           alert_email?: string
           alerts_sent?: number
@@ -916,7 +932,7 @@ export type Database = {
       }
       llms_monitoring_checks: {
         Row: {
-          changes: Json
+          changes: NonNullable<Json>
           checked_at: string
           created_at: string
           id: string
@@ -924,8 +940,9 @@ export type Database = {
           status: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
-          changes?: Json
+          changes?: NonNullable<Json>
           checked_at?: string
           created_at?: string
           id?: string
@@ -934,7 +951,7 @@ export type Database = {
           user_id: string
         }
         Update: {
-          changes?: Json
+          changes?: NonNullable<Json>
           checked_at?: string
           created_at?: string
           id?: string
@@ -963,6 +980,7 @@ export type Database = {
           p3_maior_risco: string
           perfil_revisado_em: string | null
         }
+        ComputedFields: never
         Insert: {
           brand_id: string
           created_at?: string
@@ -1015,6 +1033,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           account_type?: string
           bairro?: string | null
@@ -1066,7 +1085,7 @@ export type Database = {
           contato_telefone: string | null
           created_at: string
           created_by: string | null
-          diagnostico_snapshot: Json
+          diagnostico_snapshot: NonNullable<Json>
           empresa_nome: string
           empresa_site: string
           expires_at: string
@@ -1087,13 +1106,14 @@ export type Database = {
           valor_proposto: number
           viewed_at: string | null
         }
+        ComputedFields: never
         Insert: {
           contato_email?: string | null
           contato_nome?: string | null
           contato_telefone?: string | null
           created_at?: string
           created_by?: string | null
-          diagnostico_snapshot?: Json
+          diagnostico_snapshot?: NonNullable<Json>
           empresa_nome?: string
           empresa_site?: string
           expires_at?: string
@@ -1120,7 +1140,7 @@ export type Database = {
           contato_telefone?: string | null
           created_at?: string
           created_by?: string | null
-          diagnostico_snapshot?: Json
+          diagnostico_snapshot?: NonNullable<Json>
           empresa_nome?: string
           empresa_site?: string
           expires_at?: string
@@ -1152,6 +1172,7 @@ export type Database = {
           updated_at: string
           window_start: string
         }
+        ComputedFields: never
         Insert: {
           function_name: string
           id?: string
@@ -1183,6 +1204,7 @@ export type Database = {
           url: string | null
           user_id: string | null
         }
+        ComputedFields: never
         Insert: {
           autoridade?: number | null
           clareza?: number | null
@@ -1216,6 +1238,7 @@ export type Database = {
           role: Database["public"]["Enums"]["app_role"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           id?: string
@@ -1248,6 +1271,7 @@ export type Database = {
           url_mascarada: boolean
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           dominio: string
@@ -1315,6 +1339,7 @@ export type Database = {
           updated_at: string
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           ativo?: boolean
           brand_id?: string | null
@@ -1359,7 +1384,7 @@ export type Database = {
         Row: {
           created_at: string
           custo_usd: number
-          dominios: Json
+          dominios: NonNullable<Json>
           duracao_ms: number
           engine: Database["public"]["Enums"]["vitrine_engine"]
           erro_msg: string | null
@@ -1371,10 +1396,11 @@ export type Database = {
           status: Database["public"]["Enums"]["vitrine_run_status"]
           user_id: string
         }
+        ComputedFields: never
         Insert: {
           created_at?: string
           custo_usd?: number
-          dominios?: Json
+          dominios?: NonNullable<Json>
           duracao_ms?: number
           engine: Database["public"]["Enums"]["vitrine_engine"]
           erro_msg?: string | null
@@ -1389,7 +1415,7 @@ export type Database = {
         Update: {
           created_at?: string
           custo_usd?: number
-          dominios?: Json
+          dominios?: NonNullable<Json>
           duracao_ms?: number
           engine?: Database["public"]["Enums"]["vitrine_engine"]
           erro_msg?: string | null
@@ -1439,7 +1465,7 @@ export type Database = {
         }
         Returns: Json
       }
-      create_agency_brand: { Args: never; Returns: string }
+      create_agency_brand: { Args: Record<PropertyKey, never>; Returns: string }
       has_brand_access: { Args: { _brand_id: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -1449,7 +1475,7 @@ export type Database = {
         Returns: boolean
       }
       list_removed_agency_brands: {
-        Args: never
+        Args: Record<PropertyKey, never>
         Returns: {
           brand_id: string
           brand_name: string
@@ -1465,7 +1491,10 @@ export type Database = {
           website: string
         }[]
       }
-      normalize_expired_trials: { Args: never; Returns: number }
+      normalize_expired_trials: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
       record_checkout_payment: {
         Args: { _assinatura_id: string; _payment_id: string }
         Returns: number
