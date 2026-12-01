@@ -60,7 +60,7 @@ describe("AgencyBrandManage", () => {
     await user.click(screen.getByRole("option", { name: /Autoridade/ }));
     await waitFor(() => expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "b1", plano: "autoridade" } }));
     expect(within(dlg).getByText(/O plano novo começa assim que o pagamento da parte proporcional for confirmado/)).toBeInTheDocument();
-    expect(within(dlg).getByRole("button", { name: "Agora não" })).toBeInTheDocument();
+    expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
   });
 
   it("confirm desabilitado carregando e com erro de cotação", async () => {
@@ -111,7 +111,7 @@ describe("AgencyBrandManage", () => {
     await user.click(within(dlg).getByRole("combobox", { name: "Novo plano" }));
     await user.click(await screen.findByRole("option", { name: /Presença/ }));
     expect(within(dlg).getByText("Acme segue no plano Autoridade até o fim do ciclo de pagamento que você já pagou. Depois passa para Presença. Se você pagar a próxima mensalidade antes do vencimento, a mudança vale no dia do pagamento.")).toBeInTheDocument();
-    expect(within(dlg).getByRole("button", { name: "Manter plano" })).toBeInTheDocument();
+    expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     const btn = within(dlg).getByRole("button", { name: "Mudar no fim do ciclo" });
     await waitFor(() => expect(btn).toBeEnabled());
     await user.click(btn);
@@ -126,7 +126,7 @@ describe("AgencyBrandManage", () => {
     expect(within(dlg).getByText("Remover a Acme?")).toBeInTheDocument();
     await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toContain("Mensalidade hojeR$ 994A partir da próxima cobrançaR$ 497"));
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "b1" } });
-    expect(within(dlg).getByText("Nada é devolvido, porque o ciclo já foi pago e a marca segue usando até lá. Se você pagar a próxima mensalidade antes do vencimento, a marca sai no dia do pagamento.")).toBeInTheDocument();
+    expect(within(dlg).getByText("Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.")).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Voltar" })).toBeInTheDocument();
     expect(txt(document.body.textContent)).not.toMatch(FORBIDDEN);
     await user.click(within(dlg).getByRole("button", { name: "Remover no fim do ciclo" }));

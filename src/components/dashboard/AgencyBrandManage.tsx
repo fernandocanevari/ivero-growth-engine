@@ -135,7 +135,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
       setDialog(null);
       if (data.mode === "scheduled") {
         // P79: a marca segue ativa até saidaEm — nunca trocar a marca ativa aqui.
-        toast({ title: "Combinado", description: `${name} continua com acesso até ${ddMM(data.saidaEm)} e depois sai. A mensalidade cai para ${formatBRL(afterTotal)} a partir da próxima cobrança.` });
+        toast({ title: "Combinado", description: `A ${name} continua com você até ${ddMM(data.saidaEm)}. A mensalidade cai para ${formatBRL(afterTotal)} na próxima cobrança.` });
         onDone();
       } else {
         toast({ title: "Marca removida", description: `${name} saiu agora, porque a mensalidade em aberto ainda não tinha sido paga. Sua mensalidade passou a ${formatBRL(afterTotal)}.` });
@@ -286,7 +286,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={close} disabled={busy}>{raise ? "Agora não" : "Manter plano"}</Button>
+            <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
             <Button variant="hero" onClick={confirmPlan} disabled={busy || !quoteReady}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? "Gerar cobrança" : "Mudar no fim do ciclo"}
             </Button>
@@ -303,14 +303,12 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
           <div className="space-y-4">
             <p className="text-sm text-foreground">
               {nextDue
-                ? `A ${name} continua com acesso até ${nextDue}, que é o fim do ciclo de pagamento que você já pagou. Depois disso ela sai da assinatura.`
-                : `A ${name} continua com acesso até o fim do ciclo de pagamento que você já pagou. Depois disso ela sai da assinatura.`}
+                ? `A ${name} continua com você até ${nextDue}, o fim do ciclo que você já pagou. Depois sai da assinatura.`
+                : `A ${name} continua com você até o fim do ciclo que você já pagou. Depois sai da assinatura.`}
             </p>
             {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança")}
             <p className="text-sm text-muted-foreground">
-              {nextDue
-                ? `Nada é devolvido, porque o ciclo já foi pago e a marca segue usando até lá. Se você pagar a próxima mensalidade antes de ${nextDue}, a marca sai no dia do pagamento.`
-                : "Nada é devolvido, porque o ciclo já foi pago e a marca segue usando até lá. Se você pagar a próxima mensalidade antes do vencimento, a marca sai no dia do pagamento."}
+              Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.
             </p>
           </div>
           <DialogFooter>
