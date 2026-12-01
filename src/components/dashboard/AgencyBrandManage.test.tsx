@@ -110,7 +110,7 @@ describe("AgencyBrandManage", () => {
     const dlg = await openItem(user, "Trocar plano");
     await user.click(within(dlg).getByRole("combobox", { name: "Novo plano" }));
     await user.click(await screen.findByRole("option", { name: /Presença/ }));
-    expect(within(dlg).getByText("Acme segue no plano Autoridade até o fim do ciclo de pagamento que você já pagou. Depois passa para Presença. Se você pagar a próxima mensalidade antes do vencimento, a mudança vale no dia do pagamento.")).toBeInTheDocument();
+    expect(within(dlg).getByText("Acme segue no plano Autoridade até o fim do ciclo que você já pagou. Depois passa para Presença. Se você pagar a próxima mensalidade antes, a mudança vale no dia do pagamento.")).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     const btn = within(dlg).getByRole("button", { name: "Mudar no fim do ciclo" });
     await waitFor(() => expect(btn).toBeEnabled());
@@ -127,7 +127,7 @@ describe("AgencyBrandManage", () => {
     await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toContain("Mensalidade hojeR$ 994A partir da próxima cobrançaR$ 497"));
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "b1" } });
     expect(within(dlg).getByText("Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.")).toBeInTheDocument();
-    expect(within(dlg).getByRole("button", { name: "Voltar" })).toBeInTheDocument();
+    expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(txt(document.body.textContent)).not.toMatch(FORBIDDEN);
     await user.click(within(dlg).getByRole("button", { name: "Remover no fim do ciclo" }));
     await waitFor(() => expect(onDone).toHaveBeenCalledWith({ removedBrandId: "b1" }));

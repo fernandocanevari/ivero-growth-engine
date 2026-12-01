@@ -46,7 +46,7 @@ describe("AgencyBrandManage P79 — remover no fim do ciclo", () => {
     expect(within(dlg).getByText("A Acme continua com você até 20/12, o fim do ciclo que você já pagou. Depois sai da assinatura.")).toBeInTheDocument();
     await waitFor(() => expect(summary(dlg)).toBe("Mensalidade hojeR$ 1.341,90A partir de 20/12R$ 994"));
     expect(within(dlg).getByText("Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.")).toBeInTheDocument();
-    expect(within(dlg).getByRole("button", { name: "Voltar" })).toBeInTheDocument();
+    expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Remover no fim do ciclo" })).toBeInTheDocument();
   });
 
@@ -91,7 +91,7 @@ describe("AgencyBrandManage P79 — plano menor", () => {
       change_brand_plan: () => ({ data: { ok: true, mode: "lowered_scheduled", plano: "autoridade", planoAgendado: "influencia", efetivoEm: "2026-12-20", after: { total: 994 } }, error: null }),
     });
     const dlg = await open(user, "Trocar plano");
-    expect(within(dlg).getByText("Acme segue no plano Autoridade até 20/12, o fim do ciclo de pagamento que você já pagou. Depois passa para Presença. Se você pagar a próxima mensalidade antes de 20/12, a mudança vale no dia do pagamento.")).toBeInTheDocument();
+    expect(within(dlg).getByText("Acme segue no plano Autoridade até 20/12, o fim do ciclo que você já pagou. Depois passa para Presença. Se você pagar a próxima mensalidade antes, a mudança vale no dia do pagamento.")).toBeInTheDocument();
     await user.click(within(dlg).getByRole("combobox", { name: "Novo plano" }));
     await user.click(await screen.findByRole("option", { name: /Influência/ }));
     const btn = within(dlg).getByRole("button", { name: "Mudar no fim do ciclo" });
@@ -99,6 +99,6 @@ describe("AgencyBrandManage P79 — plano menor", () => {
     await user.click(btn);
     await waitFor(() => expect(onDone).toHaveBeenCalled());
     expect(toastMock.mock.calls[0][0].title).toBe("Combinado");
-    expect(toastMock.mock.calls[0][0].description).toBe("Acme segue no plano Autoridade até 20/12 e depois passa para Influência. A mensalidade já cai a partir da próxima cobrança.");
+    expect(toastMock.mock.calls[0][0].description).toBe("Acme segue no plano Autoridade até 20/12 e depois passa para Influência. A mensalidade cai na próxima cobrança.");
   });
 });

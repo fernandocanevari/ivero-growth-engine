@@ -110,7 +110,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
       } else if (data.mode === "lowered_scheduled") {
         const atual = PLANOS[(data.plano ?? brand.plano) as PlanoSugerido]?.name ?? "";
         const novo = PLANOS[(data.planoAgendado ?? plano) as PlanoSugerido]?.name ?? "";
-        toast({ title: "Combinado", description: `${name} segue no plano ${atual} até ${ddMM(data.efetivoEm)} e depois passa para ${novo}. A mensalidade já cai a partir da próxima cobrança.` });
+        toast({ title: "Combinado", description: `${name} segue no plano ${atual} até ${ddMM(data.efetivoEm)} e depois passa para ${novo}. A mensalidade cai na próxima cobrança.` });
       } else {
         toast({ title: "Plano atualizado", description: "A nova mensalidade vale a partir da próxima cobrança." });
       }
@@ -222,7 +222,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
               <p className="text-sm text-muted-foreground">Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado.</p>
             </div>
             <DialogFooter>
-              <Button variant="outline" onClick={close} disabled={busy}>Voltar</Button>
+              <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
               <Button className={REACTIVATE_BUTTON} onClick={confirmReactivate} disabled={busy || !quoteReady}>
                 {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : "Reativar e pagar"}
               </Button>
@@ -236,8 +236,8 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
   const atualNome = PLANOS[brand.plano].name;
   const novoNome = PLANOS[plano].name;
   const lowerText = nextDue
-    ? `${name} segue no plano ${atualNome} até ${nextDue}, o fim do ciclo de pagamento que você já pagou. Depois passa para ${novoNome}. Se você pagar a próxima mensalidade antes de ${nextDue}, a mudança vale no dia do pagamento.`
-    : `${name} segue no plano ${atualNome} até o fim do ciclo de pagamento que você já pagou. Depois passa para ${novoNome}. Se você pagar a próxima mensalidade antes do vencimento, a mudança vale no dia do pagamento.`;
+    ? `${name} segue no plano ${atualNome} até ${nextDue}, o fim do ciclo que você já pagou. Depois passa para ${novoNome}. Se você pagar a próxima mensalidade antes, a mudança vale no dia do pagamento.`
+    : `${name} segue no plano ${atualNome} até o fim do ciclo que você já pagou. Depois passa para ${novoNome}. Se você pagar a próxima mensalidade antes, a mudança vale no dia do pagamento.`;
 
   return (
     <>
@@ -312,7 +312,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
             </p>
           </div>
           <DialogFooter>
-            <Button variant="outline" onClick={close} disabled={busy}>Voltar</Button>
+            <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
             <Button variant="destructive" onClick={confirmRemove} disabled={busy || !quoteReady}>
               {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : "Remover no fim do ciclo"}
             </Button>

@@ -87,7 +87,7 @@ describe("AgencyRemovedBrands (P79)", () => {
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "r1", plano: "influencia" } });
     expect(within(dlg).getByText("Com ela, sua agência passa a ter 10% de desconto na mensalidade.")).toBeInTheDocument();
     expect(within(dlg).getByText("Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado.")).toBeInTheDocument();
-    expect(within(dlg).getByRole("button", { name: "Voltar" })).toBeInTheDocument();
+    expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Reativar e pagar" })).toBeInTheDocument();
   });
 
