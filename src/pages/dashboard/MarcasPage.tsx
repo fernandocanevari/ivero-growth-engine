@@ -89,12 +89,12 @@ export default function MarcasPage() {
           </Button>
         </div>
       </div>
-      {(brands.length >= 2 && brands.some((b) => !b.plano)) && (
-        <div className="rounded-xl border border-primary/40 bg-primary/5 p-4 flex items-center justify-between gap-3 flex-wrap">
-          <p className="text-sm text-foreground">
+      {(brands.length >= 2 && brands.some((b) => !b.plano) && !(isPaid && !isTrial)) && (
+        <div className="rounded-xl border border-[#CECBF6] bg-[#EEEDFE] p-4 flex items-center justify-between gap-3 flex-wrap">
+          <p className="text-sm text-[#3C3489]">
             Para gerenciar várias marcas com desconto por volume, escolha o plano de cada uma e ative a assinatura da agência.
           </p>
-          <Button variant="hero" size="sm" onClick={() => navigate("/dashboard/marcas/assinatura")}>Escolher planos</Button>
+          <Button size="sm" className={AGENCY_TONES.purple.solid} onClick={() => navigate("/dashboard/marcas/assinatura")}>Escolher planos</Button>
         </div>
       )}
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

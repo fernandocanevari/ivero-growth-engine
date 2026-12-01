@@ -12,7 +12,7 @@ export interface PendingCharge {
 /** P74: chip discreto de status da cobrança proporcional em aberto. */
 export function AgencyPendingChip() {
   return (
-    <span className={`${STATUS_PILL.softRed} shrink-0`} data-testid="agency-pending-label">
+    <span className={`${STATUS_PILL.amber} shrink-0`} data-testid="agency-pending-label">
       <AlertCircle size={14} />
       Aguardando pagamento
     </span>
