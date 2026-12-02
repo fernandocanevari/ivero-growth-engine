@@ -59,7 +59,7 @@ describe("AgencyBillingPage P98: trial com cartão cadastrado = só leitura", ()
       "Seu cartão já está cadastrado. A primeira cobrança é em 09/12, quando seu teste termina. Até lá, é só aproveitar.",
     );
     expect(screen.queryByRole("button", { name: ACTIVATE })).toBeNull();
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getAllByRole("combobox")).toHaveLength(1);
     expect(screen.getByText("Plano Presença · R$ 497 por mês")).toBeInTheDocument();
     expect(screen.getByText("1 marca")).toBeInTheDocument();
     expect(screen.getAllByText("R$ 497").length).toBeGreaterThan(0);
@@ -82,7 +82,7 @@ describe("AgencyBillingPage P98: trial com cartão cadastrado = só leitura", ()
     expect(screen.getByText("2 marcas")).toBeInTheDocument();
     const total = formatBRL(quoteAgency(["presenca", "influencia"], "mensal").total);
     expect(screen.getAllByText(total).length).toBeGreaterThan(1);
-    expect(screen.queryByRole("combobox")).toBeNull();
+    expect(screen.getAllByRole("combobox")).toHaveLength(2);
     expect(screen.queryByRole("button", { name: ACTIVATE })).toBeNull();
   });
 

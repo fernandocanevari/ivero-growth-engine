@@ -3,7 +3,7 @@ import { invalidateAccessCache } from "@/lib/access-cache";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, Loader2, Percent, Store } from "lucide-react";
+import { ArrowLeft, CalendarDays, Loader2, Percent, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToastAction } from "@/components/ui/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,6 +23,7 @@ import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/
 import { AGENCY_TONES, SUMMARY_ACCENT, brandInitials } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
+import { AgencyTrialBrandControls } from "@/components/dashboard/AgencyTrialBrandControls";
 import { CpfCnpjDialog, isDocumentReason, loadOwnDocument, billingGroupForReason, ALL_BILLING_GROUPS } from "@/components/checkout/CpfCnpjDialog";
 import type { BillingGroup, BillingInput } from "@/lib/billing-profile";
 
@@ -199,6 +200,11 @@ export default function AgencyBillingPage() {
   // P98: trial com assinatura Asaas vinculada (cartão cadastrado) = só leitura.
   const trialCard = sub?.status === "trial" && !!sub?.asaas_subscription_id && subStatus.effectiveStatus === "trial";
   const trialCardDate = trialCard ? formatDateBR(subStatus.trialEndsAt ?? null, "").slice(0, 5) : "";
+  // P101: no trial com cartão, o servidor cobra só marcas com plano ou plano pretendido.
+  const trialIncluded = brands.filter((b) => !!(b.plano ?? b.plano_pretendido));
+  const trialQuote = quoteAgency(trialIncluded.map((b) => (b.plano ?? b.plano_pretendido) as PlanoSugerido), AGENCY_CICLO);
+  const trialEnd = subStatus.trialEndsAt;
+  const trialLocked = trialCard && (!trialEnd || !(Date.parse(String(trialEnd)) - Date.now() >= 24 * 60 * 60 * 1000));
   const cancelledRunning = subStatus.effectiveStatus === "cancelado" && !!subStatus.canceladoAcessoAte;
   const cancelledEnded = subStatus.effectiveStatus === "cancelado" && !subStatus.canceladoAcessoAte;
   const overdue = !!sub?.asaas_subscription_id && subStatus.effectiveStatus === "inadimplente";
@@ -233,6 +239,7 @@ export default function AgencyBillingPage() {
       <>
       <div className="space-y-3">
       <AgencySectionHeader icon={Store} title="Marcas da agência" tone="pink" testId="agency-section-brands" />
+      {trialCard && <h3 className="text-base font-semibold text-foreground" data-testid="agency-trial-heading">Suas marcas estão a bordo</h3>}
       <Card className="divide-y divide-border">
         {brands.map((b) => {
           const locked = paid && !!b.plano;
@@ -242,7 +249,7 @@ export default function AgencyBillingPage() {
             </span>
           );
           if (trialCard) {
-            const tp = (b.plano ?? b.plano_pretendido ?? choice[b.id]) as PlanoSugerido | null | undefined;
+            const tp = (b.plano ?? b.plano_pretendido) as PlanoSugerido | null | undefined;
             const tPlan = tp ? PLANOS[tp] : null;
             return (
               <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
@@ -255,6 +262,13 @@ export default function AgencyBillingPage() {
                     </p>
                   </div>
                 </div>
+                <AgencyTrialBrandControls
+                  brand={{ id: b.id, name: b.brand_name, plano: b.plano, plano_pretendido: b.plano_pretendido }}
+                  inQuoteCount={trialIncluded.length}
+                  locked={trialLocked}
+                  firstChargeDate={trialCardDate}
+                  onDone={onManageDone}
+                />
               </div>
             );
           }
@@ -344,14 +358,40 @@ export default function AgencyBillingPage() {
 
       <Card className={`p-5 space-y-2 ${SUMMARY_ACCENT}`} data-testid="agency-quote">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RESUMO MENSAL</p>
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({trialCard && shownCount === 1 ? "1 marca" : `${shownCount} marcas`})</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
-        <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span className="text-green-700">− {formatBRL(shownQuote.discount)}</span></div>
-        <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(shownQuote.total)}</span></div>
+        {trialCard ? (
+          <>
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({trialIncluded.length === 1 ? "1 marca" : `${trialIncluded.length} marcas`})</span><span>{formatBRL(trialQuote.subtotal)}</span></div>
+            <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({trialQuote.discountPct}%)</span><span className="text-green-700">− {formatBRL(trialQuote.discount)}</span></div>
+            <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(trialQuote.total)}</span></div>
+            {trialIncluded.length > 0 && (
+              <div className="flex items-start gap-3 rounded-lg bg-emerald-50 border border-emerald-200 px-4 py-3" data-testid="agency-trial-firstcharge">
+                <CalendarDays className="h-5 w-5 text-emerald-700" aria-hidden="true" />
+                <div>
+                  <p className="font-medium text-emerald-800">{trialCardDate ? `Primeira cobrança em ${trialCardDate}` : "Primeira cobrança no fim do teste"}</p>
+                  <p className="text-sm text-emerald-700">{`Será de ${formatBRL(trialQuote.total)} com as marcas de hoje.`}</p>
+                </div>
+              </div>
+            )}
+          </>
+        ) : (
+          <>
+          <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({trialCard && shownCount === 1 ? "1 marca" : `${shownCount} marcas`})</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
+          <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span className="text-green-700">− {formatBRL(shownQuote.discount)}</span></div>
+          <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(shownQuote.total)}</span></div>
+          </>
+        )}
         {trialCard && (
           <p className="text-xs text-muted-foreground pt-2" data-testid="agency-trial-card-note">
             {trialCardDate
               ? `Seu cartão já está cadastrado. A primeira cobrança é em ${trialCardDate}, quando seu teste termina. Até lá, é só aproveitar.`
               : "Seu cartão já está cadastrado. A primeira cobrança acontece quando seu teste termina. Até lá, é só aproveitar."}
+          </p>
+        )}
+        {trialCard && (
+          <p className="text-xs text-muted-foreground pt-2" data-testid="agency-trial-edit-note">
+            {trialLocked
+              ? "Seu teste termina em menos de 24 horas, então as mudanças ficam travadas até a primeira cobrança. Depois dela, é só voltar aqui e ajustar."
+              : "Até lá, você pode incluir marcas e trocar planos por aqui, sem custo extra."}
           </p>
         )}
         {!paid && !cancelledRunning && !overdue && !trialCard && (
@@ -400,9 +440,9 @@ export default function AgencyBillingPage() {
           carenciaAte={subStatus.carenciaAte}
           isPaid={subStatus.isPaid}
           statusLoading={subStatus.isLoading}
-          brandsCount={trialCard ? brands.length : contracted.length}
-          valorTotal={trialCard ? quote.total : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
-          descontoPct={trialCard ? quote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
+          brandsCount={trialCard ? trialIncluded.length : contracted.length}
+          valorTotal={trialCard ? trialQuote.total : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
+          descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
           nextChange={nextChange}
           reloadRef={reloadInvoicesRef}
           cancel={{
