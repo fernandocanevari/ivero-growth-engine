@@ -28,6 +28,11 @@ vi.mock("@/integrations/supabase/client", () => {
   };
 });
 vi.mock("react-router-dom", () => ({ useNavigate: () => vi.fn(), Navigate: () => null }));
+// P96: perfil já tem os dados de cobrança → o diálogo é pulado (como em PenaltyBlockedNotice.screens).
+vi.mock("@/components/checkout/CpfCnpjDialog", async (importOriginal) => ({
+  ...(await importOriginal<typeof import("@/components/checkout/CpfCnpjDialog")>()),
+  loadOwnDocument: async () => [],
+}));
 vi.mock("@/hooks/useAuthUserId", () => ({ useAuthUserId: () => ({ userId: "u1" }) }));
 vi.mock("@/hooks/useAccountType", () => ({ useAccountType: () => ({ isAgency: true, isLoading: false }) }));
 vi.mock("@/hooks/useAgencyBrands", () => ({ useAgencyBrands: () => ({ data: brands, isLoading: false }) }));

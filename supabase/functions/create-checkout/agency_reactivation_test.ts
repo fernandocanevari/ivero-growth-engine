@@ -39,7 +39,7 @@ async function run(body: Record<string, unknown>) {
     if (url.hostname === "database.invalid") {
       if (url.pathname === "/auth/v1/user") data = { id: "agency-usr", aud: "authenticated", role: "authenticated" };
       else if (url.pathname.startsWith("/rest/v1/rpc/")) data = true;
-      else if (url.pathname === "/rest/v1/profiles") data = { account_type: "agency" };
+      else if (url.pathname === "/rest/v1/profiles") data = req.method === "GET" ? { account_type: "agency", cpf_cnpj: "52998224725", celular: "11987654321", cep: "01310100", logradouro: "Avenida Paulista", numero_endereco: "10", bairro: "Bela Vista", cidade: "São Paulo", uf: "SP" } : null;
       else if (url.pathname === "/rest/v1/agency_brands") data = req.method === "GET" ? BRANDS.map((brand_id) => ({ brand_id })) : null;
       else if (url.pathname === "/rest/v1/assinaturas") {
         const st = url.searchParams.get("status");
@@ -53,13 +53,15 @@ async function run(body: Record<string, unknown>) {
       else throw new Error(`Unexpected mocked database path: ${url.pathname}`);
     } else if (url.hostname === "sandbox.asaas.com") {
       if (url.pathname === "/api/v3/checkouts" && req.method === "POST") data = { id: "chk_test", link: "https://checkout.invalid/chk_test" };
+      else if (url.pathname === "/api/v3/customers" && req.method === "GET") data = { data: [] };
+      else if (url.pathname === "/api/v3/customers" && req.method === "POST") data = { id: "cus_test" };
       else throw new Error(`Unexpected mocked provider path: ${url.pathname}`);
     } else throw new Error("Network escape forbidden");
     return new Response(data === null ? null : JSON.stringify(data), { status: 200, headers: { "Content-Type": "application/json" } });
   };
   try {
     const b64url = (v: unknown) => btoa(JSON.stringify(v)).replace(/=+$/, "").replace(/\+/g, "-").replace(/\//g, "_");
-    const token = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: "agency-usr", exp: 4102444800 })}.c2ln`;
+    const token = `${b64url({ alg: "HS256", typ: "JWT" })}.${b64url({ sub: "agency-usr", email: "conta@example.test", exp: 4102444800 })}.c2ln`;
     assert(handler);
     const response = await handler!(new Request("https://function.invalid", {
       method: "POST",

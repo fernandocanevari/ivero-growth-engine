@@ -22,6 +22,8 @@ import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/
 import { AGENCY_TONES, SUMMARY_ACCENT, brandInitials } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
+import { CpfCnpjDialog, isDocumentReason, loadOwnDocument, billingGroupForReason, ALL_BILLING_GROUPS } from "@/components/checkout/CpfCnpjDialog";
+import type { BillingGroup, BillingInput } from "@/lib/billing-profile";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
 const ADD_BRAND_FALLBACK = "Não foi possível incluir a marca agora. Tente de novo em instantes.";
@@ -52,6 +54,9 @@ export default function AgencyBillingPage() {
   const [choice, setChoice] = useState<Record<string, PlanoSugerido>>({});
   const [busy, setBusy] = useState<string | null>(null);
   const reloadInvoicesRef = useRef<(() => void) | null>(null);
+  const [docOpen, setDocOpen] = useState(false);
+  const [docError, setDocError] = useState<string | null>(null);
+  const [docGroups, setDocGroups] = useState<BillingGroup[]>(ALL_BILLING_GROUPS);
   const subStatus = useSubscriptionStatus();
 
   const { data: sub } = useQuery({
@@ -88,9 +93,17 @@ export default function AgencyBillingPage() {
   // P83: com saída/downgrade agendado, o card mostra o valor de HOJE e a mudança do próximo ciclo.
   const nextChange = nextCycleSummary(contracted);
 
-  const activate = async () => {
+  const activate = async (collected?: BillingInput) => {
     setBusy("checkout");
     try {
+      const missing = collected ? [] : await loadOwnDocument();
+      if (missing.length) {
+        setDocGroups(missing);
+        setDocError(null);
+        setDocOpen(true);
+        setBusy(null);
+        return;
+      }
       const { data: prof } = await supabase.from("profiles").select("nome_completo, display_name, email").eq("user_id", userId!).maybeSingle();
       const { data, error } = await supabase.functions.invoke("create-checkout", {
         body: {
@@ -99,9 +112,24 @@ export default function AgencyBillingPage() {
           email: prof?.email || "",
           ciclo: AGENCY_CICLO,
           agency: { brands: brands.map((b) => ({ brand_id: b.id, plano: choice[b.id] })) },
+          ...(collected ?? {}),
         },
       });
       invalidateAccessCache();
+      if (isDocumentReason(data)) {
+        const group = billingGroupForReason(data);
+        if (group) setDocGroups((prev) => [...new Set([...(collected ? prev : missing), group])]);
+        setDocError(data?.message ?? null);
+        setDocOpen(true);
+        setBusy(null);
+        return;
+      }
+      setDocOpen(false);
+      if (data?.reason === "cliente_indisponivel") {
+        toast({ title: "Erro ao ativar", description: data.message || ACTIVATE_FALLBACK, variant: "destructive" });
+        setBusy(null);
+        return;
+      }
       // Agência é só mensal: bloqueio de pendência anual nunca vira texto próprio aqui.
       if (data?.ok === false && data?.reason === "multa_pendente") throw new Error(ACTIVATE_FALLBACK);
       if (error || !data?.checkoutUrl) throw new Error(await readFunctionErrorMessage(error, data, ACTIVATE_FALLBACK));
@@ -300,7 +328,7 @@ export default function AgencyBillingPage() {
         <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(shownQuote.total)}</span></div>
         {!paid && !cancelledRunning && !overdue && (
           <>
-            <Button variant="hero" className="w-full mt-3" disabled={!!motivoBloqueio} onClick={activate}>
+            <Button variant="hero" className="w-full mt-3" disabled={!!motivoBloqueio} onClick={() => activate()}>
               {busy === "checkout" ? <Loader2 className="h-4 w-4 animate-spin" /> : cancelledEnded ? "Reativar assinatura da agência" : "Ativar assinatura da agência"}
             </Button>
             {cancelledEnded && (
@@ -366,6 +394,14 @@ export default function AgencyBillingPage() {
         </AgencyBillingFrame>
       );
       })()}
+      <CpfCnpjDialog
+        open={docOpen}
+        loading={busy === "checkout"}
+        initialError={docError}
+        groups={docGroups}
+        onConfirm={(collected) => activate(collected)}
+        onCancel={() => { setDocOpen(false); setBusy(null); }}
+      />
     </div>
   );
 }

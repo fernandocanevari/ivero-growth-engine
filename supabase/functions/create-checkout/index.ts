@@ -343,7 +343,7 @@ Deno.serve(async (req) => {
     let documento = "";
     let endereco = normalizeAddress(null);
     let celular = "";
-    if (!body?.agency) {
+    {
       const docResponse = (reason: keyof typeof DOC_MESSAGES) =>
         new Response(JSON.stringify({ ok: false, reason, message: DOC_MESSAGES[reason] }),
           { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
@@ -588,7 +588,7 @@ Deno.serve(async (req) => {
 
     // P22: cliente do Asaas (individual), dentro da trava claim_checkout_creation.
     let customerId: string | null = null;
-    if (!agencyQuote) {
+    {
       const alvo = (history ?? []).find((r) => LIVE_STATUSES.includes(r.status ?? "")) ??
         (history ?? []).find((r) => ["expirado", "trial_expirado", "cancelado"].includes(r.status ?? ""));
       const storedId = (alvo?.asaas_customer_id as string | null | undefined) ?? null;
