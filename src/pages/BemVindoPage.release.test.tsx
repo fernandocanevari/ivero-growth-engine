@@ -80,7 +80,7 @@ describe("BemVindoPage — liberação fora da retomada", () => {
     expect(screen.getByText(CONFIRMED)).toBeTruthy();
   });
   it("(d) trial libera", async () => {
-    rows = [row("trial", null)];
+    rows = [row("trial", "sub_test")];
     render(<BemVindoPage />);
     await flush(); await flush(100);
     expect(screen.getByText("Cartão cadastrado")).toBeTruthy();

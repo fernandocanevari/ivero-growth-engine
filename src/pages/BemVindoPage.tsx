@@ -184,15 +184,37 @@ const BemVindoPage = () => {
         return;
       }
 
+      const readRow = () => supabase
+        .from("assinaturas")
+        .select("status, asaas_subscription_id, plano, plano_pretendido, data_vencimento, ciclos_pagos, trial_ends_at, asaas_subscription_id_anterior")
+        .eq("user_id", user.id)
+        .order("created_at", { ascending: false })
+        .limit(1)
+        .maybeSingle();
+
+      type PolledRow = Awaited<ReturnType<typeof readRow>>["data"];
+      // Libera em "ativo", ou em "trial" só com a assinatura Asaas vinculada
+      // (a linha de cadastro nasce "trial" sem id e sem cartão).
+      const tryRelease = (row: PolledRow): boolean => {
+        const releases = row?.status === "ativo" || (row?.status === "trial" && !!row.asaas_subscription_id);
+        if (!releases || !row) return false;
+        if (!cancelled) {
+          if (row.status === "trial") {
+            setTrialCard(true);
+            setTrialCardDate(row.trial_ends_at ?? null);
+          }
+          setAgencyReactivated(!!row.asaas_subscription_id_anterior);
+          setStatus("active");
+        }
+        try {
+          sessionStorage.removeItem("ivero_checkout_url");
+        } catch { /* noop */ }
+        return true;
+      };
+
       const poll = async () => {
         if (cancelled) return;
-        const { data } = await supabase
-          .from("assinaturas")
-          .select("status, asaas_subscription_id, plano, plano_pretendido, data_vencimento, ciclos_pagos, trial_ends_at, asaas_subscription_id_anterior")
-          .eq("user_id", user.id)
-          .order("created_at", { ascending: false })
-          .limit(1)
-          .maybeSingle();
+        const { data } = await readRow();
 
         // Reativação paga com dias restantes: só libera quando a linha já está
         // "ativo"; até lá, estado neutro. Nunca cai no bloco genérico.
@@ -226,20 +248,7 @@ const BemVindoPage = () => {
         // Libera só com status vivo. Ter asaas_subscription_id não basta: o
         // webhook vincula o id no CHECKOUT_PAID/SUBSCRIPTION_CREATED, antes
         // do pagamento confirmado (finding 45).
-        if (data?.status === "ativo" || data?.status === "trial") {
-          if (!cancelled) {
-            if (data.status === "trial") {
-              setTrialCard(true);
-              setTrialCardDate(data.trial_ends_at ?? null);
-            }
-            setAgencyReactivated(!!data.asaas_subscription_id_anterior);
-            setStatus("active");
-          }
-          try {
-            sessionStorage.removeItem("ivero_checkout_url");
-          } catch { /* noop */ }
-          return;
-        }
+        if (tryRelease(data)) return;
 
         attempts++;
 
@@ -250,6 +259,26 @@ const BemVindoPage = () => {
             const { data: rec } = await supabase.functions.invoke("reconcile-asaas");
             invalidateAccessCache();
             if (rec?.reconciled) {
+              // Trial sem id: relê uma vez e aplica a mesma regra; sem leitura
+              // válida, segue o comportamento anterior.
+              if (data?.status === "trial") {
+                let reread: PolledRow = null;
+                try {
+                  const { data: d, error } = await readRow();
+                  if (!error) reread = d;
+                } catch { /* noop */ }
+                if (reread) {
+                  if (tryRelease(reread)) return;
+                  if (reread.status === "trial") {
+                    if (attempts >= MAX_ATTEMPTS) {
+                      if (!cancelled) setStatus("pending");
+                      return;
+                    }
+                    setTimeout(poll, POLL_INTERVAL_MS);
+                    return;
+                  }
+                }
+              }
               if (!cancelled) setStatus("active");
               try {
                 sessionStorage.removeItem("ivero_checkout_url");
