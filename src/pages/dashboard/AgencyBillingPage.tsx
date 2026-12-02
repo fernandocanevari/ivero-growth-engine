@@ -239,7 +239,7 @@ export default function AgencyBillingPage() {
       <>
       <div className="space-y-3">
       <AgencySectionHeader icon={Store} title="Marcas da agência" tone="pink" testId="agency-section-brands" />
-      {trialCard && <h3 className="text-base font-semibold text-foreground" data-testid="agency-trial-heading">Suas marcas estão a bordo</h3>}
+      {trialCard && <h3 className="text-base font-semibold text-foreground" data-testid="agency-trial-heading">Suas marcas</h3>}
       <Card className="divide-y divide-border">
         {brands.map((b) => {
           const locked = paid && !!b.plano;

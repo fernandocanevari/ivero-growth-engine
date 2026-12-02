@@ -129,7 +129,7 @@ describe("AgencyBillingPage P101: trial com cartão editável", () => {
     brands = [A, AI];
     trial(true);
     const { unmount } = renderPage();
-    expect(await screen.findByTestId("agency-trial-heading")).toHaveTextContent("Suas marcas estão a bordo");
+    expect(await screen.findByTestId("agency-trial-heading")).toHaveTextContent("Suas marcas");
     const box = screen.getByTestId("agency-trial-firstcharge");
     expect(box).toHaveTextContent("Primeira cobrança em 09/12");
     expect(box).toHaveTextContent(`Será de ${formatBRL(quoteAgency(["presenca", "influencia"], "mensal").total)} com as marcas de hoje.`);
