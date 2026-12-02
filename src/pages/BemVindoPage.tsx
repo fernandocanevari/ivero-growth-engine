@@ -21,6 +21,7 @@ import {
 } from "lucide-react";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
+import { useAccountType } from "@/hooks/useAccountType";
 import { toast } from "@/hooks/use-toast";
 import { PLANOS } from "@/lib/pricing-rules";
 import { formatDateBR } from "@/lib/date-display";
@@ -98,6 +99,9 @@ const BemVindoPage = () => {
   const trialCardSentence = trialCardDate
     ? `A primeira cobrança é em ${formatDateBR(trialCardDate).slice(0, 5)}, quando o seu teste termina. Até lá, tudo segue como está.`
     : "A primeira cobrança é no fim do seu teste. Até lá, tudo segue como está.";
+  // P94: agência reativando (heurística: já teve assinatura Asaas antes).
+  const [agencyReactivated, setAgencyReactivated] = useState(false);
+  const { isAgency, isLoading: accountTypeLoading } = useAccountType();
   const [resumeFlow] = useState(() => new URLSearchParams(window.location.search).get("retomada") === "1");
 
   // Reativação com plano maior escolhido: aviso único (não mexe no polling).
@@ -184,7 +188,7 @@ const BemVindoPage = () => {
         if (cancelled) return;
         const { data } = await supabase
           .from("assinaturas")
-          .select("status, asaas_subscription_id, plano, plano_pretendido, data_vencimento, ciclos_pagos, trial_ends_at")
+          .select("status, asaas_subscription_id, plano, plano_pretendido, data_vencimento, ciclos_pagos, trial_ends_at, asaas_subscription_id_anterior")
           .eq("user_id", user.id)
           .order("created_at", { ascending: false })
           .limit(1)
@@ -228,6 +232,7 @@ const BemVindoPage = () => {
               setTrialCard(true);
               setTrialCardDate(data.trial_ends_at ?? null);
             }
+            setAgencyReactivated(!!data.asaas_subscription_id_anterior);
             setStatus("active");
           }
           try {
@@ -292,7 +297,7 @@ const BemVindoPage = () => {
       <div className="absolute bottom-[-150px] right-[-100px] w-[500px] h-[500px] rounded-full bg-accent opacity-[0.10] blur-[140px] pointer-events-none" />
 
       <div className="relative z-10 px-4 sm:px-6 py-12 sm:py-16">
-        {status === "loading" && (
+        {(status === "loading" || (status === "active" && accountTypeLoading)) && (
           <div className="min-h-[60vh] flex items-center justify-center">
             <motion.div
               initial={{ opacity: 0, y: 20 }}
@@ -465,7 +470,49 @@ const BemVindoPage = () => {
           );
         })()}
 
-        {status === "active" && !resumeInfo && leanConfirm && (
+        {status === "active" && !resumeInfo && isAgency && !accountTypeLoading && (
+          <div className="min-h-[60vh] flex items-center justify-center">
+            <motion.div
+              initial={{ opacity: 0, y: 16 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ duration: 0.5 }}
+              className="text-center max-w-lg"
+              data-testid="agency-confirm"
+            >
+              <CheckCircle2 className="mx-auto text-ivero-purple mb-6" size={56} />
+              <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1A1A2E] mb-3" data-testid="agency-confirm-title">
+                {agencyReactivated && !trialCard ? "Que bom ter você de volta" : "Tudo certo por aqui"}
+              </h1>
+              {trialCard && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-sm font-medium mb-4" data-testid="trial-card-pill">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  Nada foi cobrado hoje
+                </span>
+              )}
+              <p className="text-base sm:text-lg text-muted-foreground mb-8 leading-relaxed text-balance">
+                {trialCard
+                  ? trialCardSentence
+                  : agencyReactivated
+                    ? "Sua assinatura voltou. Suas marcas e planos estão do jeito que você deixou."
+                    : "Pagamento confirmado. Suas marcas já podem começar."}
+              </p>
+              <div className="flex flex-col items-center gap-2">
+                <Button
+                  size="lg"
+                  onClick={() => navigate("/dashboard/marcas")}
+                  className="text-base px-10 py-6 h-auto rounded-full bg-gradient-to-r from-ivero-purple to-accent hover:opacity-95 text-white shadow-lg shadow-ivero-purple/25"
+                >
+                  Ver minhas marcas
+                </Button>
+                <Button variant="link" onClick={() => navigate("/dashboard/marcas/assinatura")} className="text-primary">
+                  Ver minha assinatura
+                </Button>
+              </div>
+            </motion.div>
+          </div>
+        )}
+
+        {status === "active" && !resumeInfo && leanConfirm && !isAgency && !accountTypeLoading && (
           <div className="min-h-[60vh] flex items-center justify-center">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -508,7 +555,7 @@ const BemVindoPage = () => {
           </div>
         )}
 
-        {status === "active" && !resumeInfo && !leanConfirm && (
+        {status === "active" && !resumeInfo && !leanConfirm && !isAgency && !accountTypeLoading && (
           <div className="max-w-4xl mx-auto space-y-16 sm:space-y-20">
             <motion.section
               initial={{ opacity: 0, y: 16 }}
