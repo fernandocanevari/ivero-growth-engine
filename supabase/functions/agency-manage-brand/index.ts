@@ -10,7 +10,7 @@ import { CLEAR_AGENCY_PENDING, runAgencyAction, type AgencyStore, type AsaasCall
 const json = (status: number, body: unknown) =>
   new Response(JSON.stringify(body), { status, headers: { ...corsHeaders, "Content-Type": "application/json" } });
 
-const LINK_COLS = "id, brand_id, plano, status, upgrade_pendente_plano, upgrade_pendente_payment_id, upgrade_pendente_em, saida_agendada_em, plano_agendado, plano_agendado_em";
+export const LINK_COLS = "id, brand_id, plano, plano_pretendido, status, upgrade_pendente_plano, upgrade_pendente_payment_id, upgrade_pendente_em, saida_agendada_em, plano_agendado, plano_agendado_em";
 
 export function supabaseAgencyStore(db: SupabaseClient): AgencyStore {
   const rows = (r: { data: unknown; error: { message: string; code?: string } | null }) =>
@@ -22,7 +22,7 @@ export function supabaseAgencyStore(db: SupabaseClient): AgencyStore {
     },
     async subscription(userId) {
       const { data } = await db.from("assinaturas")
-        .select("id, status, ciclo_contratado, asaas_subscription_id, asaas_customer_id")
+        .select("id, status, ciclo_contratado, asaas_subscription_id, asaas_customer_id, trial_ends_at")
         .eq("user_id", userId).in("status", ["ativo", "trial", "pendente", "inadimplente", "atrasado"])
         .order("created_at", { ascending: false }).limit(1).maybeSingle();
       return data as never;

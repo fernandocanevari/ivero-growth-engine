@@ -14,4 +14,5 @@ export const BLOCK_MESSAGES: Record<string, string> = {
   pending_lookup_failed: MSG_NAO_CALCULADO,
   missing_customer: MSG_NAO_CALCULADO,
   pedido_em_andamento: MSG_PEDIDO_EM_ANDAMENTO,
+  trial_edicao_encerrada: "Seu teste termina em menos de 24 horas, então as mudanças ficam travadas até a primeira cobrança. Depois dela, é só voltar aqui e ajustar.",
 };

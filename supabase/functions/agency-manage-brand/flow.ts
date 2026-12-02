@@ -34,6 +34,7 @@ export interface LinkRow {
   id: string;
   brand_id: string;
   plano: string | null;
+  plano_pretendido?: string | null;
   status: string;
   saida_agendada_em?: string | null;
   plano_agendado?: string | null;
@@ -45,6 +46,7 @@ export interface LinkRow {
 export interface SubRow {
   id: string; status: string; ciclo_contratado: string | null;
   asaas_subscription_id: string | null; asaas_customer_id: string | null;
+  trial_ends_at?: string | null;
 }
 type Res = { error?: string | null; rows?: number; conflict?: boolean };
 export interface AgencyStore {
@@ -123,6 +125,9 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   }
   const before = quoteAgency(current, ciclo);
   const after = quoteAgency(next, ciclo);
+  // P100 — trial com cartão vinculado: escolhas em plano_pretendido, sem cobrança.
+  const trialBound = sub?.status === "trial" && !!sub.asaas_subscription_id;
+  if (trialBound) return await runTrialEdit(input, deps, sub as SubRow, links, target);
   if (action === "quote") return out(200, { before, after });
 
   if (!sub || sub.status !== "ativo" || !sub.asaas_subscription_id) {
@@ -331,3 +336,72 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
 }
 
 export { MSG_PEDIDO_EM_ANDAMENTO };
+
+/** Marcas na cobrança do trial: plano ?? plano_pretendido (link sem nenhum fica fora). */
+function trialList(links: LinkRow[]): { brand_id: string; plano: PlanoKey }[] {
+  return links.filter((l) => l.status === "ativo" && (l.plano ?? l.plano_pretendido))
+    .map((l) => ({ brand_id: l.brand_id, plano: (l.plano ?? l.plano_pretendido) as PlanoKey }));
+}
+export const TRIAL_EDIT_MIN_MS = 24 * 60 * 60 * 1000;
+
+/** P100 — agência em trial COM assinatura no Asaas: incluir, remover e trocar plano sem cobrança. */
+async function runTrialEdit(input: Input, deps: Deps, sub: SubRow, links: LinkRow[], target: LinkRow | undefined): Promise<Out> {
+  const { userId, action, brandId } = input;
+  const plano = input.plano as PlanoKey | undefined;
+  const current = trialList(links);
+  const inQuote = current.some((b) => b.brand_id === brandId);
+  let next = current.filter((b) => b.brand_id !== brandId);
+  if ((action === "add_brand" || action === "change_brand_plan" || action === "quote") && plano && PLANOS.includes(plano)) {
+    next = [...next, { brand_id: brandId, plano }];
+  } else if (action === "quote" || action === "keep_brand") {
+    next = current;
+  }
+  const before = quoteAgency(current, AGENCY_CICLO);
+  const after = quoteAgency(next, AGENCY_CICLO);
+  if (action === "quote") return out(200, { before, after });
+
+  const endMs = sub.trial_ends_at ? Date.parse(sub.trial_ends_at) : NaN;
+  if (!Number.isFinite(endMs) || endMs - deps.now().getTime() < TRIAL_EDIT_MIN_MS) return blocked("trial_edicao_encerrada");
+  if (action === "keep_brand") return out(400, { error: "Não há nada agendado para esta marca." });
+  if (!target) return out(404, { error: "Marca não pertence à agência." });
+  const t = target;
+  const choiceNow = t.plano ?? t.plano_pretendido ?? null;
+
+  let patch: Record<string, unknown>;
+  if (action === "add_brand") {
+    if (t.status !== "ativo") return out(404, { error: "Marca não pertence à agência." });
+    if (inQuote) return out(400, { error: "Marca já está na assinatura. Use a troca de plano." });
+    patch = { plano_pretendido: plano };
+  } else if (action === "change_brand_plan") {
+    if (!inQuote) return out(400, { error: "Marca fora da assinatura. Use Incluir." });
+    if (choiceNow === plano) return out(400, { error: "A marca já está nesse plano." });
+    patch = { plano_pretendido: plano };
+  } else {
+    if (t.status !== "ativo") return out(404, { error: "Marca não pertence à agência." });
+    if (inQuote && next.length === 0) {
+      return out(400, { error: "A agência precisa manter ao menos 1 marca. Para encerrar, cancele a assinatura." });
+    }
+    patch = inQuote ? { status: "removido", plano_pretendido: null } : { status: "removido" };
+  }
+
+  const changed = after.total !== before.total || next.length !== current.length;
+  if (changed && !deps.call) return out(500, { error: deps.keyMissing ?? "Chave do Asaas não configurada." });
+  const subId = sub.asaas_subscription_id;
+  const trialPut = async (value: number, n: number) => {
+    try {
+      const r = await deps.call!(`/subscriptions/${subId}`, { method: "PUT", body: JSON.stringify({ value, updatePendingPayments: true, description: `Ivero — Agência (${n} marcas)` }) });
+      if (!r.ok) console.error("agency-manage-brand trial PUT error", r.status, r.text.slice(0, 400));
+      return r.ok;
+    } catch (e) { console.error("agency-manage-brand trial PUT erro", (e as Error).message); return false; }
+  };
+  if (changed && !(await trialPut(after.total, next.length))) return out(502, { error: MSG_ASSINATURA_NAO_ATUALIZADA });
+
+  const l = await deps.store.updateLink(t.id, patch);
+  if (l.error || l.rows === 0) {
+    const reverted = changed ? await trialPut(before.total, current.length) : null;
+    console.error("ALERTA agência: marca não gravada após PUT (trial)", JSON.stringify({ userId, brandId, linkId: t.id, assinaturaId: sub.id, old: before.total, new: after.total, reverted, error: l.error ?? "0 linhas" }));
+    return out(500, { error: "Não foi possível concluir agora. Já fomos avisados." });
+  }
+  console.log("agency-manage-brand trial_edit", JSON.stringify({ userId, brandId, action, old: before.total, new: after.total, put: changed }));
+  return out(200, { ok: true, mode: "trial_edit", brandId, plano: action === "remove_brand" ? null : plano, before, after });
+}
