@@ -60,6 +60,7 @@ describe("BemVindoPage — retomada de agência", () => {
     expect(screen.getByTestId("agency-resume-pill").textContent).toBe("Nada foi cobrado hoje");
     expect(screen.getByText("A primeira cobrança é em 20/12. Até lá, tudo segue como está e suas marcas e planos ficam do jeito que você deixou.")).toBeTruthy();
     expect(screen.getByText("Ver minhas marcas")).toBeTruthy();
+    expect(screen.getByText("Ver minhas marcas").closest("button")!.className).not.toMatch(/\bpy-6\b|\btext-base\b/);
     expect(screen.getByText("Ver minha assinatura")).toBeTruthy();
     expect(screen.queryByText(/Quer usar o/)).toBeNull();
     expect(screen.queryByText("Sua assinatura voltou")).toBeNull();

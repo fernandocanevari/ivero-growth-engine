@@ -535,9 +535,8 @@ const BemVindoPage = () => {
               </p>
               <div className="flex flex-col items-center gap-2">
                 <Button
-                  size="lg"
                   onClick={() => navigate("/dashboard/marcas")}
-                  className="text-base px-10 py-6 h-auto rounded-full bg-gradient-to-r from-ivero-purple to-accent hover:opacity-95 text-white shadow-lg shadow-ivero-purple/25"
+                  className="rounded-full px-8 text-sm bg-gradient-to-r from-ivero-purple to-accent hover:opacity-95 text-white shadow-md shadow-ivero-purple/20"
                 >
                   Ver minhas marcas
                 </Button>

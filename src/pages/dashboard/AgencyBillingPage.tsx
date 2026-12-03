@@ -276,7 +276,7 @@ export default function AgencyBillingPage() {
       </div>
 
       <div className="flex flex-wrap gap-2 text-xs">
-        {[...VOLUME_TIERS].reverse().map((t, i, arr) => (
+        {[...VOLUME_TIERS].reverse().map((t, i, arr) => t.pct === 0 ? null : (
           <span key={t.min} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
             <Percent className="h-3 w-3" />
             {arr[i + 1] ? `${t.min}–${arr[i + 1].min - 1}` : `${t.min}+`} marcas: {t.pct}%

@@ -396,14 +396,14 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactiv
             {reactivate ? (
               <>
                 <p className="text-sm text-muted-foreground" data-testid="agency-reactivate-note">
-                  Mudou de ideia? Dá para voltar quando quiser. Nada é cobrado hoje: a primeira cobrança é em {formatDate(acessoAte)}, de {formatBRL(reactivate.total)}, e o seu acesso não para. Suas marcas e planos continuam guardados.
+                  Mudou de ideia? Reative sem pagar nada hoje: a primeira cobrança só vem em {formatDate(acessoAte)}.
                 </p>
                 <Button variant="hero" size="sm" data-testid="agency-reactivate-button" disabled={reactivate.busy} onClick={reactivate.onClick}>
                   {reactivate.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Reativar assinatura"}
                 </Button>
                 {reactivate.hasUnplanned && (
                   <p className="text-xs text-muted-foreground" data-testid="agency-reactivate-unplanned">
-                    As marcas que ainda estão sem plano ficam de fora por enquanto. Você inclui depois, por aqui.
+                    Marcas sem plano ficam de fora por enquanto.
                   </p>
                 )}
               </>

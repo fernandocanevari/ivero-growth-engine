@@ -73,9 +73,11 @@ describe("AgencyBillingPage P103b: reativar com acesso em curso", () => {
     renderPage();
     const note = await screen.findByTestId("agency-reactivate-note");
     const total = quoteAgency(["presenca", "influencia", "autoridade"], "mensal").total;
-    expect(txt(note)).toBe(`Mudou de ideia? Dá para voltar quando quiser. Nada é cobrado hoje: a primeira cobrança é em 15/01/2099, de ${formatBRL(total).replace(/\u00a0/g, " ")}, e o seu acesso não para. Suas marcas e planos continuam guardados.`);
+    expect(txt(note)).toBe("Mudou de ideia? Reative sem pagar nada hoje: a primeira cobrança só vem em 15/01/2099.");
+    expect(document.body.textContent).toContain("3+ marcas: 10%");
+    expect(document.body.textContent).not.toContain("1–2 marcas");
     expect(screen.getByRole("button", { name: "Reativar assinatura" })).toBeInTheDocument();
-    expect(screen.getByTestId("agency-reactivate-unplanned").textContent).toBe("As marcas que ainda estão sem plano ficam de fora por enquanto. Você inclui depois, por aqui.");
+    expect(screen.getByTestId("agency-reactivate-unplanned").textContent).toBe("Marcas sem plano ficam de fora por enquanto.");
     expect(screen.queryByText(OLD)).toBeNull();
     expect(screen.queryByText("Reativar assinatura da agência")).toBeNull();
   });
