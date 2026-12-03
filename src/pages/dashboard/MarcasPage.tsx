@@ -16,7 +16,7 @@ const PLAN_LABEL: Record<string, string> = { presenca: "Presença", influencia: 
 export default function MarcasPage() {
   const navigate = useNavigate();
   const { agencyName } = useAccountType();
-  const { plano, isPaid, isTrial } = useSubscriptionStatus();
+  const { plano, isPaid, isTrial, isLoading: subLoading } = useSubscriptionStatus();
   const { data: brands = [], isLoading } = useAgencyBrands();
   const switchBrand = useSwitchBrand();
   const activeId = useActiveBrandId();
@@ -40,7 +40,7 @@ export default function MarcasPage() {
     navigate(done ? "/dashboard" : "/onboarding/perguntas");
   };
 
-  if (isLoading) {
+  if (isLoading || subLoading) {
     return <div className="h-40 rounded-xl bg-muted/40 animate-pulse" />;
   }
 

@@ -50,7 +50,7 @@ const ddMM = (iso: unknown) => (typeof iso === "string" && /^\d{4}-\d{2}-\d{2}/.
 export default function AgencyBillingPage() {
   const navigate = useNavigate();
   const qc = useQueryClient();
-  const { userId } = useAuthUserId();
+  const { userId, isResolving: userResolving } = useAuthUserId();
   const { data: brands = [], isLoading } = useAgencyBrands();
   const { isAgency, isLoading: accountTypeLoading } = useAccountType();
   const [choice, setChoice] = useState<Record<string, PlanoSugerido>>({});
@@ -61,7 +61,7 @@ export default function AgencyBillingPage() {
   const [docGroups, setDocGroups] = useState<BillingGroup[]>(ALL_BILLING_GROUPS);
   const subStatus = useSubscriptionStatus();
 
-  const { data: sub } = useQuery({
+  const { data: sub, isPending: subPending } = useQuery({
     queryKey: ["agency-sub", userId],
     enabled: !!userId,
     queryFn: async () => {
@@ -239,7 +239,7 @@ export default function AgencyBillingPage() {
 
   // Guarda de tipo de conta: o faturamento consolidado é exclusivo de agências.
   // Enquanto o tipo carrega, skeleton (sem flash da página errada).
-  if (isLoading || accountTypeLoading) return <div className="h-40 rounded-xl bg-muted/40 animate-pulse" />;
+  if (isLoading || accountTypeLoading || subStatus.isLoading || userResolving || (!!userId && subPending)) return <div className="h-40 rounded-xl bg-muted/40 animate-pulse" />;
   if (!isAgency) return <Navigate to="/dashboard/assinatura" replace />;
 
   const pending = brands.filter((b) => !b.plano);
