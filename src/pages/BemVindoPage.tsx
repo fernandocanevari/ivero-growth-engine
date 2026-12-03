@@ -420,7 +420,7 @@ const BemVindoPage = () => {
           </div>
         )}
 
-        {status === "active" && resumeInfo && (() => {
+        {status === "active" && resumeInfo && !isAgency && !accountTypeLoading && (() => {
           const copy = resumeNoticeCopy(resumeInfo);
           return (
             <div className="min-h-[60vh] flex items-center justify-center">
@@ -499,7 +499,7 @@ const BemVindoPage = () => {
           );
         })()}
 
-        {status === "active" && !resumeInfo && isAgency && !accountTypeLoading && (
+        {status === "active" && isAgency && !accountTypeLoading && (
           <div className="min-h-[60vh] flex items-center justify-center">
             <motion.div
               initial={{ opacity: 0, y: 16 }}
@@ -510,16 +510,24 @@ const BemVindoPage = () => {
             >
               <CheckCircle2 className="mx-auto text-ivero-purple mb-6" size={56} />
               <h1 className="font-display text-3xl sm:text-4xl font-bold text-[#1A1A2E] mb-3" data-testid="agency-confirm-title">
-                {agencyReactivated && !trialCard ? "Que bom ter você de volta" : "Tudo certo por aqui"}
+                {resumeInfo ? "Que bom ter você de volta" : agencyReactivated && !trialCard ? "Que bom ter você de volta" : "Tudo certo por aqui"}
               </h1>
-              {trialCard && (
+              {resumeInfo && (
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-sm font-medium mb-4" data-testid="agency-resume-pill">
+                  <ShieldCheck className="h-4 w-4" aria-hidden="true" />
+                  Nada foi cobrado hoje
+                </span>
+              )}
+              {!resumeInfo && trialCard && (
                 <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 text-emerald-700 border border-emerald-200 px-3 py-1 text-sm font-medium mb-4" data-testid="trial-card-pill">
                   <ShieldCheck className="h-4 w-4" aria-hidden="true" />
                   Nada foi cobrado hoje
                 </span>
               )}
               <p className="text-base sm:text-lg text-muted-foreground mb-8 leading-relaxed text-balance">
-                {trialCard
+                {resumeInfo
+                  ? `A primeira cobrança é em ${formatDateBR(resumeInfo.dataVencimento).slice(0, 5)}. Até lá, tudo segue como está e suas marcas e planos ficam do jeito que você deixou.`
+                  : trialCard
                   ? trialCardSentence
                   : agencyReactivated
                     ? "Sua assinatura voltou. Suas marcas e planos estão do jeito que você deixou."

@@ -142,6 +142,56 @@ export default function AgencyBillingPage() {
     }
   };
 
+  // P103b: reativar agência cancelada com acesso em curso (retomada): mesmas marcas
+  // contratadas nos planos atuais; mesmo fluxo de documento/checkout de activate.
+  const [docMode, setDocMode] = useState<"activate" | "reactivate">("activate");
+  const reactivate = async (collected?: BillingInput) => {
+    setDocMode("reactivate");
+    setBusy("checkout");
+    const fail = (description: string) => {
+      toast({ title: "Não foi possível reativar", description: description || ACTIVATE_FALLBACK, variant: "destructive" });
+      setBusy(null);
+    };
+    try {
+      const missing = collected ? [] : await loadOwnDocument();
+      if (missing.length) {
+        setDocGroups(missing);
+        setDocError(null);
+        setDocOpen(true);
+        setBusy(null);
+        return;
+      }
+      const { data: prof } = await supabase.from("profiles").select("nome_completo, display_name, email").eq("user_id", userId!).maybeSingle();
+      const { data, error } = await supabase.functions.invoke("create-checkout", {
+        body: {
+          plano: "presenca",
+          nome: prof?.nome_completo || prof?.display_name || "Agência",
+          email: prof?.email || "",
+          ciclo: AGENCY_CICLO,
+          agency: { brands: contracted.map((b) => ({ brand_id: b.id, plano: b.plano })) },
+          ...(collected ?? {}),
+        },
+      });
+      invalidateAccessCache();
+      if (isDocumentReason(data)) {
+        const group = billingGroupForReason(data);
+        if (group) setDocGroups((prev) => [...new Set([...(collected ? prev : missing), group])]);
+        setDocError(data?.message ?? null);
+        setDocOpen(true);
+        setBusy(null);
+        return;
+      }
+      setDocOpen(false);
+      if (error || data?.ok === false || !data?.checkoutUrl) {
+        fail(await readFunctionErrorMessage(error, data, ACTIVATE_FALLBACK));
+        return;
+      }
+      window.location.href = data.checkoutUrl;
+    } catch (e) {
+      fail((e as Error).message || ACTIVATE_FALLBACK);
+    }
+  };
+
   const addBrand = async (brandId: string) => {
     setBusy(brandId);
     try {
@@ -415,7 +465,16 @@ export default function AgencyBillingPage() {
       );
       if (cancelledRunning) {
         return (
-          <AgencyCancelledFrame brandsCount={contracted.length} acessoAte={subStatus.canceladoAcessoAte ?? null}>
+          <AgencyCancelledFrame
+            brandsCount={contracted.length}
+            acessoAte={subStatus.canceladoAcessoAte ?? null}
+            reactivate={contracted.length > 0 ? {
+              total: contractedQuote.total,
+              busy: busy === "checkout",
+              onClick: () => reactivate(),
+              hasUnplanned: brands.some((b) => !b.plano),
+            } : undefined}
+          >
             {middle}
           </AgencyCancelledFrame>
         );
@@ -467,7 +526,7 @@ export default function AgencyBillingPage() {
         loading={busy === "checkout"}
         initialError={docError}
         groups={docGroups}
-        onConfirm={(collected) => activate(collected)}
+        onConfirm={(collected) => (docMode === "reactivate" ? reactivate(collected) : activate(collected))}
         onCancel={() => { setDocOpen(false); setBusy(null); }}
       />
     </div>

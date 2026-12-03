@@ -138,7 +138,7 @@ describe("AgencyBillingPage P72: cancelada", () => {
     expect(within(card).getByText("Cancelada")).toBeInTheDocument();
     expect(txt(card)).toContain("2 marcas");
     expect(txt(card)).toContain("Seu acesso vai até15/01/2099");
-    expect(txt(card)).toContain("Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados.");
+    expect(txt(card)).toContain("Mudou de ideia? Dá para voltar quando quiser. Nada é cobrado hoje: a primeira cobrança é em 15/01/2099, de R$ 1.394, e o seu acesso não para. Suas marcas e planos continuam guardados.");
     const next = screen.getByTestId("agency-next-charge");
     expect(txt(next)).toContain("Cobrança encerrada");
     expect(txt(next)).toContain("Não haverá novas cobranças.");

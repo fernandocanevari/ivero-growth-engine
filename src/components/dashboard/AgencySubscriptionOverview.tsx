@@ -369,7 +369,12 @@ export function AgencyBillingFrame({
  * P72 — agência cancelada com acesso em curso: só leitura. Sem cancelar, sem
  * forma de pagamento; histórico de faturas mantido.
  */
-export function AgencyCancelledFrame({ brandsCount, acessoAte, children }: { brandsCount: number; acessoAte: string | null; children: ReactNode }) {
+export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactivate }: {
+  brandsCount: number;
+  acessoAte: string | null;
+  children: ReactNode;
+  reactivate?: { total: number; busy: boolean; onClick: () => void; hasUnplanned: boolean };
+}) {
   const { invoices, isLoading } = useBillingInvoices();
   return (
     <>
@@ -388,9 +393,25 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children }: { bra
               <span className="text-muted-foreground">Seu acesso vai até</span>
               <span className="font-medium text-foreground" data-testid="agency-cancelled-access-date">{formatDate(acessoAte)}</span>
             </div>
-            <p className="text-sm text-muted-foreground">
-              Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados.
-            </p>
+            {reactivate ? (
+              <>
+                <p className="text-sm text-muted-foreground" data-testid="agency-reactivate-note">
+                  Mudou de ideia? Dá para voltar quando quiser. Nada é cobrado hoje: a primeira cobrança é em {formatDate(acessoAte)}, de {formatBRL(reactivate.total)}, e o seu acesso não para. Suas marcas e planos continuam guardados.
+                </p>
+                <Button variant="hero" size="sm" data-testid="agency-reactivate-button" disabled={reactivate.busy} onClick={reactivate.onClick}>
+                  {reactivate.busy ? <Loader2 className="h-4 w-4 animate-spin" /> : "Reativar assinatura"}
+                </Button>
+                {reactivate.hasUnplanned && (
+                  <p className="text-xs text-muted-foreground" data-testid="agency-reactivate-unplanned">
+                    As marcas que ainda estão sem plano ficam de fora por enquanto. Você inclui depois, por aqui.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-sm text-muted-foreground">
+                Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados.
+              </p>
+            )}
           </div>
         </Card>
         <Card className={`p-6 ${AGENCY_TONES.pink.accent}`} data-testid="agency-next-charge">
