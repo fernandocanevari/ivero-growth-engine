@@ -93,8 +93,8 @@ Deno.test("P72 C1: cancelada com acesso em curso → recusa com a mensagem exata
   assertEquals(r.status, 200);
   assertEquals(r.data, {
     ok: false,
-    reason: "reativacao_apos_acesso",
-    message: "Sua assinatura foi cancelada e o acesso continua até 15/01/2099. Você poderá reativar depois dessa data.",
+    reason: "reativacao_planos_diferentes",
+    message: "Para reativar agora, mantenha os mesmos planos. Depois de reativada, você ajusta as marcas por aqui.",
   });
   assertEquals(r.calls.filter((c) => c.method !== "GET" && !c.url.includes("/auth/")).length, 0);
   assertEquals(r.calls.some((c) => c.url.includes("asaas.com")), false);

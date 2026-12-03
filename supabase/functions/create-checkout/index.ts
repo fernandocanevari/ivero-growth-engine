@@ -51,7 +51,9 @@ export function firstChargeDescriptionDay(
   hasResume: boolean,
   nextDueDate: string,
 ): string | null {
-  return !isAgency && (trialConcedido === true || hasResume) ? nextDueDate : null;
+  // P103: agência só na retomada (cartão novo com acesso em curso).
+  if (isAgency) return hasResume && trialConcedido !== true ? nextDueDate : null;
+  return trialConcedido === true || hasResume ? nextDueDate : null;
 }
 
 interface CheckoutBody {
@@ -247,6 +249,8 @@ Deno.serve(async (req) => {
     // Modo agência: valida que TODAS as marcas ativas da conta vieram com plano
     // e calcula o valor consolidado com desconto de volume no servidor.
     let agencyQuote: AgencyQuote | null = null;
+    // P103: agência cancelada com acesso em curso e retomável (mesma regra do individual).
+    let agencyResume = false;
     // Tipo de conta vale para TODA chamada: agência só contrata pelo
     // faturamento consolidado (body.agency), nunca por checkout individual.
     const adm = createClient(supabaseUrl, supabaseServiceKey);
@@ -294,6 +298,12 @@ Deno.serve(async (req) => {
           .eq("user_id", userId).order("created_at", { ascending: false }).limit(1).maybeSingle();
         const ateMs = ultima?.data_vencimento ? new Date(ultima.data_vencimento as string).getTime() : NaN;
         if (ultima?.status === "cancelado" && !Number.isNaN(ateMs) && ateMs > Date.now()) {
+          const { data: resumeHistory, error: resumeHistoryError } = await adm.from("assinaturas").select("*")
+            .eq("user_id", userId).order("created_at", { ascending: false });
+          if (resumeHistoryError) throw resumeHistoryError;
+          agencyResume = resumableCancelledAccess(resumeHistory ?? []) !== null;
+        }
+        if (!agencyResume && ultima?.status === "cancelado" && !Number.isNaN(ateMs) && ateMs > Date.now()) {
           const ate = new Intl.DateTimeFormat("pt-BR", { timeZone: "America/Sao_Paulo", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(ateMs));
           console.log("create-checkout: agência cancelada com acesso em curso", userId, ultima.data_vencimento);
           return new Response(JSON.stringify({
@@ -303,22 +313,46 @@ Deno.serve(async (req) => {
           }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
         }
       }
-      const { data: links } = await adm.from("agency_brands").select("brand_id")
-        .eq("agency_user_id", userId).eq("status", "ativo");
-      const activeIds = new Set((links ?? []).map((l) => l.brand_id as string));
-      const chosen = (body.agency.brands ?? []).filter((b) => PLANOS_VALIDOS.includes(b?.plano));
-      const chosenIds = new Set(chosen.map((b) => b.brand_id));
-      if (activeIds.size === 0 || chosen.length !== activeIds.size || [...activeIds].some((id) => !chosenIds.has(id))) {
-        return new Response(JSON.stringify({ error: "Escolha um plano para cada marca ativa da agência." }), {
-          status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
-        });
-      }
-      agencyQuote = quoteAgency(chosen, "mensal");
-      plano = highestPlan(chosen.map((b) => b.plano));
-      // Intenção por marca: só vira plano vigente no pagamento confirmado.
-      for (const b of chosen) {
-        await adm.from("agency_brands").update({ plano_pretendido: b.plano })
-          .eq("agency_user_id", userId).eq("brand_id", b.brand_id);
+      if (agencyResume) {
+        // P103: retomada cobre exatamente as marcas ativas COM plano (plano ?? plano_pretendido),
+        // nos mesmos planos. Nada é gravado em agency_brands.
+        const { data: resumeLinks } = await adm.from("agency_brands").select("brand_id, plano, plano_pretendido")
+          .eq("agency_user_id", userId).eq("status", "ativo");
+        const contracted = (resumeLinks ?? [])
+          .map((l) => ({ brand_id: l.brand_id as string, plano: (l.plano ?? l.plano_pretendido) as PlanoKey }))
+          .filter((l) => PLANOS_VALIDOS.includes(l.plano));
+        const sent = Array.isArray(body.agency.brands) ? body.agency.brands : [];
+        const same = contracted.length > 0 && sent.length === contracted.length &&
+          new Set(sent.map((b) => b?.brand_id)).size === sent.length &&
+          contracted.every((c) => sent.some((b) => b?.brand_id === c.brand_id && b?.plano === c.plano));
+        if (!same) {
+          console.log("create-checkout: retomada de agência com planos diferentes", userId);
+          return new Response(JSON.stringify({
+            ok: false,
+            reason: "reativacao_planos_diferentes",
+            message: "Para reativar agora, mantenha os mesmos planos. Depois de reativada, você ajusta as marcas por aqui.",
+          }), { status: 200, headers: { ...corsHeaders, "Content-Type": "application/json" } });
+        }
+        agencyQuote = quoteAgency(contracted, "mensal");
+        plano = highestPlan(contracted.map((b) => b.plano));
+      } else {
+        const { data: links } = await adm.from("agency_brands").select("brand_id")
+          .eq("agency_user_id", userId).eq("status", "ativo");
+        const activeIds = new Set((links ?? []).map((l) => l.brand_id as string));
+        const chosen = (body.agency.brands ?? []).filter((b) => PLANOS_VALIDOS.includes(b?.plano));
+        const chosenIds = new Set(chosen.map((b) => b.brand_id));
+        if (activeIds.size === 0 || chosen.length !== activeIds.size || [...activeIds].some((id) => !chosenIds.has(id))) {
+          return new Response(JSON.stringify({ error: "Escolha um plano para cada marca ativa da agência." }), {
+            status: 400, headers: { ...corsHeaders, "Content-Type": "application/json" },
+          });
+        }
+        agencyQuote = quoteAgency(chosen, "mensal");
+        plano = highestPlan(chosen.map((b) => b.plano));
+        // Intenção por marca: só vira plano vigente no pagamento confirmado.
+        for (const b of chosen) {
+          await adm.from("agency_brands").update({ plano_pretendido: b.plano })
+            .eq("agency_user_id", userId).eq("brand_id", b.brand_id);
+        }
       }
     }
     console.log("create-checkout body:", JSON.stringify({ plano, ...(body?.agency ? { nome, email } : {}), tipo, ciclo }));
@@ -564,7 +598,7 @@ Deno.serve(async (req) => {
     // Cancelou e voltou com dias de acesso restantes (só conta individual):
     // teste grátis → 1ª cobrança no fim do teste original; assinatura paga →
     // 1ª cobrança do novo contrato no dia do data_vencimento. Nada cobrado hoje.
-    const resume = !agencyQuote && !trialConcedido ? resumableCancelledAccess(history ?? []) : null;
+    const resume = (!agencyQuote || agencyResume) && !trialConcedido ? resumableCancelledAccess(history ?? []) : null;
     const nextDueDate = resume ? resume.nextDueDate : schedule.nextDueDate;
     const value = agencyQuote ? agencyQuote.total : planValue(plano, ciclo);
     console.log("create-checkout: nextDueDate =", nextDueDate, "trialConcedido =", trialConcedido, "retomaTeste =", !!resume && !resume.isPaid, "retomaAcesso =", !!resume?.isPaid);
