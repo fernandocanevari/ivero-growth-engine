@@ -17,7 +17,7 @@ import { REACTIVATE_BUTTON } from "@/components/dashboard/agency-billing-theme";
 const KEYS: PlanoSugerido[] = ["presenca", "influencia", "autoridade"];
 const RANK: Record<PlanoSugerido, number> = { presenca: 0, influencia: 1, autoridade: 2 };
 
-export const MIN_ONE_BRAND_TEXT = "A agência precisa de pelo menos uma marca. Para encerrar tudo, é só cancelar a assinatura.";
+export const MIN_ONE_BRAND_TEXT = "Esta é a única marca da assinatura, por isso ela não pode ser removida. Para encerrar, é só cancelar a assinatura.";
 const QUOTE_ERROR = "Não conseguimos calcular agora. Tente de novo em instantes.";
 const CHANGE_FALLBACK = "Não foi possível trocar o plano agora. Tente de novo em instantes.";
 const REMOVE_FALLBACK = "Não foi possível remover a marca agora. Tente de novo em instantes.";
