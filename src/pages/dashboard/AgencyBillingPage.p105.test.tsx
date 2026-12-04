@@ -65,7 +65,7 @@ describe("AgencyBillingPage P105: retomada respeita agendamentos", () => {
     renderPage();
     const pill = await screen.findByTestId("agency-cancelled-schedule");
     expect(txt(pill)).toBe("Termina em 26/01");
-    expect(txt(screen.getByTestId("agency-current-next-change"))).toBe("Em 26/01 passa para R$ 1.794, com 2 marcas.");
+    expect(txt(screen.getByTestId("agency-current-next-change"))).toBe("A marca Marca b3 continua com você até 26/01. Depois disso, a mensalidade passa para R$ 1.794, com 2 marcas.");
     expect(screen.queryByRole("button", { name: "Manter marca" })).toBeNull();
     expect(screen.queryByRole("button", { name: "Manter o plano atual" })).toBeNull();
     expect(await clickReactivate()).toEqual([{ brand_id: "b1", plano: "influencia" }, { brand_id: "b2", plano: "influencia" }]);

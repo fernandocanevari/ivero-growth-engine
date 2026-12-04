@@ -95,6 +95,11 @@ export default function AgencyBillingPage() {
   const contractedQuote = useMemo(() => quoteAgency(contracted.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [contracted]);
   // P83: com saída/downgrade agendado, o card mostra o valor de HOJE e a mudança do próximo ciclo.
   const nextChange = nextCycleSummary(contracted);
+  // P107: só quando exatamente uma marca sai e a data da mudança é a saída dela.
+  const leavingList = contracted.filter((b) => !!b.saidaAgendadaEm);
+  const leaving = nextChange && leavingList.length === 1 && typeof leavingList[0].brand_name === "string"
+    && leavingList[0].brand_name.trim() !== "" && nextChange.date === leavingList[0].saidaAgendadaEm
+    ? { name: leavingList[0].brand_name, date: leavingList[0].saidaAgendadaEm as string } : null;
   // P105: retomada cobra o mesmo que a PRÓXIMA cobrança (sem marcas de saída, plano agendado) — espelha billingBrands do servidor.
   const resumeBrands = useMemo(() => contracted.filter((b) => !b.saidaAgendadaEm)
     .map((b) => ({ brand_id: b.id, plano: b.planoAgendado ?? b.plano })), [contracted]);
@@ -480,6 +485,7 @@ export default function AgencyBillingPage() {
             brandsCount={contracted.length}
             acessoAte={subStatus.canceladoAcessoAte ?? null}
             nextChange={nextChange}
+            leaving={leaving}
             reactivate={contracted.length > 0 && resumeBrands.length > 0 ? {
               total: resumeQuote.total,
               busy: busy === "checkout",
@@ -515,6 +521,7 @@ export default function AgencyBillingPage() {
           valorTotal={trialCard ? trialQuote.total : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
           descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
           nextChange={nextChange}
+          leaving={leaving}
           reloadRef={reloadInvoicesRef}
           cancel={{
             ciclosPagos: subStatus.ciclosPagos ?? 0,

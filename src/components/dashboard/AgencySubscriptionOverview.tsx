@@ -67,6 +67,8 @@ export interface AgencyOverviewProps {
   onCancelClick?: () => void;
   /** P83: mudança agendada para o próximo ciclo (data, novo total, marcas). */
   nextChange?: { date: string; valor: number; brandsCount: number } | null;
+  /** P107: única marca saindo na data de nextChange. */
+  leaving?: { name: string; date: string } | null;
 }
 
 const CANCELLABLE_STATUSES = ["trial", "ativo", "inadimplente"];
@@ -126,7 +128,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             )}
           </div>
           <h2 className="text-2xl font-bold text-foreground mb-1">
-            {p.brandsCount === 1 ? "1 marca" : `${p.brandsCount} marcas`}
+            {p.brandsCount === 1 ? "1 marca" : `${p.brandsCount} marcas`}<span> na assinatura</span>
           </h2>
           {pct > 0 && (
             <p className="text-sm text-muted-foreground mb-4">Desconto por volume de {pct}% já incluído.</p>
@@ -135,7 +137,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
-          {p.nextChange && <NextChangeLine nextChange={p.nextChange} className="-mt-4 mb-6" />}
+          {p.nextChange && <NextChangeLine nextChange={p.nextChange} leaving={p.leaving} className="-mt-4 mb-6" />}
           {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
             <Button variant="outline" size="sm" onClick={p.onCancelClick}>Cancelar</Button>
           )}
@@ -364,7 +366,13 @@ export function AgencyBillingFrame({
 }
 
 /** Linha "Em DD/MM passa para R$ X, com N marcas" (P83), usada pelo card ativo e pelo cancelado (P105). */
-function NextChangeLine({ nextChange, className }: { nextChange: { date: string; valor: number; brandsCount: number }; className: string }) {
+function NextChangeLine({ nextChange, className, leaving }: { nextChange: { date: string; valor: number; brandsCount: number }; className: string; leaving?: { name: string; date: string } | null }) {
+  const count = nextChange.brandsCount === 1 ? "1 marca" : `${nextChange.brandsCount} marcas`;
+  if (leaving) {
+    return (
+      <p className={`text-sm text-muted-foreground ${className}`} data-testid="agency-current-next-change">A marca {leaving.name} continua com você até {formatDdMm(leaving.date)}. Depois disso, a mensalidade passa para {formatBRL(nextChange.valor)}, com {count}.</p>
+    );
+  }
   return (
     <p className={`text-sm text-muted-foreground ${className}`} data-testid="agency-current-next-change">Em {formatDdMm(nextChange.date)} passa para {formatBRL(nextChange.valor)}, com {nextChange.brandsCount === 1 ? "1 marca" : `${nextChange.brandsCount} marcas`}.</p>
   );
@@ -374,9 +382,10 @@ function NextChangeLine({ nextChange, className }: { nextChange: { date: string;
  * P72 — agência cancelada com acesso em curso: só leitura. Sem cancelar, sem
  * forma de pagamento; histórico de faturas mantido.
  */
-export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactivate, nextChange }: {
+export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactivate, nextChange, leaving }: {
   brandsCount: number;
   nextChange?: { date: string; valor: number; brandsCount: number } | null;
+  leaving?: { name: string; date: string } | null;
   acessoAte: string | null;
   children: ReactNode;
   reactivate?: { total: number; busy: boolean; onClick: () => void; hasUnplanned: boolean };
@@ -393,8 +402,8 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactiv
             </div>
             <Badge variant="outline" className="border-destructive/40 text-destructive">Cancelada</Badge>
           </div>
-          <h2 className="text-2xl font-bold text-foreground mb-1">{brandsCount === 1 ? "1 marca" : `${brandsCount} marcas`}</h2>
-          {nextChange && <NextChangeLine nextChange={nextChange} className="mt-2" />}
+          <h2 className="text-2xl font-bold text-foreground mb-1">{brandsCount === 1 ? "1 marca" : `${brandsCount} marcas`}<span> na assinatura</span></h2>
+          {nextChange && <NextChangeLine nextChange={nextChange} leaving={leaving} className="mt-2" />}
           <div className="border-t border-border pt-4 mt-4 space-y-3" data-testid="agency-cancelled-summary">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">Seu acesso vai até</span>
