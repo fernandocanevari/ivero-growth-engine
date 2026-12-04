@@ -317,8 +317,8 @@ export default function AgencyBillingPage() {
             const tp = (b.plano ?? b.plano_pretendido) as PlanoSugerido | null | undefined;
             const tPlan = tp ? PLANOS[tp] : null;
             return (
-              <div key={b.id} data-testid="agency-billing-row" className="flex flex-wrap items-center justify-between gap-3 p-4">
-                <div className="flex min-w-[14rem] flex-1 items-center gap-3">
+              <div key={b.id} data-testid="agency-billing-row" className="flex flex-col gap-3 p-4">
+                <div className="flex min-w-0 items-center gap-3">
                   {avatar(!!tPlan)}
                   <div className="min-w-0">
                     <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
@@ -327,13 +327,15 @@ export default function AgencyBillingPage() {
                     </p>
                   </div>
                 </div>
-                <AgencyTrialBrandControls
-                  brand={{ id: b.id, name: b.brand_name, plano: b.plano, plano_pretendido: b.plano_pretendido }}
-                  inQuoteCount={trialIncluded.length}
-                  locked={trialLocked}
-                  firstChargeDate={trialCardDate}
-                  onDone={onManageDone}
-                />
+                <div className="pl-[46px]">
+                  <AgencyTrialBrandControls
+                    brand={{ id: b.id, name: b.brand_name, plano: b.plano, plano_pretendido: b.plano_pretendido }}
+                    inQuoteCount={trialIncluded.length}
+                    locked={trialLocked}
+                    firstChargeDate={trialCardDate}
+                    onDone={onManageDone}
+                  />
+                </div>
               </div>
             );
           }

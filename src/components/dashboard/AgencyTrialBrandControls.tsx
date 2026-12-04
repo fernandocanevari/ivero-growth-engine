@@ -77,7 +77,7 @@ export function AgencyTrialBrandControls({ brand, inQuoteCount, locked, onDone, 
   const removeDisabled = disabled || (inQuote && inQuoteCount <= 1);
 
   return (
-    <div data-testid="agency-trial-controls" className="flex w-full flex-wrap items-center gap-2 min-w-0 sm:w-auto sm:ml-auto sm:justify-end">
+    <div data-testid="agency-trial-controls" className="flex w-full flex-wrap items-center justify-start gap-2 min-w-0">
       <Select
         value={inQuote ? saved! : (pick ?? "")}
         disabled={disabled}
