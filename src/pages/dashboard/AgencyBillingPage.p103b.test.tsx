@@ -48,7 +48,7 @@ import { formatBRL } from "@/lib/pricing-rules";
 const brand = (id: string, plano: string | null) => ({ id, brand_name: `Marca ${id}`, plano, plano_pretendido: null, pendente: null });
 const renderPage = () => render(<QueryClientProvider client={new QueryClient()}><AgencyBillingPage /></QueryClientProvider>);
 const txt = (el: HTMLElement) => (el.textContent ?? "").replace(/\u00a0/g, " ");
-const OLD = "Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados.";
+const OLD = "Depois dessa data, é só voltar aqui para reativar. Suas marcas e planos continuam guardados.";
 const FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
 const base = { effectiveStatus: "ativo", status: "ativo", isLoading: false, isPaid: true, plano: "presenca", trialEndsAt: null, carenciaAte: null, ciclosPagos: 2, dataVencimento: "2099-01-15T15:00:00Z", canceladoAcessoAte: null };
 const running = { ...base, effectiveStatus: "cancelado", status: "cancelado", canceladoAcessoAte: "2099-01-15T15:00:00Z" };

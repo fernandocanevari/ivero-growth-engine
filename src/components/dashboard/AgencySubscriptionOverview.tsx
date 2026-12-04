@@ -425,7 +425,7 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactiv
               </>
             ) : (
               <p className="text-sm text-muted-foreground">
-                Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados.
+                Depois dessa data, é só voltar aqui para reativar. Suas marcas e planos continuam guardados.
               </p>
             )}
           </div>

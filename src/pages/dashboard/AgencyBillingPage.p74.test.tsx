@@ -123,6 +123,6 @@ describe("AgencyBillingPage P74: visual", () => {
 
   it("g. AgencyCancelledFrame mantém textos", () => {
     render(<QueryClientProvider client={new QueryClient()}><AgencyCancelledFrame brandsCount={2} acessoAte="2026-12-10T12:00:00Z"><div /></AgencyCancelledFrame></QueryClientProvider>);
-    for (const t of ["Seu acesso vai até", "Cancelada", "2 marcas", "Cobrança encerrada", "Não haverá novas cobranças.", "Você poderá reativar assim que o acesso terminar. Suas marcas e planos continuam guardados."]) expect(screen.getByText(t)).toBeInTheDocument();
+    for (const t of ["Seu acesso vai até", "Cancelada", "2 marcas", "Cobrança encerrada", "Não haverá novas cobranças.", "Depois dessa data, é só voltar aqui para reativar. Suas marcas e planos continuam guardados."]) expect(screen.getByText(t)).toBeInTheDocument();
   });
 });

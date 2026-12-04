@@ -94,15 +94,21 @@ export default function AgencyBillingPage() {
   const contracted = useMemo(() => brands.filter((b) => !!b.plano), [brands]);
   const contractedQuote = useMemo(() => quoteAgency(contracted.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [contracted]);
   // P83: com saída/downgrade agendado, o card mostra o valor de HOJE e a mudança do próximo ciclo.
-  const nextChange = nextCycleSummary(contracted);
+  // P109: cancelada com acesso em curso conta como o servidor (plano ?? plano_pretendido); só nesse estado.
+  const cancelledState = subStatus.effectiveStatus === "cancelado" && !!subStatus.canceladoAcessoAte;
+  const cancelledBrands = useMemo(() => brands.filter((b) => !!(b.plano ?? b.plano_pretendido))
+    .map((b) => ({ ...b, plano: b.plano ?? b.plano_pretendido })), [brands]);
+  const cancelledQuote = useMemo(() => quoteAgency(cancelledBrands.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [cancelledBrands]);
+  const stateBrands = cancelledState ? cancelledBrands : contracted;
+  const nextChange = nextCycleSummary(stateBrands);
   // P107: só quando exatamente uma marca sai e a data da mudança é a saída dela.
-  const leavingList = contracted.filter((b) => !!b.saidaAgendadaEm);
+  const leavingList = stateBrands.filter((b) => !!b.saidaAgendadaEm);
   const leaving = nextChange && leavingList.length === 1 && typeof leavingList[0].brand_name === "string"
     && leavingList[0].brand_name.trim() !== "" && nextChange.date === leavingList[0].saidaAgendadaEm
     ? { name: leavingList[0].brand_name, date: leavingList[0].saidaAgendadaEm as string } : null;
   // P105: retomada cobra o mesmo que a PRÓXIMA cobrança (sem marcas de saída, plano agendado) — espelha billingBrands do servidor.
-  const resumeBrands = useMemo(() => contracted.filter((b) => !b.saidaAgendadaEm)
-    .map((b) => ({ brand_id: b.id, plano: b.planoAgendado ?? b.plano })), [contracted]);
+  const resumeBrands = useMemo(() => stateBrands.filter((b) => !b.saidaAgendadaEm)
+    .map((b) => ({ brand_id: b.id, plano: b.planoAgendado ?? b.plano })), [stateBrands]);
   // P106: cancelada com acesso mostra o que a retomada cobra (mesma lista de resumeBrands).
   const resumeQuote = useMemo(() => quoteAgency(resumeBrands.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [resumeBrands]);
 
@@ -332,16 +338,20 @@ export default function AgencyBillingPage() {
             );
           }
           if (cancelledRunning || overdue) {
+            const rowPlano = cancelledRunning ? (b.plano ?? b.plano_pretendido) : b.plano;
+            const rowValue = cancelledRunning
+              ? (cancelledQuote.values[cancelledBrands.findIndex((c) => c.id === b.id)] ?? 0)
+              : contractedValue(b.id);
             return (
               <div key={b.id} data-testid="agency-billing-row" className="flex items-center justify-between gap-3 p-4">
                 <div className="flex min-w-0 items-center gap-3">
-                  {avatar(!!b.plano)}
+                  {avatar(!!rowPlano)}
                   <div className="min-w-0">
                     <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
                     <p className="text-xs text-muted-foreground">
-                      {b.plano ? `Plano ${PLANOS[b.plano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
+                      {rowPlano ? `Plano ${PLANOS[rowPlano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
                     </p>
-                    {cancelledRunning && b.plano && (b.saidaAgendadaEm || b.planoAgendado) && (
+                    {cancelledRunning && rowPlano && (b.saidaAgendadaEm || b.planoAgendado) && (
                       <span className={`mt-1 inline-block ${b.saidaAgendadaEm ? SCHEDULE_PILL.leaving : SCHEDULE_PILL.lower}`} data-testid="agency-cancelled-schedule">
                         {b.saidaAgendadaEm
                           ? `Termina em ${formatDdMm(b.saidaAgendadaEm)}`
@@ -350,7 +360,7 @@ export default function AgencyBillingPage() {
                     )}
                   </div>
                 </div>
-                {b.plano && <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>}
+                {rowPlano && <span className="text-sm font-semibold text-foreground">{formatBRL(rowValue)}</span>}
               </div>
             );
           }
@@ -441,7 +451,7 @@ export default function AgencyBillingPage() {
           </>
         ) : (
           <>
-          <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({trialCard && shownCount === 1 ? "1 marca" : `${shownCount} marcas`})</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
+          <div className="flex justify-between text-sm"><span className="text-muted-foreground">Subtotal ({(trialCard || cancelledRunning) && shownCount === 1 ? "1 marca" : `${shownCount} marcas`})</span><span>{formatBRL(shownQuote.subtotal)}</span></div>
           <div className="flex justify-between text-sm"><span className="text-muted-foreground">Desconto por volume ({shownQuote.discountPct}%)</span><span className="text-green-700">− {formatBRL(shownQuote.discount)}</span></div>
           <div className="flex items-baseline justify-between text-foreground pt-2 border-t border-border"><span className="font-semibold">Total mensal</span><span className={`text-2xl font-bold ${AGENCY_TONES.purple.strong}`}>{formatBRL(shownQuote.total)}</span></div>
           </>
@@ -482,15 +492,15 @@ export default function AgencyBillingPage() {
       if (cancelledRunning) {
         return (
           <AgencyCancelledFrame
-            brandsCount={contracted.length}
+            brandsCount={cancelledBrands.length}
             acessoAte={subStatus.canceladoAcessoAte ?? null}
             nextChange={nextChange}
             leaving={leaving}
-            reactivate={contracted.length > 0 && resumeBrands.length > 0 ? {
+            reactivate={cancelledBrands.length > 0 && resumeBrands.length > 0 ? {
               total: resumeQuote.total,
               busy: busy === "checkout",
               onClick: () => reactivate(),
-              hasUnplanned: brands.some((b) => !b.plano),
+              hasUnplanned: brands.some((b) => !(b.plano ?? b.plano_pretendido)),
             } : undefined}
           >
             {middle}
