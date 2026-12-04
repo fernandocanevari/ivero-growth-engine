@@ -317,17 +317,17 @@ export default function AgencyBillingPage() {
             const tp = (b.plano ?? b.plano_pretendido) as PlanoSugerido | null | undefined;
             const tPlan = tp ? PLANOS[tp] : null;
             return (
-              <div key={b.id} data-testid="agency-billing-row" className="flex flex-col gap-3 p-4">
-                <div className="flex min-w-0 items-center gap-3">
+              <div key={b.id} data-testid="agency-billing-row" className="flex flex-col gap-3 p-4 lg:grid lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+                <div className="flex min-w-0 items-center gap-3 lg:col-start-1 lg:row-start-1">
                   {avatar(!!tPlan)}
                   <div className="min-w-0">
-                    <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
+                    <p className="font-medium text-foreground truncate lg:overflow-visible lg:whitespace-normal lg:break-words">{b.brand_name || "Marca sem nome"}</p>
                     <p className="text-xs text-muted-foreground">
                       {tPlan ? `Plano ${tPlan.name} · ${formatBRL(tPlan.monthlyPrice)} por mês` : "Escolha o plano"}
                     </p>
                   </div>
                 </div>
-                <div className="pl-[46px]">
+                <div className="pl-[46px] lg:contents">
                   <AgencyTrialBrandControls
                     brand={{ id: b.id, name: b.brand_name, plano: b.plano, plano_pretendido: b.plano_pretendido }}
                     inQuoteCount={trialIncluded.length}
