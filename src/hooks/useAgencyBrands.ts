@@ -10,6 +10,7 @@ export interface AgencyBrandRow {
   website: string;
   sector: string;
   onboarding_completed_at: string | null;
+  logo_url?: string;
   score: number | null;
   delta: number | null;
   vitrineTerms: number;
@@ -44,7 +45,7 @@ export function useAgencyBrands(enabled = true) {
       const ids = (links ?? []).map((l) => l.brand_id as string);
       if (ids.length === 0) return [];
       const [brandsRes, auditsRes, vitrineRes] = await Promise.all([
-        supabase.from("brand_settings").select("id, brand_name, website, sector, onboarding_completed_at").in("id", ids),
+        supabase.from("brand_settings").select("id, brand_name, website, sector, onboarding_completed_at, logo_url").in("id", ids),
         supabase.from("audit_reports").select("brand_id, overall_score, created_at").in("brand_id", ids).order("created_at", { ascending: false }),
         supabase.from("vitrine_queries").select("brand_id").in("brand_id", ids).eq("ativo", true),
       ]);

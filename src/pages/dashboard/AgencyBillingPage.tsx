@@ -20,7 +20,8 @@ import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { AgencyBillingFrame, AgencyCancelledFrame, AgencySectionHeader } from "@/components/dashboard/AgencySubscriptionOverview";
 import { Card } from "@/components/ui/card";
 import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/AgencyPendingPayment";
-import { AGENCY_TONES, SUMMARY_ACCENT, brandInitials } from "@/components/dashboard/agency-billing-theme";
+import { AGENCY_TONES, SUMMARY_ACCENT } from "@/components/dashboard/agency-billing-theme";
+import { BrandLogo } from "@/components/dashboard/BrandLogo";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
 import { AgencyTrialBrandControls } from "@/components/dashboard/AgencyTrialBrandControls";
@@ -294,9 +295,7 @@ export default function AgencyBillingPage() {
         {brands.map((b) => {
           const locked = paid && !!b.plano;
           const avatar = (contracted: boolean) => (
-            <span className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-xs font-semibold ${contracted ? AGENCY_TONES.purple.chip : AGENCY_TONES.pink.chip}`} aria-hidden="true">
-              {brandInitials(b.brand_name)}
-            </span>
+            <BrandLogo name={b.brand_name} logoUrl={b.logo_url} className={`flex h-[34px] w-[34px] shrink-0 items-center justify-center rounded-full text-xs font-semibold ${contracted ? AGENCY_TONES.purple.chip : AGENCY_TONES.pink.chip}`} />
           );
           if (trialCard) {
             const tp = (b.plano ?? b.plano_pretendido) as PlanoSugerido | null | undefined;

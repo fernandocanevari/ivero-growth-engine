@@ -7,7 +7,8 @@ import { toast } from "@/hooks/use-toast";
 import { useAccountType } from "@/hooks/useAccountType";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAgencyBrands";
-import { brandInitials, scoreTone, NEUTRAL_TILE, AGENCY_TONES } from "@/components/dashboard/agency-billing-theme";
+import { BrandLogo } from "@/components/dashboard/BrandLogo";
+import { scoreTone, NEUTRAL_TILE, AGENCY_TONES } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
 import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands";
 
@@ -116,13 +117,12 @@ export default function MarcasPage() {
             >
               <div className="flex items-start justify-between gap-2">
                 <div className="flex items-center gap-2.5 min-w-0">
-                  <span
-                    aria-hidden="true"
-                    data-testid="agency-brand-avatar"
+                  <BrandLogo
+                    name={b.brand_name}
+                    logoUrl={b.logo_url}
+                    testId="agency-brand-avatar"
                     className={`h-[34px] w-[34px] shrink-0 rounded-full flex items-center justify-center text-xs font-semibold ${done ? "bg-[#EEEDFE] text-[#3C3489]" : "bg-[#FBEAF0] text-[#72243E]"}`}
-                  >
-                    {brandInitials(b.brand_name)}
-                  </span>
+                  />
                   <h2 className="font-semibold text-foreground">{b.brand_name || "Marca sem nome"}</h2>
                 </div>
                 {done && semPlano ? (

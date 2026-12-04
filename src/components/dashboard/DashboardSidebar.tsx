@@ -12,6 +12,7 @@ import { usePerceptionAlerts } from "@/hooks/usePerceptionAlerts";
 import { supabase } from "@/integrations/supabase/client";
 import { useNavigate, useLocation } from "react-router-dom";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
+import { useAutoBrandLogo } from "@/hooks/useAutoBrandLogo";
 import { useUserRole } from "@/hooks/useUserRole";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { isRouteAllowedInTrial, isFeatureAvailable, getRequiredTier, tierLabel } from "@/lib/access-control";
@@ -129,6 +130,7 @@ export function DashboardSidebar() {
     .join(" · ");
 
   const { isAgency, isLoading: accountTypeLoading } = useAccountType();
+  useAutoBrandLogo(!accountTypeLoading && !isAgency && settings ? [settings] : []);
   // Agência: "Todas as marcas" no topo do menu (clientes individuais não veem).
   const baseGroups = isAgency
     ? menuGroups.map((g) => {
