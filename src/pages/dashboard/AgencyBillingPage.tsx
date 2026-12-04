@@ -20,7 +20,7 @@ import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { AgencyBillingFrame, AgencyCancelledFrame, AgencySectionHeader } from "@/components/dashboard/AgencySubscriptionOverview";
 import { Card } from "@/components/ui/card";
 import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/AgencyPendingPayment";
-import { AGENCY_TONES, SUMMARY_ACCENT } from "@/components/dashboard/agency-billing-theme";
+import { AGENCY_TONES, SCHEDULE_PILL, SUMMARY_ACCENT, formatDdMm } from "@/components/dashboard/agency-billing-theme";
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
@@ -95,6 +95,9 @@ export default function AgencyBillingPage() {
   const contractedQuote = useMemo(() => quoteAgency(contracted.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [contracted]);
   // P83: com saída/downgrade agendado, o card mostra o valor de HOJE e a mudança do próximo ciclo.
   const nextChange = nextCycleSummary(contracted);
+  // P105: retomada cobra o mesmo que a PRÓXIMA cobrança (sem marcas de saída, plano agendado) — espelha billingBrands do servidor.
+  const resumeBrands = useMemo(() => contracted.filter((b) => !b.saidaAgendadaEm)
+    .map((b) => ({ brand_id: b.id, plano: b.planoAgendado ?? b.plano })), [contracted]);
 
   const activate = async (collected?: BillingInput) => {
     setBusy("checkout");
@@ -169,7 +172,7 @@ export default function AgencyBillingPage() {
           nome: prof?.nome_completo || prof?.display_name || "Agência",
           email: prof?.email || "",
           ciclo: AGENCY_CICLO,
-          agency: { brands: contracted.map((b) => ({ brand_id: b.id, plano: b.plano })) },
+          agency: { brands: resumeBrands },
           ...(collected ?? {}),
         },
       });
@@ -331,6 +334,13 @@ export default function AgencyBillingPage() {
                     <p className="text-xs text-muted-foreground">
                       {b.plano ? `Plano ${PLANOS[b.plano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
                     </p>
+                    {cancelledRunning && b.plano && (b.saidaAgendadaEm || b.planoAgendado) && (
+                      <span className={`mt-1 inline-block ${b.saidaAgendadaEm ? SCHEDULE_PILL.leaving : SCHEDULE_PILL.lower}`} data-testid="agency-cancelled-schedule">
+                        {b.saidaAgendadaEm
+                          ? `Termina em ${formatDdMm(b.saidaAgendadaEm)}`
+                          : `Plano ${PLANOS[b.planoAgendado as PlanoSugerido]?.name ?? ""} inicia em ${formatDdMm(b.planoAgendadoEm)}`}
+                      </span>
+                    )}
                   </div>
                 </div>
                 {b.plano && <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>}
@@ -467,7 +477,8 @@ export default function AgencyBillingPage() {
           <AgencyCancelledFrame
             brandsCount={contracted.length}
             acessoAte={subStatus.canceladoAcessoAte ?? null}
-            reactivate={contracted.length > 0 ? {
+            nextChange={nextChange}
+            reactivate={contracted.length > 0 && resumeBrands.length > 0 ? {
               total: contractedQuote.total,
               busy: busy === "checkout",
               onClick: () => reactivate(),

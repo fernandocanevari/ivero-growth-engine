@@ -3,6 +3,7 @@ import { corsHeaders } from "npm:@supabase/supabase-js@2/cors";
 import { asaasApiKey, asaasBaseUrl, asaasKeyName } from "../_shared/asaas.ts";
 import { normalizeCiclo, planValue, COMPROMISSO_MESES, type CicloContratado, type PlanoKey } from "../_shared/pricing.ts";
 import { quoteAgency, highestPlan, type AgencyQuote } from "../_shared/agency-pricing.ts";
+import { billingBrands } from "../_shared/agency-schedule.ts";
 import { trialEligibility, isUpgradeBlocked, effectiveTrialEndsAt } from "../_shared/trial-eligibility.ts";
 import { checkoutSchedule, preserveCheckoutState, previousCheckoutAction, resumableCancelledAccess } from "../_shared/checkout-state.ts";
 import { planDisplayName } from "../_shared/plan-names.ts";
@@ -316,11 +317,15 @@ Deno.serve(async (req) => {
       if (agencyResume) {
         // P103: retomada cobre exatamente as marcas ativas COM plano (plano ?? plano_pretendido),
         // nos mesmos planos. Nada é gravado em agency_brands.
-        const { data: resumeLinks } = await adm.from("agency_brands").select("brand_id, plano, plano_pretendido")
+        // P105: cobra o que a PRÓXIMA cobrança cobre (billingBrands): sem marcas de saída, plano agendado.
+        const { data: resumeLinks } = await adm.from("agency_brands")
+          .select("brand_id, plano, plano_pretendido, saida_agendada_em, plano_agendado")
           .eq("agency_user_id", userId).eq("status", "ativo");
-        const contracted = (resumeLinks ?? [])
-          .map((l) => ({ brand_id: l.brand_id as string, plano: (l.plano ?? l.plano_pretendido) as PlanoKey }))
-          .filter((l) => PLANOS_VALIDOS.includes(l.plano));
+        const contracted = billingBrands((resumeLinks ?? []).map((l) => ({
+          brand_id: l.brand_id as string, plano: (l.plano ?? l.plano_pretendido) as string | null,
+          status: "ativo", saida_agendada_em: l.saida_agendada_em as string | null,
+          plano_agendado: l.plano_agendado as string | null,
+        }))).filter((l) => PLANOS_VALIDOS.includes(l.plano));
         const sent = Array.isArray(body.agency.brands) ? body.agency.brands : [];
         const same = contracted.length > 0 && sent.length === contracted.length &&
           new Set(sent.map((b) => b?.brand_id)).size === sent.length &&

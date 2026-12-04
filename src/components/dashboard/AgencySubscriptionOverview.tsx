@@ -135,9 +135,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
-          {p.nextChange && (
-            <p className="text-sm text-muted-foreground -mt-4 mb-6" data-testid="agency-current-next-change">Em {formatDdMm(p.nextChange.date)} passa para {formatBRL(p.nextChange.valor)}, com {p.nextChange.brandsCount === 1 ? "1 marca" : `${p.nextChange.brandsCount} marcas`}.</p>
-          )}
+          {p.nextChange && <NextChangeLine nextChange={p.nextChange} className="-mt-4 mb-6" />}
           {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
             <Button variant="outline" size="sm" onClick={p.onCancelClick}>Cancelar</Button>
           )}
@@ -365,12 +363,20 @@ export function AgencyBillingFrame({
   );
 }
 
+/** Linha "Em DD/MM passa para R$ X, com N marcas" (P83), usada pelo card ativo e pelo cancelado (P105). */
+function NextChangeLine({ nextChange, className }: { nextChange: { date: string; valor: number; brandsCount: number }; className: string }) {
+  return (
+    <p className={`text-sm text-muted-foreground ${className}`} data-testid="agency-current-next-change">Em {formatDdMm(nextChange.date)} passa para {formatBRL(nextChange.valor)}, com {nextChange.brandsCount === 1 ? "1 marca" : `${nextChange.brandsCount} marcas`}.</p>
+  );
+}
+
 /**
  * P72 — agência cancelada com acesso em curso: só leitura. Sem cancelar, sem
  * forma de pagamento; histórico de faturas mantido.
  */
-export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactivate }: {
+export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactivate, nextChange }: {
   brandsCount: number;
+  nextChange?: { date: string; valor: number; brandsCount: number } | null;
   acessoAte: string | null;
   children: ReactNode;
   reactivate?: { total: number; busy: boolean; onClick: () => void; hasUnplanned: boolean };
@@ -388,6 +394,7 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactiv
             <Badge variant="outline" className="border-destructive/40 text-destructive">Cancelada</Badge>
           </div>
           <h2 className="text-2xl font-bold text-foreground mb-1">{brandsCount === 1 ? "1 marca" : `${brandsCount} marcas`}</h2>
+          {nextChange && <NextChangeLine nextChange={nextChange} className="mt-2" />}
           <div className="border-t border-border pt-4 mt-4 space-y-3" data-testid="agency-cancelled-summary">
             <div className="flex items-center justify-between gap-3 text-sm">
               <span className="text-muted-foreground">Seu acesso vai até</span>
