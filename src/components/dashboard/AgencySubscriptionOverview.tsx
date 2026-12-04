@@ -71,17 +71,21 @@ export interface AgencyOverviewProps {
   nextChange?: { date: string; valor: number; brandsCount: number } | null;
   /** P107: única marca saindo na data de nextChange. */
   leaving?: { name: string; date: string } | null;
+  hidePaymentCard?: boolean;
 }
 
 const CANCELLABLE_STATUSES = ["trial", "ativo", "inadimplente"];
 
-export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
-  const { effectiveStatus, next, overdue, invoices, invoicesLoading, statusLoading } = p;
+export function AgencyPaymentMethod({ effectiveStatus, plano, next, invoices, invoicesLoading, isOverdue, onCardUpdated }: {
+  effectiveStatus: string;
+  plano: string | null;
+  next: BillingInvoice | null;
+  invoices: BillingInvoice[];
+  invoicesLoading: boolean;
+  isOverdue: boolean;
+  onCardUpdated?: () => void;
+}) {
   const [busy, setBusy] = useState(false);
-  const isOverdue = effectiveStatus === "inadimplente" && !!overdue;
-  const overdueInGrace = isOverdue && p.isPaid;
-  const pct = Number(p.descontoPct ?? 0);
-  const valor = p.valorTotal !== null && p.valorTotal !== undefined ? Number(p.valorTotal) : null;
 
   const handleUpdateCard = async () => {
     setBusy(true);
@@ -92,12 +96,12 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
     setBusy(false);
     if (data?.ok && data?.url) {
       window.open(data.url as string, "_blank", "noopener");
-      p.onCardUpdated?.();
+      onCardUpdated?.();
       return;
     }
     const trialSemCobranca =
       data?.reason === "trial_sem_cobranca" ||
-      (data?.reason === "sem_assinatura_asaas" && effectiveStatus === "trial" && !!p.plano);
+      (data?.reason === "sem_assinatura_asaas" && effectiveStatus === "trial" && !!plano);
     toast({
       title: "Forma de pagamento",
       description: trialSemCobranca
@@ -105,6 +109,53 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
         : await readFunctionErrorMessage(error, data, "Escolha um plano para cadastrar a forma de pagamento."),
     });
   };
+
+  return (
+    <div className="space-y-3">
+    <AgencySectionHeader icon={CreditCard} title="Forma de pagamento" tone="teal" testId="agency-section-payment" />
+    <Card className="p-6">
+      <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
+        <div>
+          <p className="text-xs text-muted-foreground">A atualização do cartão acontece na página segura do nosso provedor.</p>
+        </div>
+        <Button size="sm" className={AGENCY_TONES.teal.solid} onClick={handleUpdateCard} disabled={busy}>
+          {busy ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5 mr-1.5" />}
+          Atualizar cartão
+        </Button>
+      </div>
+      {invoicesLoading ? (
+        <Skeleton className="h-16 w-full" data-testid="payment-method-loading" />
+      ) : next?.billingType === "CREDIT_CARD" ? (
+        <div className="rounded-lg border border-border p-4 flex items-center gap-3">
+          <CreditCard className="w-5 h-5 text-muted-foreground" />
+          <div>
+            <p className="text-sm font-medium text-foreground">Cartão de crédito ativo</p>
+            <p className="text-xs text-muted-foreground">Cobrança recorrente da assinatura da agência.</p>
+          </div>
+        </div>
+      ) : isOverdue || invoices.some((i) => i.billingType === "CREDIT_CARD") ? (
+        <div className="rounded-lg border border-border p-4 flex items-center gap-3">
+          <CreditCard className="w-5 h-5 text-muted-foreground" />
+          <p className="text-sm font-medium text-foreground">Cartão de crédito</p>
+        </div>
+      ) : (
+        <div className="rounded-lg border border-dashed border-border p-6 text-center">
+          <CreditCard className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
+          <p className="text-sm text-muted-foreground">Nenhum cartão cadastrado ainda.</p>
+          <p className="text-xs text-muted-foreground/70 mt-1">Cadastre uma forma de pagamento ao escolher um plano.</p>
+        </div>
+      )}
+    </Card>
+    </div>
+  );
+}
+
+export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
+  const { effectiveStatus, next, overdue, invoices, invoicesLoading, statusLoading } = p;
+  const isOverdue = effectiveStatus === "inadimplente" && !!overdue;
+  const overdueInGrace = isOverdue && p.isPaid;
+  const pct = Number(p.descontoPct ?? 0);
+  const valor = p.valorTotal !== null && p.valorTotal !== undefined ? Number(p.valorTotal) : null;
 
   return (
     <>
@@ -208,42 +259,17 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
       </div>
 
       {/* Forma de pagamento */}
-      <div className="space-y-3">
-      <AgencySectionHeader icon={CreditCard} title="Forma de pagamento" tone="teal" testId="agency-section-payment" />
-      <Card className="p-6">
-        <div className="flex items-center justify-between mb-4 gap-4 flex-wrap">
-          <div>
-            <p className="text-xs text-muted-foreground">A atualização do cartão acontece na página segura do nosso provedor.</p>
-          </div>
-          <Button size="sm" className={AGENCY_TONES.teal.solid} onClick={handleUpdateCard} disabled={busy}>
-            {busy ? <Loader2 className="w-3.5 h-3.5 mr-1.5 animate-spin" /> : <ExternalLink className="w-3.5 h-3.5 mr-1.5" />}
-            Atualizar cartão
-          </Button>
-        </div>
-        {invoicesLoading ? (
-          <Skeleton className="h-16 w-full" data-testid="payment-method-loading" />
-        ) : next?.billingType === "CREDIT_CARD" ? (
-          <div className="rounded-lg border border-border p-4 flex items-center gap-3">
-            <CreditCard className="w-5 h-5 text-muted-foreground" />
-            <div>
-              <p className="text-sm font-medium text-foreground">Cartão de crédito ativo</p>
-              <p className="text-xs text-muted-foreground">Cobrança recorrente da assinatura da agência.</p>
-            </div>
-          </div>
-        ) : isOverdue || invoices.some((i) => i.billingType === "CREDIT_CARD") ? (
-          <div className="rounded-lg border border-border p-4 flex items-center gap-3">
-            <CreditCard className="w-5 h-5 text-muted-foreground" />
-            <p className="text-sm font-medium text-foreground">Cartão de crédito</p>
-          </div>
-        ) : (
-          <div className="rounded-lg border border-dashed border-border p-6 text-center">
-            <CreditCard className="w-8 h-8 mx-auto text-muted-foreground/40 mb-2" />
-            <p className="text-sm text-muted-foreground">Nenhum cartão cadastrado ainda.</p>
-            <p className="text-xs text-muted-foreground/70 mt-1">Cadastre uma forma de pagamento ao escolher um plano.</p>
-          </div>
-        )}
-      </Card>
-      </div>
+      {!p.hidePaymentCard && (
+        <AgencyPaymentMethod
+          effectiveStatus={effectiveStatus}
+          plano={p.plano}
+          next={next}
+          invoices={invoices}
+          invoicesLoading={invoicesLoading}
+          isOverdue={isOverdue}
+          onCardUpdated={p.onCardUpdated}
+        />
+      )}
     </>
   );
 }
@@ -346,6 +372,7 @@ export function AgencyBillingFrame({
         next={next}
         overdue={overdue}
         invoicesLoading={isLoading}
+        hidePaymentCard
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
         onCancelClick={cancel ? () => setCancelOpen(true) : undefined}
       />
@@ -354,6 +381,15 @@ export function AgencyBillingFrame({
           {children}
         </AgencyCancelLinkContext.Provider>
       </AgencyNextDueContext.Provider>
+      <AgencyPaymentMethod
+        effectiveStatus={overview.effectiveStatus}
+        plano={overview.plano}
+        next={next}
+        invoices={invoices}
+        invoicesLoading={isLoading}
+        isOverdue={overview.effectiveStatus === "inadimplente" && !!overdue}
+        onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
+      />
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
       {cancel && (
         <AgencyCancelDialog
