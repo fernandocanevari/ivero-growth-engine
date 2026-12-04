@@ -77,7 +77,7 @@ export function AgencyTrialBrandControls({ brand, inQuoteCount, locked, onDone, 
   const removeDisabled = disabled || (inQuote && inQuoteCount <= 1);
 
   return (
-    <div data-testid="agency-trial-controls" className="flex flex-wrap items-center justify-end gap-2 min-w-0">
+    <div data-testid="agency-trial-controls" className="flex w-full flex-wrap items-center gap-2 min-w-0 sm:w-auto sm:ml-auto sm:justify-end">
       <Select
         value={inQuote ? saved! : (pick ?? "")}
         disabled={disabled}
@@ -106,9 +106,9 @@ export function AgencyTrialBrandControls({ brand, inQuoteCount, locked, onDone, 
       <Button size="sm" variant="outline" disabled={removeDisabled} onClick={() => setConfirmOpen(true)}>
         {busy === "remove" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Remover"}
       </Button>
-      {inQuote && inQuoteCount <= 1 && <p className="w-full text-right text-xs text-muted-foreground">{MIN_ONE_BRAND_TEXT}</p>}
+      {inQuote && inQuoteCount <= 1 && <p className="w-full text-left text-xs text-muted-foreground">{MIN_ONE_BRAND_TEXT}</p>}
       {inQuote && inQuoteCount <= 1 && openCancel && (
-        <div className="w-full text-right"><button type="button" className="text-xs text-primary underline underline-offset-2" data-testid="agency-cancel-link" onClick={openCancel}>Cancelar assinatura</button></div>
+        <div className="w-full text-left"><button type="button" className="text-xs text-primary underline underline-offset-2" data-testid="agency-cancel-link" onClick={openCancel}>Cancelar assinatura</button></div>
       )}
       <Dialog open={confirmOpen} onOpenChange={(o) => !o && !busy && setConfirmOpen(false)}>
         <DialogContent className="sm:max-w-md">
