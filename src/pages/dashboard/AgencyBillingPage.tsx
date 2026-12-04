@@ -98,6 +98,8 @@ export default function AgencyBillingPage() {
   // P105: retomada cobra o mesmo que a PRÓXIMA cobrança (sem marcas de saída, plano agendado) — espelha billingBrands do servidor.
   const resumeBrands = useMemo(() => contracted.filter((b) => !b.saidaAgendadaEm)
     .map((b) => ({ brand_id: b.id, plano: b.planoAgendado ?? b.plano })), [contracted]);
+  // P106: cancelada com acesso mostra o que a retomada cobra (mesma lista de resumeBrands).
+  const resumeQuote = useMemo(() => quoteAgency(resumeBrands.map((b) => b.plano as PlanoSugerido), AGENCY_CICLO), [resumeBrands]);
 
   const activate = async (collected?: BillingInput) => {
     setBusy("checkout");
@@ -263,8 +265,8 @@ export default function AgencyBillingPage() {
   const cancelledEnded = subStatus.effectiveStatus === "cancelado" && !subStatus.canceladoAcessoAte;
   const overdue = !!sub?.asaas_subscription_id && subStatus.effectiveStatus === "inadimplente";
   const useContracted = paid || cancelledRunning || overdue;
-  const shownQuote = useContracted ? contractedQuote : quote;
-  const shownCount = useContracted ? contracted.length : brands.length;
+  const shownQuote = cancelledRunning ? resumeQuote : useContracted ? contractedQuote : quote;
+  const shownCount = cancelledRunning ? resumeBrands.length : useContracted ? contracted.length : brands.length;
   const contractedValue = (id: string) => contractedQuote.values[contracted.findIndex((c) => c.id === id)] ?? 0;
 
   return (
@@ -479,7 +481,7 @@ export default function AgencyBillingPage() {
             acessoAte={subStatus.canceladoAcessoAte ?? null}
             nextChange={nextChange}
             reactivate={contracted.length > 0 && resumeBrands.length > 0 ? {
-              total: contractedQuote.total,
+              total: resumeQuote.total,
               busy: busy === "checkout",
               onClick: () => reactivate(),
               hasUnplanned: brands.some((b) => !b.plano),
