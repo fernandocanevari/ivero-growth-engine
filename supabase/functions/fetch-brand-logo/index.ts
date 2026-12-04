@@ -33,7 +33,7 @@ Deno.serve((req) => {
       return data === true;
     },
     async getBrand(id) {
-      const { data } = await adm.from("brand_settings").select("id, user_id, website, logo_url").eq("id", id).maybeSingle();
+      const { data } = await adm.from("brand_settings").select("id, user_id, website, logo_url, onboarding_completed_at").eq("id", id).maybeSingle();
       return data ?? null;
     },
     async hasActiveAgencyLink(agencyUserId, brandId) {
@@ -42,7 +42,7 @@ Deno.serve((req) => {
       return (data ?? []).length > 0;
     },
     async listEligible(after, limit) {
-      let q = adm.from("brand_settings").select("id, user_id, website, logo_url")
+      let q = adm.from("brand_settings").select("id, user_id, website, logo_url, onboarding_completed_at")
         .eq("logo_url", "").neq("website", "").order("id", { ascending: true }).limit(limit);
       if (after) q = q.gt("id", after);
       const { data, error } = await q;

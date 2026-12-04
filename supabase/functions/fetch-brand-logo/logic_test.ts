@@ -1,5 +1,5 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { type Brand, canAccessBrand, type Deps, extractCandidates, handle, isPrivateIp, logoPath, normalizeWebsite, sniffImage } from "./logic.ts";
+import { type Brand, canAccessBrand, type Deps, extractCandidates, GENERIC_LOGO_SVG, GENERIC_PATH, handle, isPrivateIp, logoPath, normalizeWebsite, sniffImage } from "./logic.ts";
 
 const CORS = { "Access-Control-Allow-Origin": "*" };
 const ADMIN = "00000000-0000-4000-8000-0000000000aa";
@@ -179,8 +179,104 @@ Deno.test("candidate order: JSON-LD, apple-touch (largest), png icon, favicon, g
 Deno.test("magic bytes: PNG ≥32px, small/SVG rejected", () => {
   assertEquals(sniffImage(png())?.ext, "png");
   assertEquals(sniffImage(png(16, 16)), null);
-  assertEquals(sniffImage(png(64, 64, 400)), null);
+  assertEquals(sniffImage(png(64, 64, 400))?.ext, "png"); // P102b: PNG minimum is 200 bytes
   assertEquals(sniffImage(new TextEncoder().encode("<svg>" + " ".repeat(800) + "</svg>")), null);
   const jpg = new Uint8Array(600); jpg.set([0xff, 0xd8, 0xff]); assertEquals(sniffImage(jpg)?.ext, "jpg");
   const ico = new Uint8Array(600); ico.set([0, 0, 1, 0]); assertEquals(sniffImage(ico)?.ext, "ico");
+});
+
+// ---------- P102b ----------
+const GEN_URL = `https://x.supabase.co/storage/v1/object/public/brand-logos/${GENERIC_PATH}`;
+type Spy = { updates: [string, string][] };
+function spyDeps(w: World, over: Partial<Deps> = {}): Deps & Spy {
+  const d = makeDeps(w) as Deps & Spy;
+  d.updates = [];
+  const orig = d.updateLogoIfEmpty;
+  d.updateLogoIfEmpty = (b, u) => { d.updates.push([b, u]); return orig(b, u); };
+  return Object.assign(d, over);
+}
+const GOOGLE = (h: string) => `https://www.google.com/s2/favicons?domain=${h}&sz=128`;
+
+Deno.test("P102b (a) not_found → generic once per batch, conditional write", async () => {
+  const w = world({ brands: [{ id: id(1), user_id: OWNER, website: "a.com", logo_url: "" }, { id: id(2), user_id: null, website: "b.com", logo_url: "" }] });
+  const d = spyDeps(w);
+  const r = await (await call(d, ADMIN, { backfill: true })).json();
+  assertEquals(r.results.map((x: { status: string; generic: boolean }) => [x.status, x.generic]), [["not_found", true], ["not_found", true]]);
+  assertEquals(w.uploads, [GENERIC_PATH]);
+  assertEquals(d.updates, [[id(1), GEN_URL], [id(2), GEN_URL]]);
+  assert(w.brands.every((b) => b.logo_url === GEN_URL));
+  assertEquals(w.removed, []);
+});
+
+Deno.test("P102b (b) unusable site → invalid_site + generic, zero fetch", async () => {
+  const w = world({ brands: [{ id: id(3), user_id: OWNER, website: "http://127.0.0.1", logo_url: "" }] });
+  const r = await (await call(spyDeps(w), OWNER, { brand_id: id(3) })).json();
+  assertEquals([r.status, r.generic], ["invalid_site", true]);
+  assertEquals(w.fetched, []);
+});
+
+Deno.test("P102b (c) empty website: onboarding done → generic; not done → nothing", async () => {
+  const w = world({ brands: [{ id: id(4), user_id: OWNER, website: "  ", logo_url: "", onboarding_completed_at: "2026-01-01T00:00:00Z" }] });
+  const r = await (await call(spyDeps(w), OWNER, { brand_id: id(4) })).json();
+  assertEquals([r.status, r.generic, w.brands[0].logo_url], ["no_website", true, GEN_URL]);
+  const w2 = world({ brands: [{ id: id(5), user_id: OWNER, website: "", logo_url: "", onboarding_completed_at: null }] });
+  const d2 = spyDeps(w2);
+  const r2 = await (await call(d2, OWNER, { brand_id: id(5) })).json();
+  assertEquals([r2.status, r2.generic], ["no_website", false]);
+  assertEquals([d2.updates, w2.uploads, w2.fetched, w2.brands[0].logo_url], [[], [], [], ""]);
+});
+
+Deno.test("P102b (d) non-empty logo (real or generic) → skipped, zero I/O", async () => {
+  for (const logo of ["https://mine.png", GEN_URL]) {
+    const w = world({ brands: [{ id: id(6), user_id: OWNER, website: "a.com", logo_url: logo }] });
+    const d = spyDeps(w);
+    const r = await (await call(d, OWNER, { brand_id: id(6) })).json();
+    assertEquals(r.status, "skipped_has_logo");
+    assertEquals([w.fetched, w.uploads, d.updates, w.brands[0].logo_url], [[], [], [], logo]);
+  }
+});
+
+Deno.test("P102b (e) race on generic write → skipped, row untouched, generic file kept", async () => {
+  const w = world({ brands: [{ id: id(7), user_id: OWNER, website: "a.com", logo_url: "" }] });
+  w.raceOnUpdate = (b) => { b.logo_url = "https://user/manual.png"; };
+  const r = await (await call(spyDeps(w), OWNER, { brand_id: id(7) })).json();
+  assertEquals([r.status, r.generic, w.brands[0].logo_url, w.removed], ["skipped_has_logo", false, "https://user/manual.png", []]);
+});
+
+Deno.test("P102b (f) generic upload fails → storage_error, no update", async () => {
+  const w = world({ brands: [{ id: id(8), user_id: OWNER, website: "a.com", logo_url: "" }] });
+  const d = spyDeps(w, { upload: () => Promise.resolve(false) });
+  const r = await (await call(d, OWNER, { brand_id: id(8) })).json();
+  assertEquals([r.status, d.updates, w.brands[0].logo_url], ["storage_error", [], ""]);
+});
+
+Deno.test("P102b (g) google-favicon needs PNG ≥48; apple-touch 32x32 still ok", async () => {
+  const w = world({ brands: [{ id: id(9), user_id: OWNER, website: "g.com", logo_url: "" }], sites: { [GOOGLE("g.com")]: { body: png(16, 16, 300) } } });
+  const r = await (await call(spyDeps(w), OWNER, { brand_id: id(9) })).json();
+  assertEquals([r.status, r.generic], ["not_found", true]);
+  const w2 = world({ brands: [{ id: id(10), user_id: OWNER, website: "h.com", logo_url: "" }], sites: { [GOOGLE("h.com")]: { body: png(128, 128) } } });
+  const r2 = await (await call(spyDeps(w2), OWNER, { brand_id: id(10) })).json();
+  assertEquals([r2.status, r2.source, r2.generic], ["saved", "google-favicon", false]);
+  const w3 = world({ brands: [{ id: id(11), user_id: OWNER, website: "k.com", logo_url: "" }], sites: {
+    "https://k.com": { body: '<link rel="apple-touch-icon" href="/a.png">' }, "https://k.com/a.png": { body: png(32, 32) } } });
+  const r3 = await (await call(spyDeps(w3), OWNER, { brand_id: id(11) })).json();
+  assertEquals([r3.status, r3.source], ["saved", "https://k.com/a.png"]);
+});
+
+Deno.test("P102b (h) image limits: >1MB rejected, 300B PNG ok, 300B JPEG rejected", async () => {
+  const w = world({ brands: [{ id: id(12), user_id: OWNER, website: "m.com", logo_url: "" }], sites: { "https://m.com/favicon.ico": { body: png(64, 64, 1_200_000) } } });
+  const r = await (await call(spyDeps(w), OWNER, { brand_id: id(12) })).json();
+  assertEquals([r.status, r.generic], ["not_found", true]);
+  assertEquals(sniffImage(png(64, 64, 1_200_000)), null);
+  assertEquals(sniffImage(png(40, 40, 300))?.ext, "png");
+  const jpg = new Uint8Array(300); jpg.set([0xff, 0xd8, 0xff]); assertEquals(sniffImage(jpg), null);
+});
+
+Deno.test("P102b (i) GENERIC_LOGO_SVG is static and inert", () => {
+  const s = GENERIC_LOGO_SVG.toLowerCase();
+  assert(!s.includes("<script")); assert(!s.includes("<text")); assert(!/\son[a-z]+\s*=/.test(s));
+  assert(s.includes('viewbox="0 0 128 128"'));
+  // only the mandatory SVG namespace URI may contain "http" (no external references)
+  assert(!s.replace('xmlns="http://www.w3.org/2000/svg"', "").includes("http"));
+  assert(!s.includes("href"));
 });

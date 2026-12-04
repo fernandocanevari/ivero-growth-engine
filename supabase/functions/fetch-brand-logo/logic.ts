@@ -2,12 +2,25 @@
 import { z } from "npm:zod@3.23.8";
 
 export const BUCKET = "brand-logos";
-export const MAX_BYTES = 1_500_000;
+export const MAX_BYTES = 1_500_000; // home page read limit
+export const MAX_IMAGE_BYTES = 1_000_000; // any candidate image
+export const GENERIC_PATH = "auto/_generic.svg"; // shared by many brands: never removed
 export const TIMEOUT_MS = 8000;
 export const MAX_REDIRECTS = 3;
 export const USER_AGENT = "IveroBot/1.0 (+https://ivero.com.br)";
 
-export type Brand = { id: string; user_id: string | null; website: string; logo_url: string };
+export type Brand = { id: string; user_id: string | null; website: string; logo_url: string; onboarding_completed_at?: string | null };
+
+// Our own static asset (never fetched): rounded square + storefront glyph.
+export const GENERIC_LOGO_SVG = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" width="128" height="128">' +
+  '<rect width="128" height="128" rx="28" fill="#EEEDFE"/>' +
+  '<path d="M34 48l6-14h48l6 14z" fill="#7F77DD"/>' +
+  '<rect x="34" y="48" width="60" height="8" fill="#7F77DD"/>' +
+  '<rect x="38" y="56" width="52" height="38" fill="#3C3489"/>' +
+  '<rect x="58" y="70" width="12" height="24" fill="#EEEDFE"/>' +
+  '<rect x="44" y="64" width="10" height="10" fill="#EEEDFE"/>' +
+  '<rect x="74" y="64" width="10" height="10" fill="#EEEDFE"/>' +
+  '</svg>';
 
 export interface Deps {
   verifyJwt(token: string): Promise<string | null>;
@@ -74,7 +87,7 @@ export async function isUrlAllowed(url: string, deps: Pick<Deps, "resolveDns">):
 }
 
 // ---------- bounded fetch with validated redirects ----------
-export async function safeFetch(url: string, deps: Pick<Deps, "fetch" | "resolveDns">): Promise<{ bytes: Uint8Array; finalUrl: string; contentType: string } | null> {
+export async function safeFetch(url: string, deps: Pick<Deps, "fetch" | "resolveDns">, maxBytes: number = MAX_BYTES): Promise<{ bytes: Uint8Array; finalUrl: string; contentType: string } | null> {
   let current = url;
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
     if (!(await isUrlAllowed(current, deps))) return null;
@@ -95,7 +108,7 @@ export async function safeFetch(url: string, deps: Pick<Deps, "fetch" | "resolve
     }
     if (!res.ok || !res.body) { await res.body?.cancel().catch(() => {}); return null; }
     const len = Number(res.headers.get("content-length") ?? "0");
-    if (len > MAX_BYTES) { await res.body.cancel().catch(() => {}); return null; }
+    if (len > maxBytes) { await res.body.cancel().catch(() => {}); return null; }
     const reader = res.body.getReader();
     const chunks: Uint8Array[] = [];
     let total = 0;
@@ -104,7 +117,7 @@ export async function safeFetch(url: string, deps: Pick<Deps, "fetch" | "resolve
         const { done, value } = await reader.read();
         if (done) break;
         total += value.byteLength;
-        if (total > MAX_BYTES) { await reader.cancel().catch(() => {}); return null; }
+        if (total > maxBytes) { await reader.cancel().catch(() => {}); return null; }
         chunks.push(value);
       }
     } catch { return null; }
@@ -117,6 +130,8 @@ export async function safeFetch(url: string, deps: Pick<Deps, "fetch" | "resolve
 }
 
 // ---------- candidate discovery ----------
+export const GOOGLE_FAVICON_PREFIX = "https://www.google.com/s2/favicons?";
+export const isGoogleFavicon = (url: string) => url.startsWith(GOOGLE_FAVICON_PREFIX);
 function attrs(tag: string): Record<string, string> {
   const out: Record<string, string> = {};
   for (const m of tag.matchAll(/([a-zA-Z:-]+)\s*=\s*("([^"]*)"|'([^']*)'|([^\s>]+))/g)) {
@@ -175,19 +190,23 @@ export function extractCandidates(html: string, baseUrl: string, siteOrigin: str
     .sort((a, b) => (Number(isPng(b)) - Number(isPng(a))) || (maxSize(b.sizes) - maxSize(a.sizes))).forEach((l) => push(l.href));
   // 4. /favicon.ico, 5. Google s2 fallback
   push(`${siteOrigin}/favicon.ico`);
-  push(`https://www.google.com/s2/favicons?domain=${new URL(siteOrigin).hostname}&sz=128`);
+  push(`${GOOGLE_FAVICON_PREFIX}domain=${new URL(siteOrigin).hostname}&sz=128`);
   return out;
 }
 
 // ---------- image validation by magic bytes ----------
-export function sniffImage(b: Uint8Array): { ext: string; contentType: string } | null {
-  if (b.length < 500) return null;
+// fromGoogle: the candidate is the Google s2 fallback → only a PNG of at least 48x48 counts.
+export function sniffImage(b: Uint8Array, opts: { fromGoogle?: boolean } = {}): { ext: string; contentType: string } | null {
+  if (b.length > MAX_IMAGE_BYTES) return null;
   const s = (i: number, n: number) => String.fromCharCode(...b.slice(i, i + n));
-  if (b[0] === 0x89 && s(1, 3) === "PNG" && b[4] === 0x0d && b[5] === 0x0a) {
+  if (b.length >= 24 && b[0] === 0x89 && s(1, 3) === "PNG" && b[4] === 0x0d && b[5] === 0x0a) {
     const dv = new DataView(b.buffer, b.byteOffset, b.byteLength);
-    if (b.length < 24 || dv.getUint32(16) < 32 || dv.getUint32(20) < 32) return null;
+    const min = opts.fromGoogle ? 48 : 32;
+    if (b.length < 200 || dv.getUint32(16) < min || dv.getUint32(20) < min) return null;
     return { ext: "png", contentType: "image/png" };
   }
+  if (opts.fromGoogle) return null;
+  if (b.length < 500) return null;
   if (b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff) return { ext: "jpg", contentType: "image/jpeg" };
   if (s(0, 4) === "RIFF" && s(8, 4) === "WEBP") return { ext: "webp", contentType: "image/webp" };
   if (s(0, 4) === "GIF8") return { ext: "gif", contentType: "image/gif" };
@@ -200,25 +219,44 @@ export function logoPath(brandId: string, ext: string): string {
 }
 
 // ---------- one brand ----------
-export type BrandResult = { brand_id: string; status: "saved" | "skipped_has_logo" | "invalid_site" | "not_found" | "storage_error"; logo_url?: string; source?: string };
+export type BrandResult = { brand_id: string; status: "saved" | "skipped_has_logo" | "invalid_site" | "not_found" | "no_website" | "storage_error"; logo_url?: string; source?: string; generic?: boolean };
 
-export async function processBrand(brand: Brand, deps: Deps): Promise<BrandResult> {
+// Per-call memo of the shared generic file upload (one upload per request/batch).
+export type CallCtx = { generic?: Promise<string | null> };
+
+async function writeGeneric(id: string, status: "not_found" | "invalid_site" | "no_website", deps: Deps, ctx: CallCtx): Promise<BrandResult> {
+  ctx.generic ??= (async () => {
+    const ok = await deps.upload(GENERIC_PATH, new TextEncoder().encode(GENERIC_LOGO_SVG), "image/svg+xml");
+    return ok ? deps.publicUrl(GENERIC_PATH) : null;
+  })();
+  const url = await ctx.generic;
+  if (!url) return { brand_id: id, status: "storage_error", generic: false };
+  const changed = await deps.updateLogoIfEmpty(id, url);
+  if (changed === 0) return { brand_id: id, status: "skipped_has_logo", generic: false }; // shared file is never removed
+  return { brand_id: id, status, logo_url: url, generic: true };
+}
+
+export async function processBrand(brand: Brand, deps: Deps, ctx: CallCtx = {}): Promise<BrandResult> {
   const id = brand.id;
   try {
-    if ((brand.logo_url ?? "") !== "") return { brand_id: id, status: "skipped_has_logo" };
+    if ((brand.logo_url ?? "") !== "") return { brand_id: id, status: "skipped_has_logo", generic: false };
+    if ((brand.website ?? "").trim() === "") {
+      if (brand.onboarding_completed_at == null) return { brand_id: id, status: "no_website", generic: false };
+      return await writeGeneric(id, "no_website", deps, ctx);
+    }
     const origin = normalizeWebsite(brand.website);
-    if (!origin) return { brand_id: id, status: "invalid_site" };
-    if (!(await isUrlAllowed(origin, deps))) return { brand_id: id, status: "invalid_site" };
+    if (!origin) return await writeGeneric(id, "invalid_site", deps, ctx);
+    if (!(await isUrlAllowed(origin, deps))) return await writeGeneric(id, "invalid_site", deps, ctx);
     const home = await safeFetch(origin, deps);
     const html = home ? new TextDecoder().decode(home.bytes) : "";
     const candidates = extractCandidates(html, home?.finalUrl ?? origin, origin);
     for (const c of candidates) {
-      const got = await safeFetch(c, deps);
+      const got = await safeFetch(c, deps, MAX_IMAGE_BYTES);
       if (!got) continue;
-      const img = sniffImage(got.bytes);
+      const img = sniffImage(got.bytes, { fromGoogle: isGoogleFavicon(c) });
       if (!img) continue;
       const path = logoPath(id, img.ext);
-      if (!(await deps.upload(path, got.bytes, img.contentType))) return { brand_id: id, status: "storage_error" };
+      if (!(await deps.upload(path, got.bytes, img.contentType))) return { brand_id: id, status: "storage_error", generic: false };
       const url = deps.publicUrl(path);
       const changed = await deps.updateLogoIfEmpty(id, url);
       if (changed === 0) {
@@ -226,13 +264,13 @@ export async function processBrand(brand: Brand, deps: Deps): Promise<BrandResul
         const now = await deps.getBrand(id);
         const current = now?.logo_url ?? "";
         if (current !== url && !current.includes(`/${BUCKET}/${path}`)) await deps.remove(path);
-        return { brand_id: id, status: "skipped_has_logo" };
+        return { brand_id: id, status: "skipped_has_logo", generic: false };
       }
-      return { brand_id: id, status: "saved", logo_url: url, source: c };
+      return { brand_id: id, status: "saved", logo_url: url, source: isGoogleFavicon(c) ? "google-favicon" : c, generic: false };
     }
-    return { brand_id: id, status: "not_found" };
+    return await writeGeneric(id, "not_found", deps, ctx);
   } catch {
-    return { brand_id: id, status: "not_found" };
+    return { brand_id: id, status: "not_found", generic: false };
   }
 }
 
@@ -242,6 +280,9 @@ export async function canAccessBrand(callerId: string | null | undefined, brand:
   if (typeof brand.user_id === "string" && brand.user_id !== "" && brand.user_id === callerId) return true;
   return await deps.hasActiveAgencyLink(callerId, brand.id);
 }
+
+const logResult = (r: BrandResult) =>
+  console.log(`fetch-brand-logo brand=${r.brand_id} status=${r.status} generic=${r.generic === true} source=${r.source ?? "-"}`);
 
 // ---------- HTTP handler ----------
 const Uuid = z.string().uuid();
@@ -276,7 +317,8 @@ export async function handle(req: Request, deps: Deps, cors: Record<string, stri
     const brand = await deps.getBrand(body.brand_id);
     if (!brand) return json(403, { ok: false, reason: "forbidden" }); // do not reveal existence
     if (!(await canAccessBrand(callerId, brand, deps))) return json(403, { ok: false, reason: "forbidden" });
-    const r = await processBrand(brand, deps);
+    const r = await processBrand(brand, deps, {});
+    logResult(r);
     return json(200, { ok: true, ...r });
   }
 
@@ -296,6 +338,7 @@ export async function handle(req: Request, deps: Deps, cors: Record<string, stri
     });
   }
   const results: BrandResult[] = [];
-  for (const b of batch) results.push(await processBrand(b, deps)); // processBrand never throws
+  const ctx: CallCtx = {};
+  for (const b of batch) { const r = await processBrand(b, deps, ctx); logResult(r); results.push(r); } // processBrand never throws
   return json(200, { ok: true, processed: results.length, next_cursor, remaining, results });
 }
