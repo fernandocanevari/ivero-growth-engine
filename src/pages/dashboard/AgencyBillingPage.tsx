@@ -393,6 +393,7 @@ export default function AgencyBillingPage() {
                           brand={{ id: b.id, name: b.brand_name, plano: b.plano as PlanoSugerido }}
                           contractedCount={contracted.length}
                           onDone={onManageDone}
+                          leavingOn={b.saidaAgendadaEm}
                         />
                       )}
                     </>

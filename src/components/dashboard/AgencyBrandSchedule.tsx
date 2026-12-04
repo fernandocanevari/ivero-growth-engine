@@ -23,16 +23,10 @@ interface Props {
 
 const planName = (p: string | null | undefined) => (p && PLANOS[p as PlanoSugerido]?.name) || "";
 
-/** P79: saída ou plano menor agendados para o fim do ciclo pago + "Manter". Nada quando não há agendamento. */
-export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm, planoAgendado, planoAgendadoEm, onDone }: Props) {
+/** P113: ação "Manter" (keep_brand) compartilhada pelo botão do agendamento e pelo menu Gerenciar. */
+export function useKeepBrand(brandId: string, name: string, onDone?: () => void) {
   const qc = useQueryClient();
   const [busy, setBusy] = useState(false);
-  const leaving = !!saidaAgendadaEm;
-  const lower = !leaving && !!planoAgendado;
-  if (!leaving && !lower) return null;
-  const name = brandName || "Marca sem nome";
-  const d = formatDdMm(leaving ? saidaAgendadaEm : planoAgendadoEm);
-
   const keep = async () => {
     if (busy) return;
     setBusy(true);
@@ -52,6 +46,17 @@ export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm
       setBusy(false);
     }
   };
+  return { keep, busy };
+}
+
+/** P79: saída ou plano menor agendados para o fim do ciclo pago + "Manter". Nada quando não há agendamento. */
+export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm, planoAgendado, planoAgendadoEm, onDone }: Props) {
+  const name = brandName || "Marca sem nome";
+  const { keep, busy } = useKeepBrand(brandId, name, onDone);
+  const leaving = !!saidaAgendadaEm;
+  const lower = !leaving && !!planoAgendado;
+  if (!leaving && !lower) return null;
+  const d = formatDdMm(leaving ? saidaAgendadaEm : planoAgendadoEm);
 
   return (
     <div className={`space-y-2 rounded-lg p-3 ${leaving ? "bg-[#FAEEDA]/40 border border-[#FAEEDA]" : "bg-[#E6F1FB]/40 border border-[#E6F1FB]"}`} data-testid="agency-brand-schedule">

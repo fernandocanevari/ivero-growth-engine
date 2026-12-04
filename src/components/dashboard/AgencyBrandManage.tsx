@@ -12,7 +12,8 @@ import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { getBrandScope, invalidateBrandScope, setActiveBrand } from "@/lib/brand-scope";
 import { AgencyNextDueContext, AgencyCancelLinkContext } from "@/components/dashboard/AgencySubscriptionOverview";
-import { REACTIVATE_BUTTON } from "@/components/dashboard/agency-billing-theme";
+import { REACTIVATE_BUTTON, formatDdMm } from "@/components/dashboard/agency-billing-theme";
+import { useKeepBrand } from "@/components/dashboard/AgencyBrandSchedule";
 
 const KEYS: PlanoSugerido[] = ["presenca", "influencia", "autoridade"];
 const RANK: Record<PlanoSugerido, number> = { presenca: 0, influencia: 1, autoridade: 2 };
@@ -49,9 +50,11 @@ interface Props {
   onDone: (r?: { removedBrandId?: string }) => void;
   /** P79: marca desativada — botão "Reativar marca" e diálogo próprio (add_brand); brand.plano = último plano. */
   reactivate?: boolean;
+  /** P113: data de saída agendada — o menu só oferece "Manter marca". */
+  leavingOn?: string | null;
 }
 
-export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate = false }: Props) {
+export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate = false, leavingOn = null }: Props) {
   const [dialog, setDialog] = useState<"plan" | "remove" | "reactivate" | null>(null);
   const nextDue = ddMM(useContext(AgencyNextDueContext));
   const openCancel = useContext(AgencyCancelLinkContext);
@@ -60,6 +63,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
   const [busy, setBusy] = useState(false);
   const name = brand.name || "Marca sem nome";
   const canRemove = contractedCount > 1;
+  const { keep, busy: keepBusy } = useKeepBrand(brand.id, name, () => onDone());
 
   useEffect(() => {
     if (dialog === "plan") setPlano(others[0]);
@@ -249,6 +253,12 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
           </Button>
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="w-64">
+          {leavingOn ? (
+            <>
+              <p className="px-2 pb-1 pt-1.5 text-xs text-muted-foreground">{`A ${name} sai da assinatura em ${formatDdMm(leavingOn)}.`}</p>
+              <DropdownMenuItem disabled={keepBusy} onSelect={() => { void keep(); }}>Manter marca</DropdownMenuItem>
+            </>
+          ) : (<>
           <DropdownMenuItem onSelect={() => setDialog("plan")}>Trocar plano</DropdownMenuItem>
           <DropdownMenuItem
             disabled={!canRemove}
@@ -265,6 +275,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
               </DropdownMenuItem>
             </div>
           )}
+          </>)}
         </DropdownMenuContent>
       </DropdownMenu>
 
