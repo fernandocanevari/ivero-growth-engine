@@ -350,7 +350,7 @@ export default function AgencyBillingPage() {
                   <div className="min-w-0">
                     <p className="font-medium text-foreground truncate">{b.brand_name || "Marca sem nome"}</p>
                     <p className="text-xs text-muted-foreground">
-                      {rowPlano ? `Plano ${PLANOS[rowPlano as PlanoSugerido].name}` : "Ainda fora da assinatura"}
+                      {rowPlano ? `Plano ${PLANOS[rowPlano as PlanoSugerido].name}` : "Sem plano contratado"}
                     </p>
                     {cancelledRunning && rowPlano && (b.saidaAgendadaEm || b.planoAgendado) && (
                       <span className={`mt-1 inline-block ${b.saidaAgendadaEm ? SCHEDULE_PILL.leaving : SCHEDULE_PILL.lower}`} data-testid="agency-cancelled-schedule">
@@ -379,7 +379,7 @@ export default function AgencyBillingPage() {
                         <>Plano {PLANOS[b.plano as PlanoSugerido].name} · <span className="text-green-700">contratado</span></>
                       ) : b.pendente && pendPlan ? (
                         `Plano ${pendPlan.name} · ${formatBRL(pendPlan.monthlyPrice)} por mês`
-                      ) : paid ? "Ainda fora da assinatura" : "Escolha o plano"}
+                      ) : paid ? "Sem plano contratado" : "Escolha o plano"}
                     </p>
                   </div>
                 </div>

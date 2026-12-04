@@ -69,7 +69,7 @@ describe("AgencyBillingPage P109: cancelada com acesso conta plano ?? plano_pret
     const rows = await rowsText();
     expect(rows[0]).toContain("Plano Presença");
     expect(rows[0]).toContain("R$ 497");
-    expect(rows[0]).not.toContain("Ainda fora da assinatura");
+    expect(rows[0]).not.toContain("Sem plano contratado");
     expect(screen.queryByText(NEW)).toBeNull();
     fireEvent.click(await screen.findByRole("button", { name: "Reativar assinatura" }));
     await waitFor(() => expect(checkoutCalls().length).toBe(1));
@@ -96,7 +96,7 @@ describe("AgencyBillingPage P109: cancelada com acesso conta plano ?? plano_pret
     expect(txt(await screen.findByTestId("agency-current-card"))).toContain("0 marcas na assinatura");
     expect(await screen.findByText(NEW)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reativar assinatura" })).toBeNull();
-    expect((await rowsText())[0]).toContain("Ainda fora da assinatura");
+    expect((await rowsText())[0]).toContain("Sem plano contratado");
   });
 
   it("(d) agência paga ativa com marca só com plano_pretendido → não conta", async () => {
@@ -108,7 +108,7 @@ describe("AgencyBillingPage P109: cancelada com acesso conta plano ?? plano_pret
     expect(q).toContain("Total mensalR$ 497");
     expect(q).not.toContain("1.394");
     expect(txt(await screen.findByTestId("agency-current-card"))).toContain("1 marca na assinatura");
-    expect((await rowsText())[1]).toContain("Ainda fora da assinatura");
+    expect((await rowsText())[1]).toContain("Sem plano contratado");
   });
 
   it("(e) trial com cartão continua contando como hoje (plano ?? plano_pretendido)", async () => {
