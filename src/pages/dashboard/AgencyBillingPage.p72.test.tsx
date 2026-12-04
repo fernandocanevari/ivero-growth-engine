@@ -140,8 +140,8 @@ describe("AgencyBillingPage P72: cancelada", () => {
     expect(txt(card)).toContain("Seu acesso vai até15/01/2099");
     expect(txt(card)).toContain("Mudou de ideia? Reative sem pagar nada hoje: a primeira cobrança só vem em 15/01/2099.");
     const next = screen.getByTestId("agency-next-charge");
-    expect(txt(next)).toContain("Cobrança encerrada");
-    expect(txt(next)).toContain("Não haverá novas cobranças.");
+    expect(txt(next)).toContain("Sem cobrança agendada");
+    expect(txt(next)).toContain("Se você reativar, a primeira cobrança é em 15/01/2099.");
     expect(screen.queryByText("Forma de pagamento")).toBeNull();
     for (const name of ["Cancelar", "Atualizar cartão", "Incluir", "Ativar assinatura da agência", "Reativar assinatura da agência"]) {
       expect(screen.queryByRole("button", { name })).toBeNull();

@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useContext, useState } from "react";
 import { Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -8,6 +8,7 @@ import { toast } from "@/hooks/use-toast";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { MIN_ONE_BRAND_TEXT } from "@/components/dashboard/AgencyBrandManage";
+import { AgencyCancelLinkContext } from "@/components/dashboard/AgencySubscriptionOverview";
 
 const KEYS: PlanoSugerido[] = ["presenca", "influencia", "autoridade"];
 const FALLBACK = "Não foi possível atualizar agora. Tente de novo em instantes.";
@@ -30,6 +31,7 @@ export function AgencyTrialBrandControls({ brand, inQuoteCount, locked, onDone, 
   const [pick, setPick] = useState<PlanoSugerido | undefined>(undefined);
   const [busy, setBusy] = useState<Kind | null>(null);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const openCancel = useContext(AgencyCancelLinkContext);
   const disabled = locked || !!busy;
   const charge = (total: string) =>
     firstChargeDate ? `A primeira cobrança em ${firstChargeDate} será de ${total}.` : `A primeira cobrança será de ${total}.`;
@@ -105,6 +107,9 @@ export function AgencyTrialBrandControls({ brand, inQuoteCount, locked, onDone, 
         {busy === "remove" ? <Loader2 className="h-4 w-4 animate-spin" /> : "Remover"}
       </Button>
       {inQuote && inQuoteCount <= 1 && <p className="w-full text-right text-xs text-muted-foreground">{MIN_ONE_BRAND_TEXT}</p>}
+      {inQuote && inQuoteCount <= 1 && openCancel && (
+        <div className="w-full text-right"><button type="button" className="text-xs text-primary underline underline-offset-2" data-testid="agency-cancel-link" onClick={openCancel}>Cancelar assinatura</button></div>
+      )}
       <Dialog open={confirmOpen} onOpenChange={(o) => !o && !busy && setConfirmOpen(false)}>
         <DialogContent className="sm:max-w-md">
           <DialogHeader>

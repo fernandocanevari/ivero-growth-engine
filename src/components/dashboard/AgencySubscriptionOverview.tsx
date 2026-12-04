@@ -24,6 +24,8 @@ import { AGENCY_TONES, STATUS_PILL, formatDdMm, invoicePillClass, type AgencyTon
 
 /** P79: próximo vencimento mensal (YYYY-MM-DD) para os diálogos das marcas; null fora da moldura. */
 export const AgencyNextDueContext = createContext<string | null>(null);
+/** P110: abre o mesmo diálogo de cancelamento do botão "Cancelar" do topo; null quando ele não aparece. */
+export const AgencyCancelLinkContext = createContext<(() => void) | null>(null);
 
 /** P74: cabeçalho de seção com ícone e linha na cor do tom. */
 export function AgencySectionHeader({ icon: Icon, title, tone, testId }: { icon: LucideIcon; title: string; tone: AgencyTone; testId?: string }) {
@@ -347,7 +349,11 @@ export function AgencyBillingFrame({
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
         onCancelClick={cancel ? () => setCancelOpen(true) : undefined}
       />
-      <AgencyNextDueContext.Provider value={next?.dueDate ?? null}>{children}</AgencyNextDueContext.Provider>
+      <AgencyNextDueContext.Provider value={next?.dueDate ?? null}>
+        <AgencyCancelLinkContext.Provider value={cancel && CANCELLABLE_STATUSES.includes(overview.effectiveStatus) ? () => setCancelOpen(true) : null}>
+          {children}
+        </AgencyCancelLinkContext.Provider>
+      </AgencyNextDueContext.Provider>
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
       {cancel && (
         <AgencyCancelDialog
@@ -435,8 +441,17 @@ export function AgencyCancelledFrame({ brandsCount, acessoAte, children, reactiv
             <Calendar className="w-4 h-4 text-muted-foreground" />
             <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Próxima Cobrança</span>
           </div>
-          <h2 className="text-2xl font-bold text-foreground mb-1">Cobrança encerrada</h2>
-          <p className="text-sm text-muted-foreground">Não haverá novas cobranças.</p>
+          {reactivate ? (
+            <>
+              <h2 className="text-2xl font-bold text-foreground mb-1">Sem cobrança agendada</h2>
+              <p className="text-sm text-muted-foreground">Se você reativar, a primeira cobrança é em {formatDate(acessoAte)}.</p>
+            </>
+          ) : (
+            <>
+              <h2 className="text-2xl font-bold text-foreground mb-1">Cobrança encerrada</h2>
+              <p className="text-sm text-muted-foreground">Não haverá novas cobranças.</p>
+            </>
+          )}
         </Card>
       </div>
       {children}

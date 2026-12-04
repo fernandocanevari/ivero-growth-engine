@@ -11,7 +11,7 @@ import { toast } from "@/hooks/use-toast";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { readFunctionErrorMessage } from "@/lib/function-error";
 import { getBrandScope, invalidateBrandScope, setActiveBrand } from "@/lib/brand-scope";
-import { AgencyNextDueContext } from "@/components/dashboard/AgencySubscriptionOverview";
+import { AgencyNextDueContext, AgencyCancelLinkContext } from "@/components/dashboard/AgencySubscriptionOverview";
 import { REACTIVATE_BUTTON } from "@/components/dashboard/agency-billing-theme";
 
 const KEYS: PlanoSugerido[] = ["presenca", "influencia", "autoridade"];
@@ -54,6 +54,7 @@ interface Props {
 export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate = false }: Props) {
   const [dialog, setDialog] = useState<"plan" | "remove" | "reactivate" | null>(null);
   const nextDue = ddMM(useContext(AgencyNextDueContext));
+  const openCancel = useContext(AgencyCancelLinkContext);
   const others = KEYS.filter((k) => k !== brand.plano);
   const [plano, setPlano] = useState<PlanoSugerido>(others[0]);
   const [busy, setBusy] = useState(false);
@@ -257,6 +258,13 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
             Remover da assinatura
           </DropdownMenuItem>
           {!canRemove && <p className="px-2 pb-2 pt-1 text-xs text-muted-foreground">{MIN_ONE_BRAND_TEXT}</p>}
+          {!canRemove && openCancel && (
+            <div className="px-2 pb-2">
+              <DropdownMenuItem asChild className="p-0 focus:bg-transparent">
+                <button type="button" className="text-xs text-primary underline underline-offset-2" data-testid="agency-cancel-link" onClick={() => openCancel()}>Cancelar assinatura</button>
+              </DropdownMenuItem>
+            </div>
+          )}
         </DropdownMenuContent>
       </DropdownMenu>
 
