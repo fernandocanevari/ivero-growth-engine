@@ -7,6 +7,7 @@ import { asaasApiKey, asaasBaseUrl } from "../_shared/asaas.ts";
 import { quoteAgency, highestPlan } from "../_shared/agency-pricing.ts";
 import { type PlanoKey } from "../_shared/pricing.ts";
 import { billingBrands, accessBrands, type Link } from "../_shared/agency-schedule.ts";
+import { brandsLabel } from "../_shared/agency-labels.ts";
 
 export const AGENCY_UPGRADE_REF_RE = /^prorata:[0-9a-f-]{36}:agency:[0-9a-f-]{36}(?::\d+)?$/i;
 export const AGENCY_UPGRADE_EVENTS = new Set(["PAYMENT_CONFIRMED", "PAYMENT_RECEIVED", "PAYMENT_OVERDUE", "PAYMENT_DELETED"]);
@@ -84,7 +85,7 @@ export async function handleAgencyUpgradePayment(
       try {
         const res = await asaas(subPath, {
           method: "PUT",
-          body: JSON.stringify({ value: quote.total, updatePendingPayments: true, description: `Ivero — Agência (${brands.length} marcas)` }),
+          body: JSON.stringify({ value: quote.total, updatePendingPayments: true, description: `Ivero — Agência (${brandsLabel(brands.length)})` }),
         });
         if (!res.ok) {
           if (res.status >= 400 && res.status < 500 && res.status !== 408 && res.status !== 429) return permanent(`asaas_put_http_${res.status}: ${res.text.slice(0, 300)}`);

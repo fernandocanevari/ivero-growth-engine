@@ -2,6 +2,7 @@ import type { SupabaseClient } from "npm:@supabase/supabase-js@2";
 import { accessBrands, type Link } from "../_shared/agency-schedule.ts";
 import { highestPlan, quoteAgency } from "../_shared/agency-pricing.ts";
 import type { WebhookAsaas } from "./agency-upgrade-payment.ts";
+import { brandsLabel } from "../_shared/agency-labels.ts";
 
 export interface TurnoverLink extends Link { id: string }
 export interface TurnoverSubscription { id: string; user_id: string; asaas_subscription_id: string | null }
@@ -54,7 +55,7 @@ export async function handleAgencyCycleTurnover(
     const current = await asaas(path);
     const skipPut = current.ok && current.json?.value != null && Number(current.json.value) === quote.total;
     if (!skipPut) {
-      const put = await asaas(path, { method: "PUT", body: JSON.stringify({ value: quote.total, updatePendingPayments: true, description: `Ivero — Agência (${brands.length} marcas)` }) });
+      const put = await asaas(path, { method: "PUT", body: JSON.stringify({ value: quote.total, updatePendingPayments: true, description: `Ivero — Agência (${brandsLabel(brands.length)})` }) });
       if (!put.ok) throw new Error(`Asaas PUT HTTP ${put.status}`);
     }
     console.log("agency-cycle-turnover applied", JSON.stringify({ userId, assinaturaId, paymentId: payment.id, dueDate: payment.dueDate, applied, total: quote.total }));

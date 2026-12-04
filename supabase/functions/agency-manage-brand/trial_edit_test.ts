@@ -151,7 +151,7 @@ Deno.test("(f) PUT falha → 502 sem gravar; banco falha → PUT de volta + 500 
   } finally { console.error = orig; }
   const p = puts(b.w);
   assertEquals(p.length, 2);
-  assertEquals(p[1].body, { value: 497, updatePendingPayments: true, description: "Ivero — Agência (1 marcas)" });
+  assertEquals(p[1].body, { value: 497, updatePendingPayments: true, description: "Ivero — Agência (1 marca)" });
   assert(errs.some((e) => e.includes("ALERTA agência") && e.includes("L-B") && e.includes("S1")));
 });
 

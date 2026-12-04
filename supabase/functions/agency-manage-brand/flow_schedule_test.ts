@@ -77,7 +77,7 @@ Deno.test("P78 B1: paid removal changes next value only, retaining active plan u
   const r = await run("remove_brand");
   assertEquals([r.status, r.body.mode, r.body.saidaEm], [200, "scheduled", "2026-11-20"]);
   assertEquals([w.links[1].status, w.links[1].plano, w.links[1].saida_agendada_em], ["ativo", "autoridade", "2026-11-20"]);
-  assertEquals(w.calls.find((c) => c.method === "PUT")?.body, { value: 497, updatePendingPayments: true, description: "Ivero — Agência (1 marcas)" });
+  assertEquals(w.calls.find((c) => c.method === "PUT")?.body, { value: 497, updatePendingPayments: true, description: "Ivero — Agência (1 marca)" });
   assertEquals(w.subPatches, [{ valor_consolidado: 497, desconto_volume_pct: 0 }]);
   assertEquals(w.writes[0].patch, { saida_agendada_em: "2026-11-20", plano_agendado: null, plano_agendado_em: null });
 });

@@ -62,7 +62,7 @@ Deno.test("P78 C1: equal due date removes departing brand and updates label/tota
 Deno.test("P78 C1: differing Asaas value triggers one next-total PUT", async () => {
   const { w, send } = world({ value: 1994 }); await send();
   assertEquals(w.calls.map((c) => c.method), ["GET", "PUT"]);
-  assertEquals(w.calls[1].body, { value: 497, updatePendingPayments: true, description: "Ivero — Agência (1 marcas)" });
+  assertEquals(w.calls[1].body, { value: 497, updatePendingPayments: true, description: "Ivero — Agência (1 marca)" });
 });
 Deno.test("P78 C1: turnover recomputes volume discount from the database", async () => {
   const { w, send } = world({ value: 1341.9, links: [

@@ -8,6 +8,7 @@ import { quoteAgency, highestPlan } from "../_shared/agency-pricing.ts";
 import { billingBrands, accessBrands } from "../_shared/agency-schedule.ts";
 import { decideProration, listProrationPayments, prorationDay, type ProrationPayment } from "../_shared/proration.ts";
 import { UPGRADE_DUE_DAYS, UPGRADE_RESERVA_MS } from "../_shared/upgrade-window.ts";
+import { brandsLabel } from "../_shared/agency-labels.ts";
 import {
   BLOCK_MESSAGES, MSG_ASSINATURA_NAO_ATUALIZADA, MSG_COBRANCA_NAO_GERADA, MSG_PEDIDO_EM_ANDAMENTO, MSG_PEDIDO_NAO_REGISTRADO,
 } from "./messages.ts";
@@ -154,7 +155,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   if (!deps.call) return out(500, { error: deps.keyMissing ?? "Chave do Asaas não configurada." });
   const call = deps.call;
   const subId = sub.asaas_subscription_id;
-  const description = `Ivero — Agência (${next.length} marcas)`;
+  const description = `Ivero — Agência (${brandsLabel(next.length)})`;
   const nowMs = deps.now().getTime();
   const cutoffIso = new Date(nowMs - UPGRADE_RESERVA_MS).toISOString();
 
@@ -389,7 +390,7 @@ async function runTrialEdit(input: Input, deps: Deps, sub: SubRow, links: LinkRo
   const subId = sub.asaas_subscription_id;
   const trialPut = async (value: number, n: number) => {
     try {
-      const r = await deps.call!(`/subscriptions/${subId}`, { method: "PUT", body: JSON.stringify({ value, updatePendingPayments: true, description: `Ivero — Agência (${n} marcas)` }) });
+      const r = await deps.call!(`/subscriptions/${subId}`, { method: "PUT", body: JSON.stringify({ value, updatePendingPayments: true, description: `Ivero — Agência (${brandsLabel(n)})` }) });
       if (!r.ok) console.error("agency-manage-brand trial PUT error", r.status, r.text.slice(0, 400));
       return r.ok;
     } catch (e) { console.error("agency-manage-brand trial PUT erro", (e as Error).message); return false; }

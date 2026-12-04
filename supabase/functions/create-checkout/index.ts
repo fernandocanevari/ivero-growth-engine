@@ -10,6 +10,7 @@ import { planDisplayName } from "../_shared/plan-names.ts";
 import { isPenaltyPending, PENALTY_COLUMNS, penaltyBlockedMessage, type PenaltyRow } from "../_shared/penalty.ts";
 import { isValidCpfCnpj, onlyDigits } from "../_shared/document.ts";
 import { BILLING_MESSAGES, isValidAddress, isValidPhone, normalizeAddress, type BillingAddress } from "../_shared/billing-profile.ts";
+import { brandsLabel } from "../_shared/agency-labels.ts";
 
 
 const ASAAS_BASE_URL = asaasBaseUrl();
@@ -708,11 +709,11 @@ Deno.serve(async (req) => {
       items: [
         {
           name: agencyQuote
-            ? `Ivero — Agência (${agencyQuote.items.length} marcas)`
+            ? `Ivero — Agência (${brandsLabel(agencyQuote.items.length)})`
             : PLAN_LABELS[plano] ?? `Ivero — Plano ${plano}`,
           description: resumeItemDescription(
             agencyQuote
-              ? `${agencyQuote.items.length} marcas${agencyQuote.discountPct ? ` com ${agencyQuote.discountPct}% de desconto por volume` : ""}`
+              ? `${brandsLabel(agencyQuote.items.length)}${agencyQuote.discountPct ? ` com ${agencyQuote.discountPct}% de desconto por volume` : ""}`
               : ciclo === "anual"
                 ? `Plano ${planDisplayName(plano)} com mensalidade promocional e compromisso de ${COMPROMISSO_MESES} meses.`
                 : `Plano ${planDisplayName(plano)} com mensalidade sem compromisso.`,
