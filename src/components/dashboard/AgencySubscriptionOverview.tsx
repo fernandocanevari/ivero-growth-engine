@@ -396,7 +396,7 @@ export function AgencyBillingFrame({
       />
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
       {cancel && CANCELLABLE_STATUSES.includes(overview.effectiveStatus) && (
-        <div className="border-t border-border pt-4 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="agency-cancel-footer">
+        <div className="border-t border-border pt-4 flex flex-wrap items-center justify-center gap-x-3 gap-y-1 text-center" data-testid="agency-cancel-footer">
           <p className="text-sm text-muted-foreground">Precisa cancelar? Antes de confirmar, a gente mostra como fica.</p>
           <button type="button" className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="agency-cancel-footer-link" onClick={() => setCancelOpen(true)}>Cancelar assinatura</button>
         </div>
