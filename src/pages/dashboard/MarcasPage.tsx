@@ -171,7 +171,7 @@ export default function MarcasPage() {
                 </div>
               </dl>
               {(b.saidaAgendadaEm || b.planoAgendado) && (
-                <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} />
+                <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} fullWidthButton />
               )}
               {semPlano && (
                 <div data-testid="agency-unplanned-notice" className="space-y-2">

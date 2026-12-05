@@ -19,6 +19,7 @@ interface Props {
   planoAgendado?: string | null;
   planoAgendadoEm?: string | null;
   onDone?: () => void;
+  fullWidthButton?: boolean;
 }
 
 const planName = (p: string | null | undefined) => (p && PLANOS[p as PlanoSugerido]?.name) || "";
@@ -50,7 +51,7 @@ export function useKeepBrand(brandId: string, name: string, onDone?: () => void)
 }
 
 /** P79: saída ou plano menor agendados para o fim do ciclo pago + "Manter". Nada quando não há agendamento. */
-export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm, planoAgendado, planoAgendadoEm, onDone }: Props) {
+export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm, planoAgendado, planoAgendadoEm, onDone, fullWidthButton = false }: Props) {
   const name = brandName || "Marca sem nome";
   const { keep, busy } = useKeepBrand(brandId, name, onDone);
   const leaving = !!saidaAgendadaEm;
@@ -73,7 +74,7 @@ export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm
           ? "Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento."
           : `Se você pagar a próxima mensalidade antes, o plano ${planName(planoAgendado)} começa no dia do pagamento.`}
       </p>
-      <Button variant="outline" size="sm" className={KEEP_BUTTON} disabled={busy} onClick={keep}>
+      <Button variant="outline" size="sm" className={fullWidthButton ? `${KEEP_BUTTON} w-full font-semibold` : KEEP_BUTTON} disabled={busy} onClick={keep}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : leaving ? "Manter marca" : "Manter o plano atual"}
       </Button>
     </div>
