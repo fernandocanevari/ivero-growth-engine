@@ -292,6 +292,7 @@ export default function AgencyBillingPage() {
         </p>
       </div>
 
+      {!subscribed && (
       <div className="flex flex-wrap gap-2 text-xs">
         {[...VOLUME_TIERS].reverse().map((t, i, arr) => t.pct === 0 ? null : (
           <span key={t.min} className="inline-flex items-center gap-1 rounded-full bg-muted px-2.5 py-1 text-muted-foreground">
@@ -300,6 +301,7 @@ export default function AgencyBillingPage() {
           </span>
         ))}
       </div>
+      )}
 
       {(() => {
       const middle = (
