@@ -64,9 +64,7 @@ describe("AgencyBillingPage P92", () => {
       expect(txt(row)).toContain("R$ 497");
     }
     expect(within(rows[2]).getByText("Sem plano contratado")).toBeInTheDocument();
-    const quote = screen.getByTestId("agency-quote");
-    expect(txt(quote)).toContain("Subtotal (2 marcas)");
-    expect(txt(quote)).toContain("Total mensalR$ 994");
+    expect(screen.queryByTestId("agency-quote")).toBeNull();
     expect(screen.getByTestId("agency-overdue-brands-note").textContent).toBe("Assim que a mensalidade for paga, você volta a ajustar as marcas por aqui.");
   });
 

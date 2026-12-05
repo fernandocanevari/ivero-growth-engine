@@ -104,11 +104,10 @@ describe("AgencyBillingPage P109: cancelada com acesso conta plano ?? plano_pret
     status = { effectiveStatus: "ativo", status: "ativo", isLoading: false, isPaid: true, plano: "presenca", trialEndsAt: null, carenciaAte: null, ciclosPagos: 2, dataVencimento: "2099-01-15T15:00:00Z", canceladoAcessoAte: null };
     brands = [brand("b1", "presenca"), brand("b2", null, "influencia")];
     renderPage();
-    const q = await quoteText();
-    expect(q).toContain("Total mensalR$ 497");
-    expect(q).not.toContain("1.394");
+    expect(screen.queryByTestId("agency-quote")).toBeNull();
     expect(txt(await screen.findByTestId("agency-current-card"))).toContain("1 marca na assinatura");
     expect((await rowsText())[1]).toContain("Sem plano contratado");
+    expect(txt(await screen.findByTestId("agency-current-card"))).not.toContain("1.394");
   });
 
   it("(e) trial com cartão continua contando como hoje (plano ?? plano_pretendido)", async () => {

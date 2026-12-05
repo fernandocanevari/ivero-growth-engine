@@ -62,10 +62,7 @@ describe("AgencyBillingPage P70", () => {
     expect(txt(card)).toContain("2 marcas");
     expect(screen.getByTestId("agency-next-charge")).toBeInTheDocument();
     expect(await screen.findByTestId("agency-invoice-history")).toBeInTheDocument();
-    const quote = screen.getByTestId("agency-quote");
-    expect(txt(quote)).toContain("Subtotal (2 marcas)");
-    expect(txt(quote)).toContain("Desconto por volume (0%)");
-    expect(txt(quote)).toContain("Total mensalR$ 994");
+    expect(screen.queryByTestId("agency-quote")).toBeNull();
     const rows = screen.getAllByTestId("agency-billing-row");
     expect(txt(rows[0])).toContain("R$ 497");
     expect(within(rows[2]).getByRole("button", { name: "Incluir" })).toBeInTheDocument();

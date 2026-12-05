@@ -60,6 +60,8 @@ export interface AgencyOverviewProps {
   brandsCount: number;
   valorTotal: number | null;
   descontoPct: number | null;
+  subtotal?: number | null;
+  descontoValor?: number | null;
   invoices: BillingInvoice[];
   next: BillingInvoice | null;
   overdue: OverdueInvoice | null;
@@ -185,6 +187,9 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
           </h2>
           {pct > 0 && (
             <p className="text-sm text-muted-foreground mb-4">Desconto por volume de {pct}% já incluído.</p>
+          )}
+          {pct > 0 && typeof p.subtotal === "number" && p.subtotal > 0 && typeof p.descontoValor === "number" && p.descontoValor > 0 && (
+            <p className="text-sm text-muted-foreground mb-4 -mt-3" data-testid="agency-current-discount-detail">{formatBRL(p.subtotal)} das marcas, menos {formatBRL(p.descontoValor)} de desconto.</p>
           )}
           <div className="flex items-baseline gap-2 mb-6">
             <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>

@@ -91,12 +91,11 @@ describe("AgencyBillingPage P106: resumo mensal da cancelada com acesso = valor 
     expect(q).toContain("Total mensalR$ 2.061,90");
   });
 
-  it("(d) agência paga ativa com saída agendada → resumo continua com todas as contratadas", async () => {
+  it("(d) agência paga ativa com saída agendada → sem card de resumo; o card Assinatura atual mostra as 3 contratadas", async () => {
     subRow = paidSub; status = paidStatus;
     brands = [brand("b1", "influencia"), brand("b2", "influencia"), brand("b3", "presenca", { saidaAgendadaEm: "2099-01-26" })];
     renderPage();
-    const q = await quoteText();
-    expect(q).toContain("Subtotal (3 marcas)R$ 2.291");
-    expect(q).toContain("Total mensalR$ 2.061,90");
+    expect(screen.queryByTestId("agency-quote")).toBeNull();
+    expect(txt(await screen.findByTestId("agency-current-card"))).toContain("3 marcas na assinatura");
   });
 });

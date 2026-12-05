@@ -434,6 +434,7 @@ export default function AgencyBillingPage() {
       {overdue && <p className="text-xs text-muted-foreground" data-testid="agency-overdue-brands-note">Assim que a mensalidade for paga, você volta a ajustar as marcas por aqui.</p>}
       </div>
 
+      {!(subscribed && !trialCard) && (
       <Card className={`p-5 space-y-2 ${SUMMARY_ACCENT}`} data-testid="agency-quote">
         <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">RESUMO MENSAL</p>
         {trialCard ? (
@@ -489,6 +490,7 @@ export default function AgencyBillingPage() {
           <p className="text-xs text-muted-foreground pt-2">Todas as marcas estão na assinatura.</p>
         )}
       </Card>
+      )}
       </>
       );
       if (cancelledRunning) {
@@ -532,6 +534,8 @@ export default function AgencyBillingPage() {
           brandsCount={trialCard ? trialIncluded.length : contracted.length}
           valorTotal={trialCard ? trialQuote.total : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
           descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
+          subtotal={trialCard ? undefined : contractedQuote.subtotal}
+          descontoValor={trialCard ? undefined : contractedQuote.discount}
           nextChange={nextChange}
           leaving={leaving}
           reloadRef={reloadInvoicesRef}

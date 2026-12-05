@@ -60,14 +60,12 @@ describe("AgencyBillingPage P74: visual", () => {
     for (const id of ["agency-section-payment", "agency-section-brands", "agency-section-history"]) expect(screen.getByTestId(id)).toBeInTheDocument();
   });
 
-  it("b. RESUMO MENSAL e Total mensal com os mesmos valores", async () => {
+  it("b. conta paga: sem o card RESUMO MENSAL (o total fica no card Assinatura atual)", async () => {
     paidSetup(); brands = [brand("b1", "presenca")];
     renderPage();
     await rowsReady();
-    const q = txt(screen.getByTestId("agency-quote"));
-    expect(q).toContain("RESUMO MENSAL");
-    expect(q).toContain("Subtotal (1 marcas)R$ 497");
-    expect(q).toContain("Total mensalR$ 497");
+    expect(screen.queryByTestId("agency-quote")).toBeNull();
+    expect(screen.queryByText("RESUMO MENSAL")).toBeNull();
   });
 
   it("c. pílulas do histórico: mesmos rótulos, classes diferentes", async () => {
