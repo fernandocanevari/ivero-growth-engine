@@ -107,6 +107,7 @@ export default function AgencyBillingPage() {
   const leaving = nextChange && leavingList.length === 1 && typeof leavingList[0].brand_name === "string"
     && leavingList[0].brand_name.trim() !== "" && nextChange.date === leavingList[0].saidaAgendadaEm
     ? { name: leavingList[0].brand_name, date: leavingList[0].saidaAgendadaEm as string } : null;
+  const leavingBrandId = leaving ? leavingList[0].id : null;
   // P105: retomada cobra o mesmo que a PRÓXIMA cobrança (sem marcas de saída, plano agendado) — espelha billingBrands do servidor.
   const resumeBrands = useMemo(() => stateBrands.filter((b) => !b.saidaAgendadaEm)
     .map((b) => ({ brand_id: b.id, plano: b.planoAgendado ?? b.plano })), [stateBrands]);
@@ -426,7 +427,7 @@ export default function AgencyBillingPage() {
               </div>
               {locked && (b.saidaAgendadaEm || b.planoAgendado) && (
                 <div className="mt-3">
-                  <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} onDone={() => onManageDone()} />
+                  <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} onDone={() => onManageDone()} afterTotal={nextChange && leavingBrandId === b.id ? { valor: nextChange.valor, brandsCount: nextChange.brandsCount } : null} />
                 </div>
               )}
               {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} brandName={b.brand_name} newPlanName={b.pendente.plano ? PLANOS[b.pendente.plano as PlanoSugerido]?.name : undefined} />}
@@ -541,6 +542,7 @@ export default function AgencyBillingPage() {
           descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
           nextChange={nextChange}
           leaving={leaving}
+          nextChangeInRow={paid && !!leaving}
           reloadRef={reloadInvoicesRef}
           cancel={{
             ciclosPagos: subStatus.ciclosPagos ?? 0,

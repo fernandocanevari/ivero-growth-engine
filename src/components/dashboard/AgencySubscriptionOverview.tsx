@@ -65,6 +65,8 @@ export interface AgencyOverviewProps {
   overdue: OverdueInvoice | null;
   invoicesLoading: boolean;
   onCardUpdated?: () => void;
+  /** P124: a próxima mudança aparece na linha da marca (não no card). */
+  nextChangeInRow?: boolean;
   /** P72: abre a confirmação de cancelamento (botão "Cancelar" no card). */
   onCancelClick?: () => void;
   /** P83: mudança agendada para o próximo ciclo (data, novo total, marcas). */
@@ -190,7 +192,6 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
             <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
-          {p.nextChange && <NextChangeLine nextChange={p.nextChange} leaving={p.leaving} className="-mt-4 mb-6" />}
           {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
             <Button variant="outline" size="sm" onClick={p.onCancelClick}>Cancelar</Button>
           )}
@@ -257,6 +258,10 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
           )}
         </Card>
       </div>
+
+      {p.nextChange && !p.nextChangeInRow && (
+        <div className="flex items-start gap-3 rounded-xl border border-[#FAC775] bg-[#FFF4DC] px-4 py-3" data-testid="agency-next-change-band"><span aria-hidden="true" className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[#FAC775] text-[#633806]"><Calendar className="h-4 w-4" /></span><NextChangeLine nextChange={p.nextChange} leaving={p.leaving} className="self-center" /></div>
+      )}
 
       {/* Forma de pagamento */}
       {!p.hidePaymentCard && (

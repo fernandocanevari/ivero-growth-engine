@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { Loader2 } from "lucide-react";
+import { CalendarClock, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -20,6 +20,7 @@ interface Props {
   planoAgendadoEm?: string | null;
   onDone?: () => void;
   fullWidthButton?: boolean;
+  afterTotal?: { valor: number; brandsCount: number } | null;
 }
 
 const planName = (p: string | null | undefined) => (p && PLANOS[p as PlanoSugerido]?.name) || "";
@@ -51,7 +52,7 @@ export function useKeepBrand(brandId: string, name: string, onDone?: () => void)
 }
 
 /** P79: saída ou plano menor agendados para o fim do ciclo pago + "Manter". Nada quando não há agendamento. */
-export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm, planoAgendado, planoAgendadoEm, onDone, fullWidthButton = false }: Props) {
+export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm, planoAgendado, planoAgendadoEm, onDone, fullWidthButton = false, afterTotal }: Props) {
   const name = brandName || "Marca sem nome";
   const { keep, busy } = useKeepBrand(brandId, name, onDone);
   const leaving = !!saidaAgendadaEm;
@@ -60,16 +61,22 @@ export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm
   const d = formatDdMm(leaving ? saidaAgendadaEm : planoAgendadoEm);
 
   return (
-    <div className={`space-y-2 rounded-lg p-3 ${leaving ? "bg-[#FAEEDA]/40 border border-[#FAEEDA]" : "bg-[#E6F1FB]/40 border border-[#E6F1FB]"}`} data-testid="agency-brand-schedule">
-      <span className={leaving ? SCHEDULE_PILL.leaving : SCHEDULE_PILL.lower}>
+    <div className={`flex items-start gap-3 rounded-xl border p-3 ${leaving ? "border-[#FAC775] bg-[#FFF4DC]" : "border-[#B5D4F4] bg-[#EEF5FD]"}`} data-testid="agency-brand-schedule">
+      <span aria-hidden="true" className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full ${leaving ? "bg-[#FAC775] text-[#633806]" : "bg-[#B5D4F4] text-[#0C447C]"}`}><CalendarClock className="h-4 w-4" /></span>
+      <div className="min-w-0 flex-1 space-y-2">
+      <span className={leaving ? `${SCHEDULE_PILL.leaving} border border-[#EF9F27]` : `${SCHEDULE_PILL.lower} border border-[#85B7EB]`}>
         {leaving ? `Termina em ${d}` : `Plano ${planName(planoAgendado)} inicia em ${d}`}
       </span>
-      <p className="text-sm text-foreground">
+      {leaving && afterTotal ? (
+        <p className="text-sm text-[#412402]"><b className="font-semibold">A marca {name} continua com você até {d}.</b> Depois disso, a mensalidade passa para <b className="font-semibold">{formatBRL(afterTotal.valor)}</b>, com {afterTotal.brandsCount === 1 ? "1 marca" : `${afterTotal.brandsCount} marcas`}.</p>
+      ) : (
+      <p className={`text-sm ${leaving ? "text-[#412402]" : "text-[#042C53]"}`}>
         {leaving
           ? "Até lá a marca continua com você. Já na próxima mensalidade não tem mais."
           : `Até lá segue no plano ${planName(plano)}.`}
       </p>
-      <p className="text-xs text-muted-foreground">
+      )}
+      <p className={`text-xs ${leaving ? "text-[#854F0B]" : "text-[#185FA5]"}`}>
         {leaving
           ? "Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento."
           : `Se você pagar a próxima mensalidade antes, o plano ${planName(planoAgendado)} começa no dia do pagamento.`}
@@ -77,6 +84,7 @@ export function AgencyBrandSchedule({ brandId, brandName, plano, saidaAgendadaEm
       <Button variant="outline" size="sm" className={fullWidthButton ? `${KEEP_BUTTON} w-full font-semibold` : KEEP_BUTTON} disabled={busy} onClick={keep}>
         {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : leaving ? "Manter marca" : "Manter o plano atual"}
       </Button>
+      </div>
     </div>
   );
 }
