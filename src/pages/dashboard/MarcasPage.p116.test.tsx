@@ -36,11 +36,13 @@ describe("MarcasPage P116", () => {
     view();
   };
 
-  it("leaving brand: website → tiles → schedule → main button", () => {
+  it("leaving brand: website → tiles → main button; box is out of the card", () => {
     setup();
     const c = card("Marca a");
     inOrder(within(c).getByText("a.com"), within(c).getByTestId("agency-tile-plano"),
-      within(c).getByTestId("agency-brand-schedule"), within(c).getByRole("button", { name: "Abrir painel da marca" }));
+      within(c).getByRole("button", { name: "Abrir painel da marca" }));
+    expect(within(c).queryByTestId("agency-brand-schedule")).toBeNull();
+    expect(within(c).getByTestId("agency-brand-schedule-pill")).toBeInTheDocument();
   });
 
   it("unplanned brand: vitrine tile → unplanned notice → main button", () => {
@@ -61,7 +63,7 @@ describe("MarcasPage P116", () => {
   it("button colors", () => {
     setup();
     const c = card("Marca a");
-    expect(within(c).getByRole("button", { name: "Manter marca" })).toHaveClass("bg-[#534AB7]");
+    expect(screen.getByRole("button", { name: "Manter marca" })).toHaveClass("bg-[#534AB7]");
     expect(within(c).getByRole("button", { name: "Abrir painel da marca" })).toHaveClass("bg-[#EEEDFE]");
   });
 });

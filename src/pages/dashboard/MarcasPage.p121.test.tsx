@@ -27,19 +27,22 @@ const view = () => render(<QueryClientProvider client={new QueryClient()}><Marca
 const card = (name: string) => screen.getAllByTestId("agency-brand-card").find((c) => within(c).queryByText(name))!;
 
 describe("MarcasPage P121", () => {
-  it("leaving brand: Manter marca is full width and semibold", () => {
+  it("leaving brand: Manter marca lives in the band, not in the card", () => {
     sub = { plano: "presenca", isPaid: true, isTrial: false };
     brands = [mk("a", { saidaAgendadaEm: "2026-12-26" })];
     view();
-    const b = within(card("Marca a")).getByRole("button", { name: "Manter marca" });
-    expect(b).toHaveClass("w-full", "font-semibold", "bg-[#534AB7]");
+    expect(within(card("Marca a")).queryByRole("button", { name: "Manter marca" })).toBeNull();
+    const b = screen.getByRole("button", { name: "Manter marca" });
+    expect(b).toHaveClass("bg-[#534AB7]");
+    expect(b).not.toHaveClass("w-full");
   });
 
-  it("lower plan: Manter o plano atual is full width", () => {
+  it("lower plan: Manter o plano atual lives in the band, not in the card", () => {
     sub = { plano: "presenca", isPaid: true, isTrial: false };
     brands = [mk("a", { planoAgendado: "presenca", planoAgendadoEm: "2026-12-26" })];
     view();
-    expect(within(card("Marca a")).getByRole("button", { name: "Manter o plano atual" })).toHaveClass("w-full");
+    expect(within(card("Marca a")).queryByRole("button", { name: "Manter o plano atual" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Manter o plano atual" })).not.toHaveClass("w-full");
   });
 
   it("direct render without the prop: not full width", () => {

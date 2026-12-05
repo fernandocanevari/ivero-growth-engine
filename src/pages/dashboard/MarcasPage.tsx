@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { Building2, Plus, Globe, CheckCircle2, Clock, TrendingUp, TrendingDown, ShoppingBag, Loader2 } from "lucide-react";
+import { Building2, Plus, Globe, CheckCircle2, Clock, TrendingUp, TrendingDown, ShoppingBag, Loader2, AlertTriangle, CalendarClock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "@/hooks/use-toast";
@@ -8,8 +8,8 @@ import { useAccountType } from "@/hooks/useAccountType";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAgencyBrands";
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
-import { scoreTone, NEUTRAL_TILE, AGENCY_TONES, OPEN_BRAND_BUTTON } from "@/components/dashboard/agency-billing-theme";
-import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
+import { scoreTone, NEUTRAL_TILE, AGENCY_TONES, OPEN_BRAND_BUTTON, SCHEDULE_PILL, formatDdMm } from "@/components/dashboard/agency-billing-theme";
+import { AgencyScheduleBand } from "@/components/dashboard/AgencyScheduleBand";
 
 const PLAN_LABEL: Record<string, string> = { presenca: "Presença", influencia: "Influência", autoridade: "Autoridade" };
 
@@ -107,6 +107,7 @@ export default function MarcasPage() {
             : active ? "border-[#D4537E] ring-[3px] ring-[#FBEAF0]" : "border-[#F4C0D1]";
           const planoTile = semPlano ? { bg: "bg-[#FAEEDA]", label: "text-[#854F0B]", value: "text-[#633806]" } : done ? { bg: "bg-[#EEEDFE]", label: "text-[#534AB7]", value: "text-[#3C3489]" } : NEUTRAL_TILE;
           const scoreT = done ? scoreTone(b.score) : NEUTRAL_TILE;
+          const schedDate = b.saidaAgendadaEm ? formatDdMm(b.saidaAgendadaEm) : b.planoAgendado ? formatDdMm(b.planoAgendadoEm) : "";
           const vitrineTile = done ? { bg: "bg-[#FBEAF0]", label: "text-[#993556]", value: "text-[#72243E]" } : NEUTRAL_TILE;
           return (
             <div
@@ -127,6 +128,14 @@ export default function MarcasPage() {
                 {done && semPlano ? (
                   <span data-testid="agency-unplanned-pill" className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#FAEEDA] text-[#633806]">
                     <Clock className="h-3.5 w-3.5" /> Sem assinatura
+                  </span>
+                ) : done && schedDate && b.saidaAgendadaEm ? (
+                  <span data-testid="agency-brand-schedule-pill" className={`${SCHEDULE_PILL.leaving} shrink-0 whitespace-nowrap border border-[#EF9F27]`}>
+                    <AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />{`Termina em ${formatDdMm(b.saidaAgendadaEm)}`}
+                  </span>
+                ) : done && schedDate && b.planoAgendado ? (
+                  <span data-testid="agency-brand-schedule-pill" className={`${SCHEDULE_PILL.lower} shrink-0 whitespace-nowrap border border-[#85B7EB]`}>
+                    <CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />{`Plano muda em ${formatDdMm(b.planoAgendadoEm)}`}
                   </span>
                 ) : done ? (
                   <span className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#EAF3DE] text-[#27500A]">
@@ -169,9 +178,6 @@ export default function MarcasPage() {
                   </dd>
                 </div>
               </dl>
-              {(b.saidaAgendadaEm || b.planoAgendado) && (
-                <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} fullWidthButton />
-              )}
               {semPlano && (
                 <div data-testid="agency-unplanned-notice" className="space-y-2">
                   <p className="text-xs text-muted-foreground">Escolha um plano para liberar esta marca.</p>
@@ -187,6 +193,7 @@ export default function MarcasPage() {
           );
         })}
       </div>
+      <AgencyScheduleBand brands={brands} />
     </div>
   );
 }
