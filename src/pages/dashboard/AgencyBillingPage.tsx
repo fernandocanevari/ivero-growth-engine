@@ -539,8 +539,6 @@ export default function AgencyBillingPage() {
           brandsCount={trialCard ? trialIncluded.length : contracted.length}
           valorTotal={trialCard ? trialQuote.total : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
           descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
-          subtotal={trialCard ? undefined : contractedQuote.subtotal}
-          descontoValor={trialCard ? undefined : contractedQuote.discount}
           nextChange={nextChange}
           leaving={leaving}
           reloadRef={reloadInvoicesRef}

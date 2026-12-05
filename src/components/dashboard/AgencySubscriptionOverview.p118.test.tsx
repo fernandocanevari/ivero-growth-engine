@@ -32,7 +32,6 @@ vi.mock("@/hooks/useSubscriptionStatus", () => ({ useSubscriptionStatus: () => s
 
 import AgencyBillingPage from "@/pages/dashboard/AgencyBillingPage";
 import { AgencySubscriptionOverview, type AgencyOverviewProps } from "./AgencySubscriptionOverview";
-import { formatBRL } from "@/lib/pricing-rules";
 
 const base: AgencyOverviewProps = {
   effectiveStatus: "ativo",
@@ -59,16 +58,11 @@ beforeEach(() => {
 });
 
 describe("Agency subscription summary (P118)", () => {
-  it("shows the discount detail in the current subscription card", () => {
-    render(<AgencySubscriptionOverview {...base} subtotal={2291} descontoValor={229.1} />);
-    expect(txt(screen.getByTestId("agency-current-discount-detail"))).toBe(`${formatBRL(2291)} das marcas, menos ${formatBRL(229.1)} de desconto.`.replace(/\u00a0/g, " "));
-  });
-
-  it("omits the discount detail with 0% or without both amounts", () => {
-    const { rerender } = render(<AgencySubscriptionOverview {...base} descontoPct={0} subtotal={2291} descontoValor={229.1} />);
+  it("does not render a discount-in-reais line in the current card", () => {
+    render(<AgencySubscriptionOverview {...base} />);
+    expect(screen.getByText("Desconto por volume de 10% já incluído.")).toBeInTheDocument();
     expect(screen.queryByTestId("agency-current-discount-detail")).toBeNull();
-    rerender(<AgencySubscriptionOverview {...base} />);
-    expect(screen.queryByTestId("agency-current-discount-detail")).toBeNull();
+    expect(screen.queryByText(/das marcas, menos/)).toBeNull();
   });
 
   it("removes the monthly summary for a paid account", async () => {
