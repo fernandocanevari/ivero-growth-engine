@@ -124,7 +124,7 @@ describe("AgencyBrandManage", () => {
     const { user, onDone } = setup("presenca", 2, { remove_brand: () => ({ data: { ok: true }, error: null }) });
     const dlg = await openItem(user, "Remover da assinatura");
     expect(within(dlg).getByText("Remover a Acme?")).toBeInTheDocument();
-    await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toContain("Mensalidade hojeR$ 994A partir da próxima cobrançaR$ 497"));
+    await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toContain("Mensalidade atualR$ 994A partir da próxima cobrançaR$ 497"));
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "b1" } });
     expect(within(dlg).getByText("Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.")).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();

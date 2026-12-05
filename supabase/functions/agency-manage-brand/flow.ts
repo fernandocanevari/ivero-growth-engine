@@ -129,7 +129,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   // P100 — trial com cartão vinculado: escolhas em plano_pretendido, sem cobrança.
   const trialBound = sub?.status === "trial" && !!sub.asaas_subscription_id;
   if (trialBound) return await runTrialEdit(input, deps, sub as SubRow, links, target);
-  if (action === "quote") return out(200, { before, after });
+  if (action === "quote") return out(200, { before, current: quoteAgency(accessBrands(links), ciclo), after });
 
   if (!sub || sub.status !== "ativo" || !sub.asaas_subscription_id) {
     return out(409, { error: "sem_assinatura_ativa", message: "Ative a assinatura da agência para incluir marcas." });

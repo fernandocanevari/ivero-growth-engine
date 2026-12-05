@@ -183,6 +183,7 @@ Deno.test("(h) quote em trial usa plano ?? plano_pretendido; quote ativo inalter
   const q = await at.run("quote", B, "influencia");
   assertEquals(q.body, {
     before: quoteAgency([{ brand_id: A, plano: "presenca" }], "mensal"),
+    current: quoteAgency([{ brand_id: A, plano: "presenca" }], "mensal"),
     after: quoteAgency([{ brand_id: A, plano: "presenca" }, { brand_id: B, plano: "influencia" }], "mensal"),
   });
 });

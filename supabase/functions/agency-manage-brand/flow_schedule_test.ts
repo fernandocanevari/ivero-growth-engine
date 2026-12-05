@@ -199,4 +199,13 @@ Deno.test("P78 B: removing a lower-plan scheduled brand replaces schedule and re
   assertEquals([w.links[1].plano_agendado, w.links[1].plano_agendado_em], [null, null]);
   assertEquals(w.calls.filter((c) => c.method !== "GET").map((c) => [c.method, c.path]), [["DELETE", "/payments/pay_old"], ["PUT", "/subscriptions/sub_1"]]);
   assertEquals(w.links[1].upgrade_pendente_payment_id, null);
+});Deno.test("P128: quote returns current over all contracted brands, before/after unchanged", async () => {
+  const { run } = scheduleWorld({ links: [{ brand_id: A, plano: "autoridade", saida_agendada_em: "2026-11-20" }, { brand_id: B, plano: "presenca" }, { brand_id: C, plano: null }] });
+  const quote = await run("quote", C, "presenca");
+  assertEquals((quote.body.before as { total: number }).total, 497);
+  assertEquals((quote.body.after as { total: number }).total, 994);
+  assertEquals((quote.body.current as { total: number }).total, 1994);
+  const plain = scheduleWorld({ links: [{ brand_id: A, plano: "presenca" }, { brand_id: B, plano: "autoridade" }] });
+  const q2 = await plain.run("quote", B);
+  assertEquals(q2.body.current, q2.body.before);
 });

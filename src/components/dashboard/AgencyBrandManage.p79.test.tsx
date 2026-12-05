@@ -44,7 +44,7 @@ describe("AgencyBrandManage P79 — remover no fim do ciclo", () => {
     const dlg = await open(user, "Remover da assinatura");
     expect(within(dlg).getByText("Remover a Acme?")).toBeInTheDocument();
     expect(within(dlg).getByText("A Acme continua com você até 20/12, o fim do ciclo que você já pagou. Depois sai da assinatura.")).toBeInTheDocument();
-    await waitFor(() => expect(summary(dlg)).toBe("Mensalidade hojeR$ 1.341,90A partir de 20/12R$ 994"));
+    await waitFor(() => expect(summary(dlg)).toBe("Mensalidade atualR$ 1.341,90A partir de 20/12R$ 994"));
     expect(within(dlg).getByText("Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.")).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Cancelar" })).toBeInTheDocument();
     expect(within(dlg).getByRole("button", { name: "Remover no fim do ciclo" })).toBeInTheDocument();

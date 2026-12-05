@@ -84,7 +84,8 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
       const b = Number(data?.before?.total);
       const a = Number(data?.after?.total);
       if (error || !Number.isFinite(b) || !Number.isFinite(a) || data?.before?.total == null || data?.after?.total == null) throw new Error("quote");
-      return { before: b, after: a, beforePct: Number(data?.before?.discountPct) || 0, afterPct: Number(data?.after?.discountPct) || 0 };
+      const current = Number.isFinite(Number(data?.current?.total)) && data?.current?.total != null ? Number(data.current.total) : b;
+      return { before: b, current, after: a, beforePct: Number(data?.before?.discountPct) || 0, afterPct: Number(data?.after?.discountPct) || 0 };
     },
   });
 
@@ -182,11 +183,11 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
     }
   };
 
-  const quoteCell = (v: "before" | "after") =>
+  const quoteCell = (v: "before" | "current" | "after") =>
     quote.isFetching ? "Calculando…" : quote.isError || !quote.data ? QUOTE_ERROR : formatBRL(quote.data[v]);
-  const rows = (afterLabel: string) => (
+  const rows = (afterLabel: string, opts?: { current?: boolean }) => (
     <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1.5 text-sm" data-testid="agency-manage-summary">
-      <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">Mensalidade hoje</span><span className="font-semibold text-foreground">{quoteCell("before")}</span></div>
+      <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{opts?.current ? "Mensalidade atual" : "Mensalidade hoje"}</span><span className="font-semibold text-foreground">{quoteCell(opts?.current ? "current" : "before")}</span></div>
       <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{afterLabel}</span><span className="font-semibold text-foreground">{quoteCell("after")}</span></div>
     </div>
   );
@@ -325,7 +326,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                 ? `A ${name} continua com você até ${nextDue}, o fim do ciclo que você já pagou. Depois sai da assinatura.`
                 : `A ${name} continua com você até o fim do ciclo que você já pagou. Depois sai da assinatura.`}
             </p>
-            {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança")}
+            {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança", { current: true })}
             <p className="text-sm text-muted-foreground">
               Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.
             </p>
