@@ -73,7 +73,7 @@ describe("AgencyBillingPage P127", () => {
     expect(screen.queryByTestId("agency-next-change-band")).toBeNull();
   });
 
-  it("2. two leaving brands: two pills, two band rows, not merged, top band present", async () => {
+  it("2. two leaving brands: two pills, two band rows, not merged, no top band", async () => {
     paid();
     brands = [brand("b1", "influencia"), brand("b2", "presenca", { saidaAgendadaEm: "2099-01-26" }), brand("b3", "presenca", { saidaAgendadaEm: "2099-01-26" })];
     renderPage();
@@ -85,7 +85,7 @@ describe("AgencyBillingPage P127", () => {
       expect(within(r).getByRole("button", { name: "Manter marca" })).toBeInTheDocument();
       expect(txt(r)).toContain("Na próxima mensalidade ela não entra mais.");
     }
-    expect(screen.getByTestId("agency-next-change-band")).toBeInTheDocument();
+    expect(screen.queryByTestId("agency-next-change-band")).toBeNull();
   });
 
   it("3. lower plan: blue pill, band text, keep-plan button", async () => {

@@ -547,7 +547,7 @@ export default function AgencyBillingPage() {
           descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
           nextChange={nextChange}
           leaving={leaving}
-          nextChangeInRow={paid && !!leaving}
+          nextChangeInRow={paid}
           reloadRef={reloadInvoicesRef}
           cancel={{
             ciclosPagos: subStatus.ciclosPagos ?? 0,

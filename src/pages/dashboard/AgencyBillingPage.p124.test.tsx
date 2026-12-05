@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
 let subRow: Record<string, unknown> | null = null;
@@ -67,15 +67,16 @@ describe("AgencyBillingPage P124", () => {
     expect(screen.queryByTestId("agency-brand-schedule")).toBeNull();
   });
 
-  it("(2) paid, two leaving brands: not-merged text in the band rows, top band shows the line", async () => {
+  it("(2) paid, two leaving brands: not-merged text in the band rows, no top band", async () => {
     subRow = paidSub; status = paidStatus;
     brands = [brand("b1", "influencia"), brand("b2", "presenca", { saidaAgendadaEm: "2099-01-26" }), brand("b3", "presenca", { saidaAgendadaEm: "2099-01-26" })];
     renderPage();
-    const band = await screen.findByTestId("agency-next-change-band");
+    await screen.findAllByTestId("agency-schedule-band-row");
     const boxes = screen.getAllByTestId("agency-schedule-band-row");
     expect(boxes).toHaveLength(2);
     for (const b of boxes) expect(txt(b)).toContain("Na próxima mensalidade ela não entra mais.");
-    expect(txt(within(band).getByTestId("agency-current-next-change"))).toBe("Em 26/01 passa para R$ 897, com 1 marca.");
+    expect(screen.queryByTestId("agency-next-change-band")).toBeNull();
+    expect(screen.queryByTestId("agency-current-next-change")).toBeNull();
   });
 
   it("(3) cancelled with access: line inside the current card, no band", async () => {
