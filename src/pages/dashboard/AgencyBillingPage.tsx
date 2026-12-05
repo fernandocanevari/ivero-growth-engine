@@ -3,7 +3,7 @@ import { invalidateAccessCache } from "@/lib/access-cache";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { ArrowLeft, CalendarDays, Loader2, Percent, Store } from "lucide-react";
+import { AlertTriangle, ArrowLeft, CalendarClock, CalendarDays, Loader2, Percent, Store } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { ToastAction } from "@/components/ui/toast";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -23,7 +23,7 @@ import { AgencyPendingPayment, AgencyPendingChip } from "@/components/dashboard/
 import { AGENCY_TONES, SCHEDULE_PILL, SUMMARY_ACCENT, formatDdMm } from "@/components/dashboard/agency-billing-theme";
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
-import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
+import { AgencyScheduleBand } from "@/components/dashboard/AgencyScheduleBand";
 import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands";
 import { AgencyTrialBrandControls } from "@/components/dashboard/AgencyTrialBrandControls";
 import { CpfCnpjDialog, isDocumentReason, loadOwnDocument, billingGroupForReason, ALL_BILLING_GROUPS } from "@/components/checkout/CpfCnpjDialog";
@@ -390,6 +390,15 @@ export default function AgencyBillingPage() {
                 <div className="flex flex-wrap items-center justify-end gap-2 min-w-0">
                   {locked ? (
                     <>
+                      {b.saidaAgendadaEm ? (
+                        formatDdMm(b.saidaAgendadaEm) !== "" && (
+                          <span data-testid="agency-brand-schedule-pill" className={`${SCHEDULE_PILL.leaving} shrink-0 whitespace-nowrap border border-[#EF9F27]`}><AlertTriangle className="h-3.5 w-3.5" aria-hidden="true" />{`Termina em ${formatDdMm(b.saidaAgendadaEm)}`}</span>
+                        )
+                      ) : b.planoAgendado ? (
+                        formatDdMm(b.planoAgendadoEm) !== "" && (
+                          <span data-testid="agency-brand-schedule-pill" className={`${SCHEDULE_PILL.lower} shrink-0 whitespace-nowrap border border-[#85B7EB]`}><CalendarClock className="h-3.5 w-3.5" aria-hidden="true" />{`Plano muda em ${formatDdMm(b.planoAgendadoEm)}`}</span>
+                        )
+                      ) : null}
                       <span className="text-sm font-semibold text-foreground">{formatBRL(contractedValue(b.id))}</span>
                       {b.pendente && <AgencyPendingChip />}
                       {!b.pendente && (
@@ -425,16 +434,12 @@ export default function AgencyBillingPage() {
                   )}
                 </div>
               </div>
-              {locked && (b.saidaAgendadaEm || b.planoAgendado) && (
-                <div className="mt-3">
-                  <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} onDone={() => onManageDone()} afterTotal={nextChange && leavingBrandId === b.id ? { valor: nextChange.valor, brandsCount: nextChange.brandsCount } : null} />
-                </div>
-              )}
               {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} brandName={b.brand_name} newPlanName={b.pendente.plano ? PLANOS[b.pendente.plano as PlanoSugerido]?.name : undefined} />}
             </div>
           );
         })}
       </Card>
+      {paid && <AgencyScheduleBand brands={contracted} onDone={() => onManageDone()} />}
       {overdue && <p className="text-xs text-muted-foreground" data-testid="agency-overdue-brands-note">Assim que a mensalidade for paga, você volta a ajustar as marcas por aqui.</p>}
       </div>
 

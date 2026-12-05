@@ -55,25 +55,26 @@ beforeEach(() => {
 });
 
 describe("AgencyBillingPage P124", () => {
-  it("(1) paid, one leaving brand: merged text in the row, no band", async () => {
+  it("(1) paid, one leaving brand: merged text in the band under the list, no top band", async () => {
     subRow = paidSub; status = paidStatus;
     brands = [brand("b1", "influencia"), brand("b2", "influencia"), brand("b3", "presenca", { brand_name: "ibis", saidaAgendadaEm: "2099-01-26" })];
     renderPage();
-    const box = await screen.findByTestId("agency-brand-schedule");
+    const box = await screen.findByTestId("agency-schedule-band");
     expect(txt(box)).toContain(NEW);
     expect(txt(box)).toContain("R$ 1.794, com 2 marcas.");
     expect(screen.queryByTestId("agency-next-change-band")).toBeNull();
     expect(screen.queryByTestId("agency-current-next-change")).toBeNull();
+    expect(screen.queryByTestId("agency-brand-schedule")).toBeNull();
   });
 
-  it("(2) paid, two leaving brands: old row text, band shows the line", async () => {
+  it("(2) paid, two leaving brands: not-merged text in the band rows, top band shows the line", async () => {
     subRow = paidSub; status = paidStatus;
     brands = [brand("b1", "influencia"), brand("b2", "presenca", { saidaAgendadaEm: "2099-01-26" }), brand("b3", "presenca", { saidaAgendadaEm: "2099-01-26" })];
     renderPage();
     const band = await screen.findByTestId("agency-next-change-band");
-    const boxes = screen.getAllByTestId("agency-brand-schedule");
+    const boxes = screen.getAllByTestId("agency-schedule-band-row");
     expect(boxes).toHaveLength(2);
-    for (const b of boxes) expect(within(b).getByText("Até lá a marca continua com você. Já na próxima mensalidade não tem mais.")).toBeInTheDocument();
+    for (const b of boxes) expect(txt(b)).toContain("Na próxima mensalidade ela não entra mais.");
     expect(txt(within(band).getByTestId("agency-current-next-change"))).toBe("Em 26/01 passa para R$ 897, com 1 marca.");
   });
 

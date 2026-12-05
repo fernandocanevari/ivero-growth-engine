@@ -83,7 +83,7 @@ describe("AgencyBillingPage P107: frase da marca de saída", () => {
     subRow = paidSub; status = paidStatus;
     brands = [brand("b1", "influencia"), brand("b2", "influencia"), brand("b3", "presenca", { brand_name: "ibis", saidaAgendadaEm: "2099-01-26" })];
     renderPage();
-    expect(txt(await screen.findByTestId("agency-brand-schedule"))).toContain(NEW);
+    expect(txt(await screen.findByTestId("agency-schedule-band"))).toContain(NEW);
     expect(screen.queryByTestId("agency-current-next-change")).toBeNull();
     expect(txt(screen.getByText("3 marcas"))).toBe("3 marcas na assinatura");
   });

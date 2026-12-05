@@ -17,7 +17,7 @@ type BandBrand = {
 const planName = (p: string | null | undefined) => (p && PLANOS[p as PlanoSugerido]?.name) || "";
 
 /** P126: avisos de saída/plano menor agendados, fora dos cards de "Todas as marcas". */
-export function AgencyScheduleBand({ brands }: { brands: BandBrand[] }) {
+export function AgencyScheduleBand({ brands, onDone }: { brands: BandBrand[]; onDone?: () => void }) {
   const scheduled = brands.filter((b) => b.saidaAgendadaEm || b.planoAgendado);
   if (scheduled.length === 0) return null;
   const contracted = brands.filter((b) => !!b.plano);
@@ -32,6 +32,7 @@ export function AgencyScheduleBand({ brands }: { brands: BandBrand[] }) {
         <BandRow
           key={b.id}
           b={b}
+          onDone={onDone}
           afterTotal={nextChange && mergedId === b.id ? { valor: nextChange.valor, brandsCount: nextChange.brandsCount } : null}
         />
       ))}
@@ -39,9 +40,9 @@ export function AgencyScheduleBand({ brands }: { brands: BandBrand[] }) {
   );
 }
 
-function BandRow({ b, afterTotal }: { b: BandBrand; afterTotal: { valor: number; brandsCount: number } | null }) {
+function BandRow({ b, afterTotal, onDone }: { b: BandBrand; afterTotal: { valor: number; brandsCount: number } | null; onDone?: () => void }) {
   const name = b.brand_name || "Marca sem nome";
-  const { keep, busy } = useKeepBrand(b.id, name);
+  const { keep, busy } = useKeepBrand(b.id, name, onDone);
   const leaving = !!b.saidaAgendadaEm;
   const d = formatDdMm(leaving ? b.saidaAgendadaEm : b.planoAgendadoEm);
   return (
