@@ -374,7 +374,6 @@ export function AgencyBillingFrame({
         invoicesLoading={isLoading}
         hidePaymentCard
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
-        onCancelClick={cancel ? () => setCancelOpen(true) : undefined}
       />
       <AgencyNextDueContext.Provider value={next?.dueDate ?? null}>
         <AgencyCancelLinkContext.Provider value={cancel && CANCELLABLE_STATUSES.includes(overview.effectiveStatus) ? () => setCancelOpen(true) : null}>
@@ -391,6 +390,12 @@ export function AgencyBillingFrame({
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
       />
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
+      {cancel && CANCELLABLE_STATUSES.includes(overview.effectiveStatus) && (
+        <div className="border-t border-border pt-4 flex flex-wrap items-center gap-x-3 gap-y-1" data-testid="agency-cancel-footer">
+          <p className="text-sm text-muted-foreground">Precisa cancelar? Antes de confirmar, a gente mostra como fica.</p>
+          <button type="button" className="text-sm text-muted-foreground underline underline-offset-2 hover:text-foreground" data-testid="agency-cancel-footer-link" onClick={() => setCancelOpen(true)}>Cancelar assinatura</button>
+        </div>
+      )}
       {cancel && (
         <AgencyCancelDialog
           open={cancelOpen}

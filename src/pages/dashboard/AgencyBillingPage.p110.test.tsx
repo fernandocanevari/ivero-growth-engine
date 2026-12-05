@@ -67,7 +67,7 @@ describe("AgencyBillingPage P110: link de cancelar e card de próxima cobrança"
     brands = [brand("b1", null, "presenca")];
     renderPage();
     const sentence = await screen.findByText(MIN_ONE_BRAND_TEXT);
-    const link = await screen.findByRole("button", { name: LINK });
+    const link = await within(sentence.parentElement as HTMLElement).findByRole("button", { name: LINK });
     expect(sentence.compareDocumentPosition(link) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.click(link);
     expect(await dialogOpen()).toBeInTheDocument();
@@ -94,9 +94,9 @@ describe("AgencyBillingPage P110: link de cancelar e card de próxima cobrança"
     renderPage();
     const user = userEvent.setup();
     await user.click((await screen.findAllByRole("button", { name: /Gerenciar/ }))[0]);
-    await screen.findByRole("menu");
+    const menu = await screen.findByRole("menu");
     expect(screen.queryByText(MIN_ONE_BRAND_TEXT)).toBeNull();
-    expect(screen.queryByText(LINK, { exact: true })).toBeNull();
+    expect(within(menu).queryByText(LINK, { exact: true })).toBeNull();
   });
 
   it("(d)+(e) cancelada com acesso e botão Reativar: sem link, card 'Sem cobrança agendada'", async () => {
@@ -120,12 +120,12 @@ describe("AgencyBillingPage P110: link de cancelar e card de próxima cobrança"
     expect(screen.queryByText(LINK, { exact: true })).toBeNull();
   });
 
-  it("(g) botão 'Cancelar' do topo continua abrindo o diálogo", async () => {
+  it("(g) o link Cancelar assinatura do fim da página abre o diálogo", async () => {
     subRow = { status: "ativo", ciclo_contratado: "mensal", asaas_subscription_id: "sub_1", valor_consolidado: 497, desconto_volume_pct: 0 };
     status = active;
     brands = [brand("b1", "presenca")];
     renderPage();
-    fireEvent.click(await screen.findByRole("button", { name: /^Cancelar$/ }));
+    fireEvent.click(await screen.findByTestId("agency-cancel-footer-link"));
     expect(await dialogOpen()).toBeInTheDocument();
   });
 });

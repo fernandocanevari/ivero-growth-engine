@@ -62,7 +62,7 @@ beforeEach(() => {
 let cancelResult: unknown = null;
 
 const openDialog = async () => {
-  fireEvent.click(await screen.findByRole("button", { name: "Cancelar" }));
+  fireEvent.click(await screen.findByTestId("agency-cancel-footer-link"));
   return await screen.findByRole("dialog");
 };
 
@@ -195,7 +195,7 @@ describe("AgencyBillingPage P72: cancelada", () => {
     unmount();
     subRow = activeRow; status = active(); brands = [brand("b1", "presenca")];
     renderPage();
-    expect(await screen.findByRole("button", { name: "Cancelar" })).toBeInTheDocument();
+    expect(await screen.findByTestId("agency-cancel-footer-link")).toBeInTheDocument();
     expect(screen.queryByText("Cancelada")).toBeNull();
     expect(screen.queryByTestId("agency-cancelled-ended")).toBeNull();
     expect(document.body.textContent ?? "").not.toMatch(BANNED);
