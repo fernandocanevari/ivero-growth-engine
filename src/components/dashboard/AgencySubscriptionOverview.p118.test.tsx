@@ -60,7 +60,7 @@ beforeEach(() => {
 describe("Agency subscription summary (P118)", () => {
   it("does not render a discount-in-reais line in the current card", () => {
     render(<AgencySubscriptionOverview {...base} />);
-    expect(screen.getByText("Desconto por volume de 10% já incluído.")).toBeInTheDocument();
+    expect(screen.getByText("* Desconto por volume de 10% já incluído.")).toBeInTheDocument();
     expect(screen.queryByTestId("agency-current-discount-detail")).toBeNull();
     expect(screen.queryByText(/das marcas, menos/)).toBeNull();
   });

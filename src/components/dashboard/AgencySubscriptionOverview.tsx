@@ -158,6 +158,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
   const overdueInGrace = isOverdue && p.isPaid;
   const pct = Number(p.descontoPct ?? 0);
   const valor = p.valorTotal !== null && p.valorTotal !== undefined ? Number(p.valorTotal) : null;
+  const hasCancelButton = !!p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus);
 
   return (
     <>
@@ -182,16 +183,17 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
               <Badge variant="outline" className="border-destructive/40 text-destructive">{PAYMENT_PENDING_BADGE}</Badge>
             )}
           </div>
-          <h2 className="text-2xl font-bold text-foreground mb-1">
+          <h2 className="text-2xl font-bold text-foreground mb-3">
             {p.brandsCount === 1 ? "1 marca" : `${p.brandsCount} marcas`}<span> na assinatura</span>
           </h2>
-          {pct > 0 && (
-            <p className="text-sm text-muted-foreground mb-4">Desconto por volume de {pct}% já incluído.</p>
-          )}
-          <div className="flex items-baseline gap-2 mb-6">
+          <div className={`flex items-baseline gap-2 ${pct > 0 ? "mb-1" : hasCancelButton ? "mb-6" : ""}`}>
             <span className={`text-3xl font-bold ${AGENCY_TONES.purple.strong}`}>{valor !== null ? formatBRL(valor) : "—"}</span>
+            {pct > 0 && <sup className={`-ml-1.5 text-xl font-bold ${AGENCY_TONES.purple.strong}`} aria-hidden="true">*</sup>}
             <span className="text-sm text-muted-foreground">/ mês</span>
           </div>
+          {pct > 0 && (
+            <p className={`text-xs text-muted-foreground${hasCancelButton ? " mb-6" : ""}`} data-testid="agency-current-discount-note">* Desconto por volume de {pct}% já incluído.</p>
+          )}
           {p.onCancelClick && CANCELLABLE_STATUSES.includes(effectiveStatus) && (
             <Button variant="outline" size="sm" onClick={p.onCancelClick}>Cancelar</Button>
           )}
