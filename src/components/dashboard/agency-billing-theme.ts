@@ -93,7 +93,8 @@ export const SCHEDULE_PILL = {
   leaving: `${PILL_BASE} bg-[#FAEEDA] text-[#633806]`,
   lower: `${PILL_BASE} bg-[#E6F1FB] text-[#0C447C]`,
 } as const;
-export const KEEP_BUTTON = "border-[#AFA9EC] text-[#3C3489] hover:bg-[#EEEDFE] hover:text-[#3C3489]";
+export const KEEP_BUTTON = "border-[#534AB7] bg-[#534AB7] text-white hover:bg-[#3C3489] hover:text-white";
+export const OPEN_BRAND_BUTTON = "border-[#AFA9EC] bg-[#EEEDFE] font-semibold text-[#3C3489] hover:bg-[#CECBF6] hover:text-[#3C3489]";
 export const REACTIVATE_BUTTON = "bg-[#534AB7] text-white hover:bg-[#3C3489]";
 export const REMOVED_AVATAR = "bg-[#F1EFE8] text-[#444441]";
 /** "2026-12-20" → "20/12" (ou "20/12/2026" com withYear). Só divide a string: sem fuso. "" se inválida. */

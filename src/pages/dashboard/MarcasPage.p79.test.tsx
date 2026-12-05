@@ -23,14 +23,15 @@ const mk = (id: string, o: Record<string, unknown> = {}) => ({
 });
 
 describe("MarcasPage P79", () => {
-  it("card com saída agendada mostra o bloco acima dos tiles e mantém o botão", () => {
+  it("card com saída agendada mostra o bloco abaixo dos tiles e mantém o botão", () => {
     brands = [mk("a", { saidaAgendadaEm: "2026-12-20" }), mk("b")];
     render(<QueryClientProvider client={new QueryClient()}><MarcasPage /></QueryClientProvider>);
     const [a, b] = screen.getAllByTestId("agency-brand-card");
     const block = within(a).getByTestId("agency-brand-schedule");
     expect(within(block).getByText("Termina em 20/12")).toBeInTheDocument();
     const tiles = within(a).getByTestId("agency-tile-plano");
-    expect(block.compareDocumentPosition(tiles) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(tiles.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(block.compareDocumentPosition(within(a).getByRole("button", { name: "Abrir painel da marca" })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(a).getByRole("button", { name: "Abrir painel da marca" })).toBeInTheDocument();
     expect(within(b).queryByTestId("agency-brand-schedule")).toBeNull();
     expect(screen.queryByTestId("agency-removed-brands")).toBeNull();

@@ -8,7 +8,7 @@ import { useAccountType } from "@/hooks/useAccountType";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAgencyBrands";
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
-import { scoreTone, NEUTRAL_TILE, AGENCY_TONES } from "@/components/dashboard/agency-billing-theme";
+import { scoreTone, NEUTRAL_TILE, AGENCY_TONES, OPEN_BRAND_BUTTON } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
 import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands";
 
@@ -144,9 +144,6 @@ export default function MarcasPage() {
                   <Globe className="h-3.5 w-3.5 shrink-0 text-[#185FA5]" /> {b.website}
                 </p>
               )}
-              {(b.saidaAgendadaEm || b.planoAgendado) && (
-                <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} />
-              )}
               <dl className="grid grid-cols-3 gap-2 text-center">
                 <div data-testid="agency-tile-plano" className={`rounded-lg p-2 ${planoTile.bg}`}>
                   <dt className={`text-[11px] ${planoTile.label}`}>Plano</dt>
@@ -173,6 +170,9 @@ export default function MarcasPage() {
                   </dd>
                 </div>
               </dl>
+              {(b.saidaAgendadaEm || b.planoAgendado) && (
+                <AgencyBrandSchedule brandId={b.id} brandName={b.brand_name} plano={b.plano} saidaAgendadaEm={b.saidaAgendadaEm} planoAgendado={b.planoAgendado} planoAgendadoEm={b.planoAgendadoEm} />
+              )}
               {semPlano && (
                 <div data-testid="agency-unplanned-notice" className="space-y-2">
                   <p className="text-xs text-muted-foreground">Escolha um plano para liberar esta marca.</p>
@@ -181,7 +181,7 @@ export default function MarcasPage() {
                   </Button>
                 </div>
               )}
-              <Button variant="outline" size="sm" className="w-full border-[#AFA9EC] text-[#3C3489] hover:bg-[#EEEDFE] hover:text-[#3C3489]" onClick={() => openBrand(b.id, done)}>
+              <Button variant="outline" size="sm" className={`w-full ${OPEN_BRAND_BUTTON}`} onClick={() => openBrand(b.id, done)}>
                 {done ? "Abrir painel da marca" : "Continuar cadastro"}
               </Button>
             </div>
