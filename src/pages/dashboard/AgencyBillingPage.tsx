@@ -24,6 +24,7 @@ import { AGENCY_TONES, SCHEDULE_PILL, SUMMARY_ACCENT, formatDdMm } from "@/compo
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
 import { AgencyBrandManage, healActiveBrandAfterRemoval } from "@/components/dashboard/AgencyBrandManage";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
+import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands";
 import { AgencyTrialBrandControls } from "@/components/dashboard/AgencyTrialBrandControls";
 import { CpfCnpjDialog, isDocumentReason, loadOwnDocument, billingGroupForReason, ALL_BILLING_GROUPS } from "@/components/checkout/CpfCnpjDialog";
 import type { BillingGroup, BillingInput } from "@/lib/billing-profile";
@@ -435,6 +436,8 @@ export default function AgencyBillingPage() {
       </Card>
       {overdue && <p className="text-xs text-muted-foreground" data-testid="agency-overdue-brands-note">Assim que a mensalidade for paga, você volta a ajustar as marcas por aqui.</p>}
       </div>
+
+      <AgencyRemovedBrands />
 
       {!(subscribed && !trialCard) && (
       <Card className={`p-5 space-y-2 ${SUMMARY_ACCENT}`} data-testid="agency-quote">

@@ -10,7 +10,6 @@ import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAg
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
 import { scoreTone, NEUTRAL_TILE, AGENCY_TONES, OPEN_BRAND_BUTTON } from "@/components/dashboard/agency-billing-theme";
 import { AgencyBrandSchedule } from "@/components/dashboard/AgencyBrandSchedule";
-import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands";
 
 const PLAN_LABEL: Record<string, string> = { presenca: "Presença", influencia: "Influência", autoridade: "Autoridade" };
 
@@ -188,7 +187,6 @@ export default function MarcasPage() {
           );
         })}
       </div>
-      <AgencyRemovedBrands />
     </div>
   );
 }
