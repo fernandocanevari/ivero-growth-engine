@@ -171,7 +171,7 @@ Deno.test("P78 B8: quote and addition exclude a departing brand from before and 
   assertEquals((quote.body.before as { total: number }).total, 497);
   assertEquals((quote.body.after as { total: number }).total, 994);
   const r = await run("add_brand", C, "presenca");
-  assertEquals([r.body.mode, r.body.diferenca], ["pending_payment", 165.67]);
+  assertEquals([r.body.mode, r.body.diferenca], ["pending_payment", 82.63]);
   assertEquals(w.subPatches, []);
   const short = scheduleWorld({ nextDue: "2026-11-12", links: w.links });
   short.w.links[2].upgrade_pendente_payment_id = null; short.w.links[2].upgrade_pendente_em = null;
@@ -208,4 +208,27 @@ Deno.test("P78 B: removing a lower-plan scheduled brand replaces schedule and re
   const plain = scheduleWorld({ links: [{ brand_id: A, plano: "presenca" }, { brand_id: B, plano: "autoridade" }] });
   const q2 = await plain.run("quote", B);
   assertEquals(q2.body.current, q2.body.before);
+});
+Deno.test("P131: inclusion charge is the same with or without a scheduled exit", async () => {
+  const D = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+  const mk = (exit: boolean) => scheduleWorld({ nextDue: "2026-12-10", links: [
+    { brand_id: A, plano: "influencia" }, { brand_id: B, plano: "influencia" },
+    { brand_id: C, plano: "presenca", saida_agendada_em: exit ? "2026-12-10" : null }, { brand_id: D, plano: null }] });
+  const withExit = mk(true);
+  const quote = await withExit.run("quote", D, "presenca");
+  assertEquals((quote.body.before as { total: number }).total, 1794);
+  assertEquals((quote.body.after as { total: number }).total, 2061.9);
+  const r1 = await withExit.run("add_brand", D, "presenca");
+  assertEquals([r1.body.mode, r1.body.diferenca], ["pending_payment", 447.3]);
+  const r2 = await mk(false).run("add_brand", D, "presenca");
+  assertEquals([r2.body.mode, r2.body.diferenca], ["pending_payment", 447.3]);
+});
+Deno.test("P131: charge does not depend on the order of remove and include", async () => {
+  const ids = Array.from({ length: 8 }, (_, i) => `${i}${i}${i}${i}${i}${i}${i}${i}-0000-4000-8000-00000000000${i}`);
+  const mk = (leaving: number) => scheduleWorld({ nextDue: "2026-12-10", links: ids.map((id, i) => ({
+    brand_id: id, plano: i < 7 ? "presenca" : null, saida_agendada_em: i < leaving ? "2026-12-10" : null })) });
+  const a = await mk(0).run("add_brand", ids[7], "presenca");
+  const b = await mk(5).run("add_brand", ids[7], "presenca");
+  assertEquals([a.body.mode, a.body.diferenca], ["pending_payment", 447.3]);
+  assertEquals(b.body.diferenca, a.body.diferenca);
 });

@@ -276,9 +276,16 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
     pending = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=PENDING`);
     overdue = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=OVERDUE`);
   } catch { return blocked("pending_lookup_failed"); }
-  const delta = Math.round((after.total - before.total) * 100) / 100;
+  // P131 — pró-rata sobre a foto de hoje (marcas com acesso no ciclo atual, planos atuais).
+  const accessNow = accessBrands(links);
+  const accessBefore = quoteAgency(accessNow, ciclo);
+  const accessNext = accessNow.some((b) => b.brand_id === brandId)
+    ? accessNow.map((b) => b.brand_id === brandId ? { brand_id: brandId, plano: plano as PlanoKey } : b)
+    : [...accessNow, { brand_id: brandId, plano: plano as PlanoKey }];
+  const accessAfter = quoteAgency(accessNext, ciclo);
+  const delta = Math.round((accessAfter.total - accessBefore.total) * 100) / 100;
   const decision = decideAgencyIncrease({ delta, nextDueDate: nextDue, pending, overdue, today: deps.now() });
-  console.log("agency proration diagnostic:", JSON.stringify({ action, userId, brandId, before: before.total, after: after.total, delta, nextDue, cycleDays: AGENCY_CYCLE_DAYS, ciclo, decision }));
+  console.log("agency proration diagnostic:", JSON.stringify({ action, userId, brandId, before: before.total, after: after.total, accessBefore: accessBefore.total, accessAfter: accessAfter.total, delta, nextDue, cycleDays: AGENCY_CYCLE_DAYS, ciclo, decision }));
   if (decision.kind === "blocked") return blocked(decision.reason);
   if (!customerId) return blocked("missing_customer");
   if (decision.kind === "immediate") return applyNow("included_now", decision.referenceDue ?? nextDue);
