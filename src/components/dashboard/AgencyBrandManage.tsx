@@ -195,7 +195,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
   );
 
   if (reactivate) {
-    const gainsDiscount = quoteReady && quote.data!.afterPct > quote.data!.beforePct;
+    const gainsDiscount = quoteReady && quote.data!.afterPct > quote.data!.currentPct;
     return (
       <>
         <Button size="sm" className={REACTIVATE_BUTTON} onClick={() => setDialog("reactivate")}>Reativar marca</Button>
@@ -214,7 +214,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                   ))}
                 </SelectContent>
               </Select>
-              {rows(`Mensalidade com a ${name}`)}
+              {rows(nextDue ? `A partir de ${nextDue}, com a ${name}` : `A partir da próxima cobrança, com a ${name}`, { current: true })}
               {gainsDiscount && (
                 <p className="text-sm text-green-700" data-testid="agency-reactivate-discount">Com ela, sua agência passa a ter {quote.data!.afterPct}% de desconto na mensalidade.</p>
               )}

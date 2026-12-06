@@ -83,7 +83,7 @@ describe("AgencyRemovedBrands (P79)", () => {
     expect(within(dlg).getByText("Reativar a Bacio di Latte?")).toBeInTheDocument();
     expect(within(dlg).getByText("A marca volta com todo o histórico, sem refazer o cadastro. Escolha o plano.")).toBeInTheDocument();
     expect(txt(within(dlg).getByRole("combobox", { name: "Plano" }).textContent)).toContain("Influência");
-    await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toBe("Mensalidade hojeR$ 994Mensalidade com a Bacio di LatteR$ 1.341,90"));
+    await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toBe("Mensalidade atualR$ 994A partir da próxima cobrança, com a Bacio di LatteR$ 1.341,90"));
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "r1", plano: "influencia" } });
     expect(within(dlg).getByText("Com ela, sua agência passa a ter 10% de desconto na mensalidade.")).toBeInTheDocument();
     expect(within(dlg).getByText("Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado.")).toBeInTheDocument();

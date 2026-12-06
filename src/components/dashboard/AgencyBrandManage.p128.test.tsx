@@ -57,12 +57,11 @@ describe("AgencyBrandManage P128 — Mensalidade atual no Remover", () => {
     const dlg = await open(user, "Trocar plano");
     await waitFor(() => expect(summary(dlg)).toContain("Mensalidade atualR$ 2.061,90A partir de 26/01R$ "));
   });
-  it("4) Reativar segue com Mensalidade hoje e before", async () => {
+  it("4) Reativar mostra Mensalidade atual e o valor a partir da data, com a marca", async () => {
     const { user } = setup("presenca", "2027-01-26", {}, Q, true);
     await user.click(screen.getByRole("button", { name: "Reativar marca" }));
     const dlg = await screen.findByRole("dialog");
-    await waitFor(() => expect(summary(dlg)).toContain("Mensalidade hojeR$ 1.794"));
-    expect(summary(dlg)).not.toContain("Mensalidade atual");
+    await waitFor(() => expect(summary(dlg)).toContain("Mensalidade atualR$ 2.061,90A partir de 26/01, com a AcmeR$ "));
   });
 });
 
@@ -95,7 +94,29 @@ describe("AgencyBrandManage P132 — aviso de perda de desconto no Remover", () 
     const b = setup("presenca", "2027-01-26", {}, Q, true);
     await b.user.click(screen.getByRole("button", { name: "Reativar marca" }));
     const d2 = await screen.findByRole("dialog");
-    await waitFor(() => expect(summary(d2)).toContain("Mensalidade hojeR$ 1.794"));
+    await waitFor(() => expect(summary(d2)).toContain("Mensalidade atualR$ 2.061,90A partir de 26/01, com a AcmeR$ "));
     expect(screen.queryByTestId("agency-remove-discount-lost")).toBeNull();
+  });
+});
+
+describe("AgencyBrandManage P133 — Reativar segue a foto de hoje", () => {
+  const reat = async (due: string | null, q: unknown) => {
+    const { user } = setup("presenca", due, {}, q, true);
+    await user.click(screen.getByRole("button", { name: "Reativar marca" }));
+    return screen.findByRole("dialog");
+  };
+  it("já tem 10% hoje: resumo pela foto de hoje e sem linha de desconto", async () => {
+    const dlg = await reat("2027-01-26", { before: { total: 1794, discountPct: 0 }, current: { total: 2509.2, discountPct: 10 }, after: { total: 2509.2, discountPct: 10 } });
+    await waitFor(() => expect(summary(dlg)).toBe("Mensalidade atualR$ 2.509,20A partir de 26/01, com a AcmeR$ 2.509,20"));
+    expect(within(dlg).queryByTestId("agency-reactivate-discount")).toBeNull();
+  });
+  it("ganha desconto em relação a hoje: mostra a linha verde", async () => {
+    const dlg = await reat("2027-01-26", { before: { total: 994, discountPct: 0 }, current: { total: 994, discountPct: 0 }, after: { total: 1341.9, discountPct: 10 } });
+    const el = await within(dlg).findByTestId("agency-reactivate-discount");
+    expect(txt(el.textContent)).toBe("Com ela, sua agência passa a ter 10% de desconto na mensalidade.");
+  });
+  it("sem próxima cobrança: rótulo genérico com a marca", async () => {
+    const dlg = await reat(null, Q);
+    await waitFor(() => expect(summary(dlg)).toContain("A partir da próxima cobrança, com a Acme"));
   });
 });
