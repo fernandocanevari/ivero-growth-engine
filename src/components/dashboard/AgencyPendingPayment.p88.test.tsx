@@ -1,6 +1,6 @@
 import { describe, it, expect } from "vitest";
 import { render, screen } from "@testing-library/react";
-import { AgencyPendingPayment } from "./AgencyPendingPayment";
+import { AgencyPendingAction, AgencyPendingPayment } from "./AgencyPendingPayment";
 
 const amount = () => (screen.getByTestId("agency-pending-amount").textContent ?? "").replace(/\u00a0/g, " ");
 const p = (diferenca: number | null) => ({ plano: "influencia", invoiceUrl: "https://x", diferenca });
@@ -8,15 +8,18 @@ const p = (diferenca: number | null) => ({ plano: "influencia", invoiceUrl: "htt
 describe("P88 raise text names brand and plan", () => {
   it("raise with brand and plan", () => {
     render(<AgencyPendingPayment pendente={p(360)} kind="raise" brandName="Bacio di Latte" newPlanName="Influência" />);
-    expect(amount()).toBe("Falta só o pagamento de R$ 360* para Bacio di Latte passar para o plano Influência.");
+    expect(amount()).toBe("Falta só o pagamento para Bacio di Latte passar para o plano Influência.");
+    expect((screen.getByTestId("agency-pending-value").textContent ?? "").replace(/\u00a0/g, " ")).toBe("R$ 360*");
   });
   it("raise without brandName keeps old text", () => {
     render(<AgencyPendingPayment pendente={p(360)} kind="raise" newPlanName="Influência" />);
-    expect(amount()).toBe("Falta só o pagamento de R$ 360*");
+    expect(amount()).toBe("Falta só o pagamento");
+    expect((screen.getByTestId("agency-pending-value").textContent ?? "").replace(/\u00a0/g, " ")).toBe("R$ 360*");
   });
   it("new keeps old text", () => {
     render(<AgencyPendingPayment pendente={p(360)} kind="new" brandName="Bacio di Latte" newPlanName="Influência" />);
-    expect(amount()).toBe("Falta só o pagamento de R$ 360*");
+    expect(amount()).toBe("Falta só o pagamento");
+    expect((screen.getByTestId("agency-pending-value").textContent ?? "").replace(/\u00a0/g, " ")).toBe("R$ 360*");
   });
   it("valor null", () => {
     render(<AgencyPendingPayment pendente={p(null)} kind="raise" brandName="Bacio di Latte" newPlanName="Influência" />);
@@ -31,7 +34,8 @@ describe("P88 raise text names brand and plan", () => {
 describe("P135 asterisco", () => {
   it("new com URL e valor: asterisco no valor e na ajuda", () => {
     render(<AgencyPendingPayment pendente={{ plano: "presenca", invoiceUrl: "https://x", diferenca: 447.3 }} kind="new" />);
-    expect(amount()).toBe("Falta só o pagamento de R$ 447,30*");
+    expect(amount()).toBe("Falta só o pagamento");
+    expect((screen.getByTestId("agency-pending-value").textContent ?? "").replace(/\u00a0/g, " ")).toBe("R$ 447,30*");
     expect(screen.getByTestId("agency-pending-help").textContent).toBe("* É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
   });
   it("com valor e sem URL: sem asterisco", () => {
@@ -42,5 +46,46 @@ describe("P135 asterisco", () => {
   it("sem valor: sem asterisco", () => {
     render(<AgencyPendingPayment pendente={{ plano: "presenca", invoiceUrl: "https://x", diferenca: null }} kind="new" />);
     expect(amount()).toBe("Falta só o pagamento");
+  });
+});
+
+describe("P135b valor abaixo do botão", () => {
+  const val = () => (screen.getByTestId("agency-pending-value").textContent ?? "").replace(/\u00a0/g, " ");
+  it("new com URL e valor: valor no mesmo container, depois do botão", () => {
+    render(<AgencyPendingPayment pendente={{ plano: "presenca", invoiceUrl: "https://x", diferenca: 447.3 }} kind="new" />);
+    expect(amount()).toBe("Falta só o pagamento");
+    expect(val()).toBe("R$ 447,30*");
+    const action = screen.getByTestId("agency-pending-action");
+    const btn = screen.getByTestId("agency-pay-now");
+    const v = screen.getByTestId("agency-pending-value");
+    expect(btn.parentElement).toBe(action);
+    expect(v.parentElement).toBe(action);
+    expect(btn.compareDocumentPosition(v) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("valor sem URL: sem ação e sem valor separado", () => {
+    render(<AgencyPendingPayment pendente={{ plano: "presenca", invoiceUrl: null, diferenca: 447.3 }} kind="new" />);
+    expect(screen.queryByTestId("agency-pending-value")).toBeNull();
+    expect(screen.queryByTestId("agency-pending-action")).toBeNull();
+    expect(amount()).toBe("Falta só o pagamento de R$ 447,30");
+  });
+  it("raise com marca e plano", () => {
+    render(<AgencyPendingPayment pendente={p(360)} kind="raise" brandName="Bacio di Latte" newPlanName="Influência" />);
+    expect(amount()).toBe("Falta só o pagamento para Bacio di Latte passar para o plano Influência.");
+    expect(val()).toBe("R$ 360*");
+  });
+  it("bloco âmbar", () => {
+    render(<AgencyPendingPayment pendente={p(360)} kind="new" />);
+    expect(screen.getByTestId("agency-pending-amount").parentElement?.parentElement?.className).toContain("bg-[#FAEEDA]");
+  });
+  it("actionInRow: só o texto", () => {
+    render(<AgencyPendingPayment pendente={{ plano: "presenca", invoiceUrl: "https://x", diferenca: 447.3 }} kind="new" actionInRow />);
+    expect(screen.queryByTestId("agency-pay-now")).toBeNull();
+    expect(screen.queryByTestId("agency-pending-value")).toBeNull();
+    expect(amount()).toBe("Falta só o pagamento");
+    expect(screen.getByTestId("agency-pending-help").textContent?.startsWith("* ")).toBe(true);
+  });
+  it("AgencyPendingAction sem URL retorna null", () => {
+    const { container } = render(<AgencyPendingAction pendente={{ plano: "presenca", invoiceUrl: null, diferenca: 10 }} />);
+    expect(container.innerHTML).toBe("");
   });
 });

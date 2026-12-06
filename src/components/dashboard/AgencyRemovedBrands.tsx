@@ -6,7 +6,7 @@ import { invalidateAccessCache } from "@/lib/access-cache";
 import { PLANOS, formatBRL, type PlanoSugerido } from "@/lib/pricing-rules";
 import { useRemovedAgencyBrands } from "@/hooks/useRemovedAgencyBrands";
 import { AgencyBrandManage } from "@/components/dashboard/AgencyBrandManage";
-import { AgencyPendingPayment } from "@/components/dashboard/AgencyPendingPayment";
+import { AgencyPendingAction, AgencyPendingPayment } from "@/components/dashboard/AgencyPendingPayment";
 import { AGENCY_TONES, REMOVED_AVATAR, SCHEDULE_PILL, brandInitials, formatDdMm, scoreTone } from "@/components/dashboard/agency-billing-theme";
 
 const PILL = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium";
@@ -69,8 +69,13 @@ function RemovedBrandsSection() {
                     <p className="text-xs text-muted-foreground">A partir de {formatBRL(PLANOS[last].monthlyPrice)}/mês</p>
                   </div>
                 )}
+                {b.pendente && (
+                  <div className="flex flex-col items-end gap-1">
+                    <AgencyPendingAction pendente={b.pendente} />
+                  </div>
+                )}
               </div>
-              {b.pendente && <AgencyPendingPayment pendente={b.pendente} kind="new" />}
+              {b.pendente && <AgencyPendingPayment pendente={b.pendente} kind="new" actionInRow />}
             </div>
           );
         })}

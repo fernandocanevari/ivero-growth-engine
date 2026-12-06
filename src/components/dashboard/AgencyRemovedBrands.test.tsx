@@ -71,7 +71,8 @@ describe("AgencyRemovedBrands (P79)", () => {
     const pill = screen.getByText("Aguardando pagamento");
     expect(pill.className).toContain("bg-[#FAEEDA]");
     expect(screen.getByTestId("agency-pay-now")).toBeInTheDocument();
-    expect(txt(screen.getByTestId("agency-pending-amount").textContent)).toBe("Falta só o pagamento de R$ 120,50*");
+    expect(txt(screen.getByTestId("agency-pending-amount").textContent)).toBe("Falta só o pagamento");
+    expect(txt(screen.getByTestId("agency-pending-value").textContent)).toBe("R$ 120,50*");
     expect(screen.queryByRole("button", { name: "Reativar marca" })).toBeNull();
   });
 
@@ -131,5 +132,22 @@ describe("AgencyRemovedBrands (P79)", () => {
     expect(toastMock.mock.calls[0][0].title).toBe("Cobrança gerada");
     expect(txt(toastMock.mock.calls[0][0].description)).toBe("Cobrança de R$ 150 gerada (parte proporcional até o fim do ciclo). A marca entra assim que o pagamento for confirmado, até 02/12.");
     expect(toastMock.mock.calls[0][0].action).toBeTruthy();
+  });
+});
+
+describe("P135b botão na linha da marca", () => {
+  it("pendente: botão e valor na linha de cima, fora do bloco âmbar; sem Reativar", () => {
+    hook = { data: [row({ pendente: { plano: "presenca", invoiceUrl: "https://i/x", diferenca: 120.5 } }), row({ id: "r2", brand_name: "Outra" })], isLoading: false, isError: false };
+    setup();
+    const [r1, r2] = screen.getAllByTestId("agency-removed-row");
+    const top = r1.firstElementChild as HTMLElement;
+    expect(within(top).getByTestId("agency-pay-now")).toBeInTheDocument();
+    expect(txt(within(top).getByTestId("agency-pending-value").textContent)).toBe("R$ 120,50*");
+    const block = within(r1).getByTestId("agency-pending-amount").parentElement!.parentElement!;
+    expect(block.className).toContain("bg-[#FAEEDA]");
+    expect(within(block).queryByTestId("agency-pay-now")).toBeNull();
+    expect(within(r1).queryByRole("button", { name: "Reativar marca" })).toBeNull();
+    expect(within(r2).getByRole("button", { name: "Reativar marca" })).toBeInTheDocument();
+    expect(txt(within(r2).getByText(/A partir de R\$/).textContent)).toBe("A partir de R$ 497/mês");
   });
 });
