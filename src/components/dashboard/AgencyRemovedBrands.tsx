@@ -35,7 +35,7 @@ function RemovedBrandsSection() {
           <Archive className="w-4 h-4 text-muted-foreground" aria-hidden="true" />
           Marcas desativadas
         </h2>
-        <p className="mt-2 text-sm text-muted-foreground">Saíram da assinatura, mas o histórico de cada uma está guardado. Reativar não refaz o cadastro.</p>
+        <p className="mt-2 text-sm text-muted-foreground">Saíram da assinatura, mas o histórico de cada uma está guardado.</p>
       </div>
       <div className="flex flex-col gap-3">
         {data.map((b) => {

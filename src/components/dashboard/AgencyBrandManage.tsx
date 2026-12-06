@@ -203,7 +203,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
           <DialogContent className="sm:max-w-md">
             <DialogHeader>
               <DialogTitle>Reativar a {name}?</DialogTitle>
-              <DialogDescription>A marca volta com todo o histórico, sem refazer o cadastro. Escolha o plano.</DialogDescription>
+              <DialogDescription>A marca volta com todo o histórico. Escolha o plano.</DialogDescription>
             </DialogHeader>
             <div className="space-y-4">
               <Select value={plano} onValueChange={(v) => setPlano(v as PlanoSugerido)} disabled={busy}>

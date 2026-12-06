@@ -45,7 +45,7 @@ describe("AgencyRemovedBrands (P79)", () => {
     hook = { data: [row()], isLoading: false, isError: false };
     setup();
     expect(screen.getByText("Marcas desativadas")).toBeInTheDocument();
-    expect(screen.getByText("Saíram da assinatura, mas o histórico de cada uma está guardado. Reativar não refaz o cadastro.")).toBeInTheDocument();
+    expect(screen.getByText("Saíram da assinatura, mas o histórico de cada uma está guardado.")).toBeInTheDocument();
     expect(screen.getByText("Bacio di Latte")).toBeInTheDocument();
     expect(screen.getByText("Saiu em 02/11/2026 · último plano: Presença")).toBeInTheDocument();
     expect(screen.getByText("Score 76").className).toContain("bg-[#EAF3DE]");
@@ -81,7 +81,7 @@ describe("AgencyRemovedBrands (P79)", () => {
     await user.click(screen.getByRole("button", { name: "Reativar marca" }));
     const dlg = await screen.findByRole("dialog");
     expect(within(dlg).getByText("Reativar a Bacio di Latte?")).toBeInTheDocument();
-    expect(within(dlg).getByText("A marca volta com todo o histórico, sem refazer o cadastro. Escolha o plano.")).toBeInTheDocument();
+    expect(within(dlg).getByText("A marca volta com todo o histórico. Escolha o plano.")).toBeInTheDocument();
     expect(txt(within(dlg).getByRole("combobox", { name: "Plano" }).textContent)).toContain("Influência");
     await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toBe("Mensalidade atualR$ 994A partir da próxima cobrança, com a Bacio di LatteR$ 1.341,90"));
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "r1", plano: "influencia" } });
