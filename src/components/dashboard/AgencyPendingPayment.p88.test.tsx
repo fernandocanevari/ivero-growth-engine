@@ -89,3 +89,54 @@ describe("P135b valor abaixo do botão", () => {
     expect(container.innerHTML).toBe("");
   });
 });
+
+import { AgencyInvoicesContext } from "./AgencySubscriptionOverview";
+import type { BillingInvoice } from "@/hooks/useBillingInvoices";
+
+describe("P136 prazo da cobrança", () => {
+  const DL = "Pague até 09/12. Se passar do prazo, o pedido expira e você pode pedir de novo.";
+  const invs = (over: Partial<BillingInvoice> = {}) => [{ id: "pay_1", dueDate: "2026-12-09", value: 447.3, status: "PENDING", invoiceUrl: "https://x", receiptUrl: null, billingType: "CREDIT_CARD", ...over }] as BillingInvoice[];
+  const pend = (over: Record<string, unknown> = {}) => ({ plano: "presenca", invoiceUrl: "https://x", diferenca: 447.3, paymentId: "pay_1", ...over });
+  const withCtx = (ui: JSX.Element, list = invs()) => render(<AgencyInvoicesContext.Provider value={list}>{ui}</AgencyInvoicesContext.Provider>);
+  it("new: exact copy, between amount and help", () => {
+    withCtx(<AgencyPendingPayment pendente={pend()} kind="new" />);
+    const dl = screen.getByTestId("agency-pending-deadline");
+    expect(dl.textContent).toBe(DL);
+    const amt = screen.getByTestId("agency-pending-amount");
+    const help = screen.getByTestId("agency-pending-help");
+    expect(amt.compareDocumentPosition(dl) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(dl.compareDocumentPosition(help) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+  it("raise shows line", () => {
+    withCtx(<AgencyPendingPayment pendente={pend()} kind="raise" brandName="Marca" newPlanName="Influência" />);
+    expect(screen.getByTestId("agency-pending-deadline").textContent).toBe(DL);
+  });
+  it("actionInRow shows line", () => {
+    withCtx(<AgencyPendingPayment pendente={pend()} kind="new" actionInRow />);
+    expect(screen.getByTestId("agency-pending-deadline").textContent).toBe(DL);
+  });
+  it("no provider: no line", () => {
+    render(<AgencyPendingPayment pendente={pend()} kind="new" />);
+    expect(screen.queryByTestId("agency-pending-deadline")).toBeNull();
+  });
+  it("paymentId not in list: no line", () => {
+    withCtx(<AgencyPendingPayment pendente={pend({ paymentId: "pay_x" })} kind="new" />);
+    expect(screen.queryByTestId("agency-pending-deadline")).toBeNull();
+  });
+  it("OVERDUE: no line", () => {
+    withCtx(<AgencyPendingPayment pendente={pend()} kind="new" />, invs({ status: "OVERDUE" }));
+    expect(screen.queryByTestId("agency-pending-deadline")).toBeNull();
+  });
+  it("no invoiceUrl: no line", () => {
+    withCtx(<AgencyPendingPayment pendente={pend({ invoiceUrl: null })} kind="new" />);
+    expect(screen.queryByTestId("agency-pending-deadline")).toBeNull();
+  });
+  it("no paymentId: no line", () => {
+    withCtx(<AgencyPendingPayment pendente={pend({ paymentId: undefined })} kind="new" />);
+    expect(screen.queryByTestId("agency-pending-deadline")).toBeNull();
+  });
+  it("2027-01-05 shows 05/01", () => {
+    withCtx(<AgencyPendingPayment pendente={pend()} kind="new" />, invs({ dueDate: "2027-01-05" }));
+    expect(screen.getByTestId("agency-pending-deadline").textContent).toBe("Pague até 05/01. Se passar do prazo, o pedido expira e você pode pedir de novo.");
+  });
+});

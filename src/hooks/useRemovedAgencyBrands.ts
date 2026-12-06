@@ -13,7 +13,7 @@ export interface RemovedAgencyBrandRow {
   removed_at: string | null;
   score: number | null;
   vitrineTerms: number;
-  pendente: { plano: string | null; invoiceUrl: string | null; diferenca: number | null } | null;
+  pendente: { plano: string | null; invoiceUrl: string | null; diferenca: number | null; paymentId?: string | null } | null;
 }
 
 type RpcRow = {
@@ -46,7 +46,7 @@ export function useRemovedAgencyBrands() {
         score: l.score == null ? null : Number(l.score),
         vitrineTerms: l.vitrine_terms ?? 0,
         pendente: l.upgrade_pendente_payment_id
-          ? { plano: l.upgrade_pendente_plano, invoiceUrl: l.upgrade_pendente_invoice_url, diferenca: l.upgrade_pendente_diferenca == null ? null : Number(l.upgrade_pendente_diferenca) }
+          ? { plano: l.upgrade_pendente_plano, invoiceUrl: l.upgrade_pendente_invoice_url, diferenca: l.upgrade_pendente_diferenca == null ? null : Number(l.upgrade_pendente_diferenca), paymentId: l.upgrade_pendente_payment_id }
           : null,
       }));
     },

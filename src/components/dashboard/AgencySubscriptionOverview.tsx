@@ -24,6 +24,7 @@ import { AGENCY_TONES, STATUS_PILL, formatDdMm, invoicePillClass, type AgencyTon
 
 /** P79: próximo vencimento mensal (YYYY-MM-DD) para os diálogos das marcas; null fora da moldura. */
 export const AgencyNextDueContext = createContext<string | null>(null);
+export const AgencyInvoicesContext = createContext<BillingInvoice[]>([]);
 /** P110: abre o mesmo diálogo de cancelamento do botão "Cancelar" do topo; null quando ele não aparece. */
 export const AgencyCancelLinkContext = createContext<(() => void) | null>(null);
 
@@ -383,9 +384,11 @@ export function AgencyBillingFrame({
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
       />
       <AgencyNextDueContext.Provider value={next?.dueDate ?? null}>
+        <AgencyInvoicesContext.Provider value={invoices}>
         <AgencyCancelLinkContext.Provider value={cancel && CANCELLABLE_STATUSES.includes(overview.effectiveStatus) ? () => setCancelOpen(true) : null}>
           {children}
         </AgencyCancelLinkContext.Provider>
+        </AgencyInvoicesContext.Provider>
       </AgencyNextDueContext.Provider>
       <AgencyPaymentMethod
         effectiveStatus={overview.effectiveStatus}

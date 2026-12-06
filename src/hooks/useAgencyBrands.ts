@@ -17,7 +17,7 @@ export interface AgencyBrandRow {
   plano: string | null;
   plano_pretendido: string | null;
   /** P69: pedido aguardando pagamento da cobrança proporcional (null = nenhum). */
-  pendente: { plano: string | null; invoiceUrl: string | null; diferenca?: number | null } | null;
+  pendente: { plano: string | null; invoiceUrl: string | null; diferenca?: number | null; paymentId?: string | null } | null;
   /** P79: agendamentos gravados só pelo servidor (YYYY-MM-DD). */
   saidaAgendadaEm?: string | null;
   planoAgendado?: string | null;
@@ -75,7 +75,7 @@ export function useAgencyBrands(enabled = true) {
             plano: planById.get(b!.id as string)?.plano ?? null,
             plano_pretendido: planById.get(b!.id as string)?.plano_pretendido ?? null,
             pendente: planById.get(b!.id as string)?.upgrade_pendente_payment_id
-              ? { plano: planById.get(b!.id as string)?.upgrade_pendente_plano ?? null, invoiceUrl: planById.get(b!.id as string)?.upgrade_pendente_invoice_url ?? null, diferenca: planById.get(b!.id as string)?.upgrade_pendente_diferenca == null ? null : Number(planById.get(b!.id as string)?.upgrade_pendente_diferenca) }
+              ? { plano: planById.get(b!.id as string)?.upgrade_pendente_plano ?? null, invoiceUrl: planById.get(b!.id as string)?.upgrade_pendente_invoice_url ?? null, diferenca: planById.get(b!.id as string)?.upgrade_pendente_diferenca == null ? null : Number(planById.get(b!.id as string)?.upgrade_pendente_diferenca), paymentId: planById.get(b!.id as string)?.upgrade_pendente_payment_id ?? null }
               : null,
             saidaAgendadaEm: planById.get(b!.id as string)?.saida_agendada_em ?? null,
             planoAgendado: planById.get(b!.id as string)?.plano_agendado ?? null,

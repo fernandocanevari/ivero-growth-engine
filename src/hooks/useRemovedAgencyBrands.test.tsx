@@ -32,7 +32,7 @@ describe("P81 useRemovedAgencyBrands via rpc", () => {
     expect(rpc).toHaveBeenCalledWith("list_removed_agency_brands");
     expect(result.current.data).toEqual([
       { id: "b1", brand_name: "Alfa", website: "alfa.com", sector: "Varejo", plano: "influencia", removed_at: "2026-11-20T10:00:00Z",
-        score: 72, vitrineTerms: 3, pendente: { plano: "influencia", invoiceUrl: "https://inv/1", diferenca: 123.45 } },
+        score: 72, vitrineTerms: 3, pendente: { plano: "influencia", invoiceUrl: "https://inv/1", diferenca: 123.45, paymentId: "pay_1" } },
       { id: "b2", brand_name: "Beta", website: "beta.com", sector: "Saúde", plano: null, removed_at: null,
         score: null, vitrineTerms: 0, pendente: null },
     ]);
