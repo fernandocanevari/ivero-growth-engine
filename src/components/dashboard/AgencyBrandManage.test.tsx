@@ -52,7 +52,7 @@ describe("AgencyBrandManage", () => {
     const { user } = setup("presenca");
     const dlg = await openItem(user, "Trocar plano");
     expect(within(dlg).getByText("Trocar o plano de Acme")).toBeInTheDocument();
-    await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toContain("R$ 994 → R$ 1.394"));
+    await waitFor(() => expect(txt(within(dlg).getByTestId("agency-manage-summary").textContent)).toContain("Mensalidade atualR$ 994A partir da próxima cobrançaR$ 1.394"));
     expect(invoke).toHaveBeenCalledWith("agency-manage-brand", { body: { action: "quote", brand_id: "b1", plano: "influencia" } });
     await user.click(within(dlg).getByRole("combobox", { name: "Novo plano" }));
     const opts = (await screen.findAllByRole("option")).map((o) => txt(o.textContent));
@@ -67,10 +67,10 @@ describe("AgencyBrandManage", () => {
     let release: (v: unknown) => void = () => {};
     const { user } = setup("presenca", 2, { quote: () => new Promise((r) => { release = r; }) });
     const dlg = await openItem(user, "Trocar plano");
-    expect(within(dlg).getByText("Calculando…")).toBeInTheDocument();
+    expect(within(dlg).getAllByText("Calculando…")).toHaveLength(2);
     expect(within(dlg).getByRole("button", { name: "Gerar cobrança" })).toBeDisabled();
     release({ data: null, error: new Error("x") });
-    expect(await within(dlg).findByText("Não conseguimos calcular agora. Tente de novo em instantes.")).toBeInTheDocument();
+    expect(await within(dlg).findAllByText("Não conseguimos calcular agora. Tente de novo em instantes.")).toHaveLength(2);
     expect(within(dlg).getByRole("button", { name: "Gerar cobrança" })).toBeDisabled();
   });
 

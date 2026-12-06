@@ -194,15 +194,6 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
     </div>
   );
 
-  const summary = (
-    <div className="rounded-lg border border-border bg-muted/40 p-3 flex items-center justify-between text-sm" data-testid="agency-manage-summary">
-      <span className="text-muted-foreground">Mensalidade da agência</span>
-      <span className="font-semibold text-foreground">
-        {quote.isFetching ? "Calculando…" : quote.isError || !quote.data ? QUOTE_ERROR : `${formatBRL(quote.data.before)} → ${formatBRL(quote.data.after)}`}
-      </span>
-    </div>
-  );
-
   if (reactivate) {
     const gainsDiscount = quoteReady && quote.data!.afterPct > quote.data!.beforePct;
     return (
@@ -300,7 +291,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                 </SelectContent>
               </Select>
             </div>
-            {summary}
+            {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança", { current: true })}
             <p className="text-sm text-muted-foreground">
               {raise
                 ? "O plano novo começa assim que o pagamento da parte proporcional for confirmado. Vamos gerar essa cobrança agora, com o link para pagar."

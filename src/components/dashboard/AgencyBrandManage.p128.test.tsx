@@ -52,11 +52,10 @@ describe("AgencyBrandManage P128 — Mensalidade atual no Remover", () => {
     const dlg = await open(user, "Remover da assinatura");
     await waitFor(() => expect(summary(dlg)).toBe("Mensalidade atualR$ 1.794A partir de 26/01R$ 897"));
   });
-  it("3) Trocar plano segue com before", async () => {
+  it("3) Trocar plano mostra Mensalidade atual e o valor a partir da data", async () => {
     const { user } = setup("presenca", "2027-01-26");
     const dlg = await open(user, "Trocar plano");
-    await waitFor(() => expect(summary(dlg)).toContain("R$ 1.794 → R$ "));
-    expect(summary(dlg)).not.toContain("Mensalidade atual");
+    await waitFor(() => expect(summary(dlg)).toContain("Mensalidade atualR$ 2.061,90A partir de 26/01R$ "));
   });
   it("4) Reativar segue com Mensalidade hoje e before", async () => {
     const { user } = setup("presenca", "2027-01-26", {}, Q, true);
@@ -90,7 +89,7 @@ describe("AgencyBrandManage P132 — aviso de perda de desconto no Remover", () 
   it("F) Trocar plano e Reativar não mostram o aviso", async () => {
     const a = setup("presenca", "2027-01-26");
     const dlg = await open(a.user, "Trocar plano");
-    await waitFor(() => expect(summary(dlg)).toContain("R$ 1.794 → R$ "));
+    await waitFor(() => expect(summary(dlg)).toContain("Mensalidade atualR$ 2.061,90A partir de 26/01R$ "));
     expect(screen.queryByTestId("agency-remove-discount-lost")).toBeNull();
     cleanup();
     const b = setup("presenca", "2027-01-26", {}, Q, true);
