@@ -85,7 +85,9 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
       const a = Number(data?.after?.total);
       if (error || !Number.isFinite(b) || !Number.isFinite(a) || data?.before?.total == null || data?.after?.total == null) throw new Error("quote");
       const current = Number.isFinite(Number(data?.current?.total)) && data?.current?.total != null ? Number(data.current.total) : b;
-      return { before: b, current, after: a, beforePct: Number(data?.before?.discountPct) || 0, afterPct: Number(data?.after?.discountPct) || 0 };
+      const beforePct = Number(data?.before?.discountPct) || 0;
+      const currentPct = data?.current?.discountPct != null && Number.isFinite(Number(data.current.discountPct)) ? Number(data.current.discountPct) : beforePct;
+      return { before: b, current, after: a, beforePct, currentPct, afterPct: Number(data?.after?.discountPct) || 0 };
     },
   });
 
@@ -327,6 +329,11 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                 : `A ${name} continua com você até o fim do ciclo que você já pagou. Depois sai da assinatura.`}
             </p>
             {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança", { current: true })}
+            {quoteReady && quote.data!.currentPct > quote.data!.afterPct && (
+              <p className="text-sm text-amber-700" data-testid="agency-remove-discount-lost">
+                {`Um aviso: ${nextDue ? `a partir de ${nextDue}` : "a partir da próxima cobrança"}, a agência deixa de ter o desconto de ${quote.data!.currentPct - quote.data!.afterPct}% por volume.`}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               Nada é devolvido, porque o ciclo já está pago. Se você pagar a próxima mensalidade antes, a marca sai no dia do pagamento.
             </p>

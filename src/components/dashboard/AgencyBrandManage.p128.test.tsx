@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { render, screen, waitFor, within, cleanup } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 
@@ -64,5 +64,39 @@ describe("AgencyBrandManage P128 — Mensalidade atual no Remover", () => {
     const dlg = await screen.findByRole("dialog");
     await waitFor(() => expect(summary(dlg)).toContain("Mensalidade hojeR$ 1.794"));
     expect(summary(dlg)).not.toContain("Mensalidade atual");
+  });
+});
+
+describe("AgencyBrandManage P132 — aviso de perda de desconto no Remover", () => {
+  it("D) Remover avisa a perda do desconto e mantém o resumo", async () => {
+    const { user } = setup("presenca", "2027-01-26");
+    const dlg = await open(user, "Remover da assinatura");
+    const note = await within(dlg).findByTestId("agency-remove-discount-lost");
+    expect(txt(note.textContent)).toBe("Um aviso: a partir de 26/01, a agência deixa de ter o desconto de 10% por volume.");
+    expect(summary(dlg)).toBe("Mensalidade atualR$ 2.061,90A partir de 26/01R$ 897");
+  });
+  it("E) sem mudança de desconto ou sem dados de desconto, nada aparece", async () => {
+    const same = { before: { total: 2061.9, discountPct: 10 }, current: { total: 2509.2, discountPct: 10 }, after: { total: 2061.9, discountPct: 10 } };
+    const a = setup("presenca", "2027-01-26", {}, same);
+    let dlg = await open(a.user, "Remover da assinatura");
+    await waitFor(() => expect(summary(dlg)).toContain("R$ 2.509,20"));
+    expect(within(dlg).queryByTestId("agency-remove-discount-lost")).toBeNull();
+    cleanup();
+    const b = setup("presenca", "2027-01-26", {}, { before: { total: 1794 }, after: { total: 897 } });
+    dlg = await open(b.user, "Remover da assinatura");
+    await waitFor(() => expect(summary(dlg)).toContain("R$ 897"));
+    expect(within(dlg).queryByTestId("agency-remove-discount-lost")).toBeNull();
+  });
+  it("F) Trocar plano e Reativar não mostram o aviso", async () => {
+    const a = setup("presenca", "2027-01-26");
+    const dlg = await open(a.user, "Trocar plano");
+    await waitFor(() => expect(summary(dlg)).toContain("R$ 1.794 → R$ "));
+    expect(screen.queryByTestId("agency-remove-discount-lost")).toBeNull();
+    cleanup();
+    const b = setup("presenca", "2027-01-26", {}, Q, true);
+    await b.user.click(screen.getByRole("button", { name: "Reativar marca" }));
+    const d2 = await screen.findByRole("dialog");
+    await waitFor(() => expect(summary(d2)).toContain("Mensalidade hojeR$ 1.794"));
+    expect(screen.queryByTestId("agency-remove-discount-lost")).toBeNull();
   });
 });
