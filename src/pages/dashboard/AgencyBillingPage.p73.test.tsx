@@ -55,8 +55,8 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     renderPage();
     const r = (await rowsReady())[1];
     expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
-    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 402,57");
-    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
+    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 402,57*");
+    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("* É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
     expect(within(r).getByRole("button", { name: "Pagar agora" })).toBeInTheDocument();
     expect(within(r).queryByRole("combobox")).toBeNull();
     expect(txt(r)).toContain("Plano Presença · R$ 497 por mês");
@@ -95,9 +95,9 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     renderPage();
     const r = (await rowsReady())[0];
     expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
-    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33 para Marca b1 passar para o plano Influência.");
+    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33* para Marca b1 passar para o plano Influência.");
     expect(within(r).getByTestId("agency-pay-now")).toBeInTheDocument();
-    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
+    expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("* É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
     expect(within(r).queryByRole("button", { name: /Gerenciar/ })).toBeNull();
   });
 

@@ -71,7 +71,7 @@ describe("AgencyRemovedBrands (P79)", () => {
     const pill = screen.getByText("Aguardando pagamento");
     expect(pill.className).toContain("bg-[#FAEEDA]");
     expect(screen.getByTestId("agency-pay-now")).toBeInTheDocument();
-    expect(txt(screen.getByTestId("agency-pending-amount").textContent)).toBe("Falta só o pagamento de R$ 120,50");
+    expect(txt(screen.getByTestId("agency-pending-amount").textContent)).toBe("Falta só o pagamento de R$ 120,50*");
     expect(screen.queryByRole("button", { name: "Reativar marca" })).toBeNull();
   });
 

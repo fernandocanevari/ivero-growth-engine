@@ -92,11 +92,11 @@ describe("AgencyBillingPage P74: visual", () => {
       expect(within(r).getByRole("button", { name: "Pagar agora" })).toBeInTheDocument();
       expect(within(r).queryByRole("combobox")).toBeNull();
     }
-    expect(txt(within(r1).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33 para Marca b1 passar para o plano Influência.");
+    expect(txt(within(r1).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 133,33* para Marca b1 passar para o plano Influência.");
     expect(txt(r1)).toContain("Plano Presença · contratado");
-    expect(txt(within(r1).getByTestId("agency-pending-help"))).toBe("É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
-    expect(txt(within(r2).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 402,57");
-    expect(txt(within(r2).getByTestId("agency-pending-help"))).toBe("É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
+    expect(txt(within(r1).getByTestId("agency-pending-help"))).toBe("* É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
+    expect(txt(within(r2).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento de R$ 402,57*");
+    expect(txt(within(r2).getByTestId("agency-pending-help"))).toBe("* É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
   });
 
   it("e. Próxima cobrança: Status e Forma de pagamento inalterados", async () => {
