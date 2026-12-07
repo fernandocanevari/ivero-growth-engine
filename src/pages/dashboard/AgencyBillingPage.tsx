@@ -443,7 +443,7 @@ export default function AgencyBillingPage() {
       {overdue && <p className="text-xs text-muted-foreground" data-testid="agency-overdue-brands-note">Assim que a mensalidade for paga, você volta a ajustar as marcas por aqui.</p>}
       </div>
 
-      <AgencyRemovedBrands />
+      <AgencyRemovedBrands overdue={overdue} />
 
       {!(subscribed && !trialCard) && (
       <Card className={`p-5 space-y-2 ${SUMMARY_ACCENT}`} data-testid="agency-quote">

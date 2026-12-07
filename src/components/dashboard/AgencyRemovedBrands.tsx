@@ -12,13 +12,13 @@ import { AGENCY_TONES, REMOVED_AVATAR, SCHEDULE_PILL, brandInitials, formatDdMm,
 const PILL = "inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium";
 
 /** P79: seção "Marcas desativadas". Some por completo sem marcas, carregando ou com erro. */
-export function AgencyRemovedBrands() {
+export function AgencyRemovedBrands({ overdue = false }: { overdue?: boolean }) {
   // Sem QueryClient na árvore (telas isoladas), não há o que buscar.
   if (!useContext(QueryClientContext)) return null;
-  return <RemovedBrandsSection />;
+  return <RemovedBrandsSection overdue={overdue} />;
 }
 
-function RemovedBrandsSection() {
+function RemovedBrandsSection({ overdue }: { overdue: boolean }) {
   const qc = useQueryClient();
   const { data, isLoading, isError } = useRemovedAgencyBrands();
   if (isLoading || isError || !data || data.length === 0) return null;
@@ -36,6 +36,9 @@ function RemovedBrandsSection() {
           Marcas desativadas
         </h2>
         <p className="mt-2 text-sm text-muted-foreground">Saíram da assinatura, mas o histórico de cada uma está guardado.</p>
+        {overdue && data.some((b) => !b.pendente) && (
+          <p className="mt-2 text-xs text-muted-foreground" data-testid="agency-removed-overdue-note">Assim que a mensalidade for paga, você poderá reativar as marcas.</p>
+        )}
       </div>
       <div className="flex flex-col gap-3">
         {data.map((b) => {
@@ -63,7 +66,7 @@ function RemovedBrandsSection() {
                     </div>
                   </div>
                 </div>
-                {!b.pendente && (
+                {!b.pendente && !overdue && (
                   <div className="flex flex-col items-end gap-1">
                     <AgencyBrandManage brand={{ id: b.id, name: b.brand_name, plano: last }} contractedCount={0} onDone={onDone} reactivate />
                     <p className="text-xs text-muted-foreground">A partir de {formatBRL(PLANOS[last].monthlyPrice)}/mês</p>
