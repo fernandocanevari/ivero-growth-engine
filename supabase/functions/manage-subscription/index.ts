@@ -1300,7 +1300,10 @@ Deno.serve(async (req) => {
     };
     const agencyLabelOf = (p: any): string | null => {
       if (!isAgencyDifferenceRef(String(p?.externalReference ?? ""))) return null;
-      return String(p?.description ?? "").startsWith("Ivero — marca adicionada") ? "Marca adicionada" : "Plano da marca alterado";
+      const desc = String(p?.description ?? "");
+      if (desc.startsWith("Ivero — marca adicionada")) return "Marca adicionada";
+      if (desc.startsWith("Ivero — marca reativada")) return "Marca reativada";
+      return "Plano da marca alterado";
     };
     const toInvoice = (p: any) => ({
       id: p.id as string,

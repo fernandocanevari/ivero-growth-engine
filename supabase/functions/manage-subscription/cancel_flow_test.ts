@@ -638,3 +638,24 @@ Deno.test("P70 list_invoices: diferença individual segue sem agencyLabel", asyn
   assertEquals(Object.keys(r.data.invoices[0]).sort(), ["billingType", "dueDate", "id", "invoiceUrl", "kind", "receiptUrl", "status", "value"]);
   assertEquals(r.data.invoices[0].kind, "difference");
 });
+
+const REACT_DESC = "Ivero — marca reativada na agência (5 dia(s) restantes do ciclo)";
+
+Deno.test("P140 list_invoices: reativação da agência entra como 'Marca reativada'", async () => {
+  const r = await call("list_invoices", { id: HID, status: "ativo", trial_ends_at: null }, {
+    paymentsBySub: { sub_test: [pay("pay_next", "PENDING", { dueDate: "2099-12-10", value: 994 })] },
+    customerPayments: [
+      pay("pay_react", "PENDING", { externalReference: agencyRef(1764000002), description: REACT_DESC, value: 447.3, dueDate: "2026-12-09" }),
+      pay("pay_add", "RECEIVED", { externalReference: agencyRef(), description: ADD_DESC, value: 82.83, paymentDate: "2026-11-20" }),
+      pay("pay_up", "CONFIRMED", { externalReference: agencyRef(1764000001), description: RAISE_DESC, value: 66.67, paymentDate: "2026-11-21" }),
+    ],
+  });
+  assertEquals(r.status, 200);
+  const byId = Object.fromEntries((r.data.invoices as any[]).map((i) => [i.id, i]));
+  assertEquals(byId.pay_react.kind, "difference");
+  assertEquals(byId.pay_react.agencyLabel, "Marca reativada");
+  assertEquals(byId.pay_add.agencyLabel, "Marca adicionada");
+  assertEquals(byId.pay_up.agencyLabel, "Plano da marca alterado");
+  assertEquals("agencyLabel" in byId.pay_next, false);
+  assertEquals(r.data.next.id, "pay_next");
+});
