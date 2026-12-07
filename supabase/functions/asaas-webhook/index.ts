@@ -7,6 +7,7 @@ import { promoteAgencyIntent } from "../_shared/agency-promote.ts";
 import { closeStaleUpgrade, handleUpgradePayment, parseUpgradeRef, UPGRADE_EVENTS } from "./upgrade-payment.ts";
 import { FIDELIDADE_EVENTS, handleFidelidadePayment, parseFidelidadeRef } from "./fidelidade-payment.ts";
 import { AGENCY_UPGRADE_EVENTS, fetchAgencyAsaas, handleAgencyUpgradePayment, isAgencyUpgradeRef, supabaseAgencyWebhookStore } from "./agency-upgrade-payment.ts";
+import { expireAgencyPendingOnOverdue, supabaseAgencyOverdueStore } from "./agency-overdue-expire.ts";
 import { accessEndFromDueDate } from "../_shared/dates.ts";
 import { handleAgencyCycleTurnover, supabaseAgencyTurnoverStore } from "./agency-cycle-turnover.ts";
 import { bindCheckoutIds, boundElsewhereIn, discoverCheckoutBinding } from "../_shared/checkout-binding.ts";
@@ -383,6 +384,7 @@ Deno.serve(async (req) => {
         const dueDate: string | null = body?.payment?.dueDate ?? null;
         const res = await updateAssinatura(paymentSubId, paymentCustomerId, (row) => overduePatch(row, dueDate));
         if (res.error) return json(500, res);
+        if (res.ok && res.row) { try { await expireAgencyPendingOnOverdue(supabaseAgencyOverdueStore(supabase), fetchAgencyAsaas(), res.row.id); } catch (error) { console.error("ALERTA agência: cobranças pendentes não canceladas no vencimento da mensalidade", JSON.stringify({ assinaturaId: res.row.id, error: String(error) })); } }
         break;
       }
 
