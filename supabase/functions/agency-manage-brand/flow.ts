@@ -131,6 +131,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   if (trialBound) return await runTrialEdit(input, deps, sub as SubRow, links, target);
   if (action === "quote") return out(200, { before, current: quoteAgency(accessBrands(links), ciclo), after });
 
+  if (sub && sub.status === "inadimplente" && sub.asaas_subscription_id) return blocked(action === "add_brand" || action === "change_brand_plan" ? "mensalidade_vencida" : "mensalidade_vencida_ajuste");
   if (!sub || sub.status !== "ativo" || !sub.asaas_subscription_id) {
     return out(409, { error: "sem_assinatura_ativa", message: "Ative a assinatura da agência para incluir marcas." });
   }

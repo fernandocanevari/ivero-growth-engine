@@ -198,7 +198,7 @@ Deno.test("(i) trial sem id do Asaas → 409; keep_brand em trial → 400; ativo
   const k = await keep.run("keep_brand", A);
   assertEquals(k.status, 400);
   assertEquals(k.body.error, "Não há nada agendado para esta marca.");
-  for (const status of ["inadimplente", "atrasado", "pendente"]) {
+  for (const status of ["atrasado", "pendente"]) {
     const x = world({ sub: { status } });
     assertEquals((await x.run("add_brand", B, "influencia")).status, 409);
   }

@@ -112,7 +112,7 @@ Deno.test("P78 B3: uncontracted brand removes immediately; inactive subscription
   const { w, run } = scheduleWorld({ links: [{ brand_id: A, plano: "presenca" }, { brand_id: B, plano: null }] });
   assertEquals((await run("remove_brand")).status, 200); assertEquals(w.links[1].status, "removido");
   for (const action of ["remove_brand", "change_brand_plan", "keep_brand", "add_brand"]) {
-    const x = scheduleWorld(); x.w.sub.status = "inadimplente";
+    const x = scheduleWorld(); x.w.sub.status = "cancelado";
     assertEquals((await x.run(action, B, "presenca")).body.error, "sem_assinatura_ativa");
     assertEquals(x.w.calls, []); assertEquals(x.w.writes, []);
   }
@@ -231,4 +231,48 @@ Deno.test("P131: charge does not depend on the order of remove and include", asy
   const b = await mk(5).run("add_brand", ids[7], "presenca");
   assertEquals([a.body.mode, a.body.diferenca], ["pending_payment", 447.3]);
   assertEquals(b.body.diferenca, a.body.diferenca);
+});
+
+Deno.test("P137: overdue monthly (inadimplente) blocks every action with the right message and touches nothing", async () => {
+  for (const action of ["add_brand", "change_brand_plan", "remove_brand", "keep_brand"]) {
+    const { w, run } = scheduleWorld(); w.sub.status = "inadimplente";
+    const reason = action === "add_brand" || action === "change_brand_plan" ? "mensalidade_vencida" : "mensalidade_vencida_ajuste";
+    const r = await run(action, B, "presenca");
+    assertEquals(r.status, 200);
+    assertEquals(r.body.ok, false);
+    assertEquals(r.body.reason, reason);
+    assertEquals(r.body.message, BLOCK_MESSAGES[reason]);
+    assertEquals(w.calls, []); assertEquals(w.writes, []);
+  }
+  const reactivation = scheduleWorld({ links: [{ brand_id: A, plano: "presenca" }, { brand_id: B, plano: "autoridade", status: "removido", removed_at: "2026-11-01T00:00:00Z" }] });
+  reactivation.w.sub.status = "inadimplente";
+  const r = await reactivation.run("add_brand", B, "presenca");
+  assertEquals([r.status, r.body.ok, r.body.reason, r.body.message], [200, false, "mensalidade_vencida", BLOCK_MESSAGES.mensalidade_vencida]);
+  assertEquals(reactivation.w.calls, []); assertEquals(reactivation.w.writes, []);
+  assert(!reactivation.w.calls.some((c) => c.method === "POST" && c.path === "/payments"));
+
+  const quote = scheduleWorld(); quote.w.sub.status = "inadimplente";
+  const q = await quote.run("quote", B);
+  assertEquals(q.status, 200);
+  assertEquals((q.body.before as { total: number }).total, 1994);
+  assertEquals((q.body.after as { total: number }).total, 497);
+  assertEquals(quote.w.calls, []); assertEquals(quote.w.writes, []);
+
+  for (const status of ["pendente", "expirado"]) {
+    const x = scheduleWorld(); x.w.sub.status = status;
+    const result = await x.run("add_brand", B, "presenca");
+    assertEquals([result.status, result.body.error], [409, "sem_assinatura_ativa"]);
+    assertEquals(x.w.calls, []); assertEquals(x.w.writes, []);
+  }
+  const unbound = scheduleWorld();
+  Object.assign(unbound.w.sub, { status: "inadimplente", asaas_subscription_id: null });
+  const u = await unbound.run("add_brand", B, "presenca");
+  assertEquals([u.status, u.body.error], [409, "sem_assinatura_ativa"]);
+  assertEquals(unbound.w.calls, []); assertEquals(unbound.w.writes, []);
+
+  const { MSG_MENSALIDADE_VENCIDA } = await import("./messages.ts");
+  assertEquals(MSG_MENSALIDADE_VENCIDA, "Há uma mensalidade vencida. Assim que ela for paga, você poderá incluir a marca.");
+  assertEquals(BLOCK_MESSAGES.mensalidade_vencida, MSG_MENSALIDADE_VENCIDA);
+  assertEquals(BLOCK_MESSAGES.mensalidade_vencida_ajuste, "Há uma mensalidade vencida. Assim que ela for paga, você poderá fazer ajustes nas marcas.");
+  assert(BLOCK_MESSAGES.mensalidade_vencida !== BLOCK_MESSAGES.mensalidade_vencida_ajuste);
 });
