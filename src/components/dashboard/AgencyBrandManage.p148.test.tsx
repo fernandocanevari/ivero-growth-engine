@@ -58,7 +58,6 @@ describe("P148 proportional amount before confirmation", () => {
 
   it.each([
     ["null", { charge: null }],
-    ["immediate", { charge: { kind: "immediate", daysLeft: 1, referenceDue: "2027-02-26" } }],
     ["absent", {}],
     ["malformed value abc and daysLeft 0", { charge: { ...chargeA, value: "abc", daysLeft: 0 } }],
     ["numeric string value", { charge: { ...chargeA, value: "1162.98" } }],

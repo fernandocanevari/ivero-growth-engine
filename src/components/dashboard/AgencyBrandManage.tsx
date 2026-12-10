@@ -92,13 +92,17 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
         && Number.isInteger(rawCharge.daysLeft) && rawCharge.daysLeft >= 1 && typeof rawCharge.referenceDue === "string"
         ? { kind: "charge" as const, value: rawCharge.value as number, daysLeft: rawCharge.daysLeft as number, referenceDue: rawCharge.referenceDue as string }
         : null;
-      return { before: b, current, after: a, beforePct, currentPct, afterPct: Number(data?.after?.discountPct) || 0, charge, forPlano: quotePlano ?? null };
+      const immediate = rawCharge?.kind === "immediate" && Number.isInteger(rawCharge.daysLeft) && rawCharge.daysLeft >= 0
+        ? { daysLeft: rawCharge.daysLeft as number }
+        : null;
+      return { before: b, current, after: a, beforePct, currentPct, afterPct: Number(data?.after?.discountPct) || 0, charge, immediate, forPlano: quotePlano ?? null };
     },
   });
 
   const raise = RANK[plano] > RANK[brand.plano];
   const quoteReady = !!quote.data;
   const charge = !quote.isFetching && quote.data?.forPlano === plano ? quote.data?.charge : null;
+  const immediate = !quote.isFetching && quote.data?.forPlano === plano ? quote.data?.immediate : null;
 
   const close = () => { if (!busy) setDialog(null); };
 
@@ -226,15 +230,24 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                   Hoje você paga só a parte proporcional: <span className="font-semibold text-foreground">{formatBRL(charge.value)}</span>{`, ${charge.daysLeft === 1 ? "referente a 1 dia" : `referente aos ${charge.daysLeft} dias`} até ${ddMM(charge.referenceDue)}. A partir daí, a mensalidade já vem com a ${name}.`}
                 </p>
               )}
+              {immediate && (
+                <p className="text-sm text-muted-foreground" data-testid="agency-immediate-today">
+                  {immediate.daysLeft >= 2
+                    ? `Faltam só ${immediate.daysLeft} dias para a próxima mensalidade, então a ${name} volta agora, sem cobrança extra.`
+                    : immediate.daysLeft === 1
+                      ? `Falta só 1 dia para a próxima mensalidade, então a ${name} volta agora, sem cobrança extra.`
+                      : `A próxima mensalidade vence hoje, então a ${name} volta agora, sem cobrança extra.`}
+                </p>
+              )}
               {gainsDiscount && (
                 <p className="text-sm text-green-700" data-testid="agency-reactivate-discount">Com ela, sua agência passa a ter {quote.data!.afterPct}% de desconto na mensalidade.</p>
               )}
-              <p className="text-sm text-muted-foreground">{charge ? "A marca volta assim que o pagamento for confirmado." : "Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado."}</p>
+              <p className="text-sm text-muted-foreground">{charge ? "A marca volta assim que o pagamento for confirmado." : immediate ? "A mensalidade nova começa a valer na próxima cobrança." : "Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado."}</p>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
               <Button className={REACTIVATE_BUTTON} onClick={confirmReactivate} disabled={busy || !quoteReady}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : charge ? `Reativar e pagar ${formatBRL(charge.value)}` : "Reativar e pagar"}
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : charge ? `Reativar e pagar ${formatBRL(charge.value)}` : immediate ? "Reativar agora" : "Reativar e pagar"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -308,16 +321,25 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                 Hoje você paga só a parte proporcional: <span className="font-semibold text-foreground">{formatBRL(charge.value)}</span>{`, ${charge.daysLeft === 1 ? "referente a 1 dia" : `referente aos ${charge.daysLeft} dias`} até ${ddMM(charge.referenceDue)}. A partir daí, a mensalidade já vem com o plano ${novoNome}.`}
               </p>
             )}
+            {raise && immediate && (
+              <p className="text-sm text-muted-foreground" data-testid="agency-immediate-today">
+                {immediate.daysLeft >= 2
+                  ? `Faltam só ${immediate.daysLeft} dias para a próxima mensalidade, então o plano ${novoNome} vale agora, sem cobrança extra.`
+                  : immediate.daysLeft === 1
+                    ? `Falta só 1 dia para a próxima mensalidade, então o plano ${novoNome} vale agora, sem cobrança extra.`
+                    : `A próxima mensalidade vence hoje, então o plano ${novoNome} vale agora, sem cobrança extra.`}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               {raise
-                ? "O plano novo começa assim que o pagamento da parte proporcional for confirmado. Vamos gerar essa cobrança agora, com o link para pagar."
+                ? immediate ? "A mensalidade nova começa a valer na próxima cobrança." : "O plano novo começa assim que o pagamento da parte proporcional for confirmado. Vamos gerar essa cobrança agora, com o link para pagar."
                 : lowerText}
             </p>
           </div>
           <DialogFooter>
             <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
             <Button variant="hero" onClick={confirmPlan} disabled={busy || !quoteReady}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? charge ? `Gerar cobrança de ${formatBRL(charge.value)}` : "Gerar cobrança" : "Mudar no fim do ciclo"}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? charge ? `Gerar cobrança de ${formatBRL(charge.value)}` : immediate ? "Trocar plano agora" : "Gerar cobrança" : "Mudar no fim do ciclo"}
             </Button>
           </DialogFooter>
         </DialogContent>
