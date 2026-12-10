@@ -6,6 +6,7 @@ export const MSG_PEDIDO_EM_ANDAMENTO = "Já existe uma marca aguardando pagament
 export const MSG_COBRANCA_NAO_GERADA = "Não foi possível gerar a cobrança agora. Nada foi alterado. Tente de novo em instantes.";
 export const MSG_PEDIDO_NAO_REGISTRADO = "Não foi possível registrar o pedido. Nada foi alterado. Tente de novo em instantes.";
 export const MSG_ASSINATURA_NAO_ATUALIZADA = "Não foi possível atualizar a assinatura agora. Nada foi alterado. Tente de novo em instantes.";
+export const MSG_CANCELAMENTO_NAO_FEITO = "Não conseguimos cancelar o pedido agora. Se você já pagou, aguarde a confirmação, que aparece aqui em instantes. Nada foi alterado.";
 
 export const BLOCK_MESSAGES: Record<string, string> = {
   marca_saindo: "Esta marca já está marcada para sair no fim do ciclo. Se quiser ficar com ela, use “Manter marca”.",

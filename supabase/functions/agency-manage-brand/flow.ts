@@ -10,7 +10,7 @@ import { decideProration, listProrationPayments, prorationDay, type ProrationPay
 import { UPGRADE_DUE_DAYS, UPGRADE_RESERVA_MS } from "../_shared/upgrade-window.ts";
 import { brandsLabel } from "../_shared/agency-labels.ts";
 import {
-  BLOCK_MESSAGES, MSG_ASSINATURA_NAO_ATUALIZADA, MSG_COBRANCA_NAO_GERADA, MSG_PEDIDO_EM_ANDAMENTO, MSG_PEDIDO_NAO_REGISTRADO,
+  BLOCK_MESSAGES, MSG_ASSINATURA_NAO_ATUALIZADA, MSG_CANCELAMENTO_NAO_FEITO, MSG_COBRANCA_NAO_GERADA, MSG_PEDIDO_EM_ANDAMENTO, MSG_PEDIDO_NAO_REGISTRADO,
 } from "./messages.ts";
 
 /** Menos de 3 dias até a próxima mensalidade: entra na hora, sem proporcional. Só agência. */
@@ -103,7 +103,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   const { store } = deps;
   const { userId, action, brandId } = input;
   const plano = input.plano as PlanoKey | undefined;
-  if (!["add_brand", "remove_brand", "quote", "change_brand_plan", "keep_brand"].includes(action)) return out(400, { error: "action inválida" });
+  if (!["add_brand", "remove_brand", "quote", "change_brand_plan", "keep_brand", "cancel_pending"].includes(action)) return out(400, { error: "action inválida" });
   if (action !== "quote" && !/^[0-9a-f-]{36}$/i.test(brandId)) return out(400, { error: "brand_id inválido" });
   if ((action === "add_brand" || action === "change_brand_plan") && (!plano || !PLANOS.includes(plano))) return out(400, { error: "plano inválido" });
 
@@ -112,6 +112,32 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   const links = await store.links(userId);
   const target = links.find((l) => l.brand_id === brandId);
   if (action !== "quote" && !target) return out(404, { error: "Marca não pertence à agência." });
+
+  // Sai antes do trialBound: runTrialEdit trataria esta ação desconhecida como remoção.
+  if (action === "cancel_pending") {
+    const t = target!;
+    const pid = t.upgrade_pendente_payment_id ?? null;
+    if (!pid) return out(200, { ok: true, mode: "nothing_pending", brandId });
+    if (!deps.call) return out(500, { error: deps.keyMissing ?? "Chave do Asaas não configurada." });
+    let del: Awaited<ReturnType<AsaasCall>>;
+    try {
+      del = await deps.call(`/payments/${encodeURIComponent(pid)}`, { method: "DELETE" });
+    } catch (error) {
+      console.error("ALERTA agência: pedido não cancelado", JSON.stringify({ userId, brandId, linkId: t.id, paymentId: pid, error: String(error) }));
+      return out(502, { error: MSG_CANCELAMENTO_NAO_FEITO });
+    }
+    if (!del.ok && del.status !== 404) {
+      console.error("ALERTA agência: pedido não cancelado", JSON.stringify({ userId, brandId, linkId: t.id, paymentId: pid, status: del.status }));
+      return out(502, { error: MSG_CANCELAMENTO_NAO_FEITO });
+    }
+    const cleared = await store.clearPending(t.id, pid);
+    if (cleared.error) {
+      console.error("ALERTA agência: cobrança cancelada mas pendência não limpa", JSON.stringify({ userId, brandId, linkId: t.id, paymentId: pid, error: cleared.error }));
+      return out(500, { error: MSG_PEDIDO_NAO_REGISTRADO });
+    }
+    console.log("agency-manage-brand cancel_pending", JSON.stringify({ userId, brandId, paymentId: pid }));
+    return out(200, { ok: true, mode: "cancelled", brandId });
+  }
 
   const ciclo = AGENCY_CICLO;
   if (sub?.ciclo_contratado === "anual") {
