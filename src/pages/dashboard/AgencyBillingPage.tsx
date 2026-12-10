@@ -281,6 +281,17 @@ export default function AgencyBillingPage() {
   const shownQuote = cancelledRunning ? resumeQuote : useContracted ? contractedQuote : quote;
   const shownCount = cancelledRunning ? resumeBrands.length : useContracted ? contracted.length : brands.length;
   const contractedValue = (id: string) => contractedQuote.values[contracted.findIndex((c) => c.id === id)] ?? 0;
+  const tier = [...VOLUME_TIERS].filter((t) => t.pct > 0).sort((a, b) => a.min - b.min)[0];
+  const volumeCount = cancelledRunning || cancelledEnded || overdue ? null
+    : trialCard ? trialIncluded.length
+    : paid ? contracted.length
+    : !subscribed ? brands.length : null;
+  const missing = tier && volumeCount !== null ? tier.min - volumeCount : 0;
+  const volumeHint = tier && volumeCount !== null && volumeCount >= 1 && missing >= 1
+    ? missing === 1
+      ? `Falta só 1 marca para você ganhar ${tier.pct}% de desconto na mensalidade.`
+      : `Com ${tier.min} marcas ou mais, você ganha ${tier.pct}% de desconto na mensalidade. Faltam só ${missing} para chegar lá.`
+    : null;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -293,6 +304,13 @@ export default function AgencyBillingPage() {
           Uma única cobrança mensal para todas as marcas, com desconto por volume.
         </p>
       </div>
+
+      {volumeHint && (
+        <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3" data-testid="agency-volume-hint">
+          <Percent className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
+          <span className="text-sm font-medium text-foreground">{volumeHint}</span>
+        </div>
+      )}
 
       {!subscribed && (
       <div className="flex flex-wrap gap-2 text-xs">
