@@ -660,8 +660,9 @@ Deno.serve(async (req) => {
         YEARLY: 365,
       };
       const cycleDays = CYCLE_DAYS[cycle] ?? 30;
+      const maxProrationDays = cycleDays * 2; // Sanity ceiling of two cycles; real values are at most about one cycle plus the early-invoice window.
       const delta = value - oldValue;
-      const decision = decideProration({ delta, nextDueDate: nextDue, pendingPayments, today: new Date(), cycleDays });
+      const decision = decideProration({ delta, nextDueDate: nextDue, pendingPayments, today: new Date(), cycleDays, maxDays: maxProrationDays });
       const { daysLeft, currentCycleUnpaid: hasPending } = decision;
       const proRataValue = pendingLookupFailed ? 0 : decision.proRataValue;
       const reason = pendingLookupFailed ? "pending_lookup_failed" : decision.reason;

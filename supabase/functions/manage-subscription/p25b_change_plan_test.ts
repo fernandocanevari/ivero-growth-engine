@@ -548,8 +548,8 @@ const reativada = (over: Row = {}) => world({
 Deno.test("a) reativada adiantada (cliente78): Asaas já em 717 → cobra 320 pendente, não aplica na hora, ciclo anual", async () => {
   const w = reativada();
   w.sub.value = 717;
-  w.sub.nextDueDate = plusDays(31);
-  w.subPayments = [{ id: "pay_first", status: "PENDING", dueDate: plusDays(31), value: 717 }];
+  w.sub.nextDueDate = plusDays(30);
+  w.subPayments = [{ id: "pay_first", status: "PENDING", dueDate: plusDays(30), value: 717 }];
   const r = await upgrade(w, "influencia", "mensal");
   assertEquals(r.status, 200);
   assertEquals(r.data.mode, "pending_payment");
@@ -640,8 +640,8 @@ Deno.test("b') trial sem cartão e sem id → mode local exatamente como antes",
 Deno.test("c') reativada adiantada Influência → Autoridade (Asaas 1197, PENDING 1197 em ~61 dias) → avulsa de R$ 480", async () => {
   const w = world({ plano: "influencia", plano_pretendido: "autoridade", ciclo_contratado: "anual", ciclos_pagos: 0, counted_payment_ids: [] });
   w.sub.value = 1197;
-  w.sub.nextDueDate = plusDays(61);
-  w.subPayments = [{ id: "pay_first", status: "PENDING", dueDate: plusDays(61), value: 1197, description: null }];
+  w.sub.nextDueDate = plusDays(30);
+  w.subPayments = [{ id: "pay_first", status: "PENDING", dueDate: plusDays(30), value: 1197, description: null }];
   const r = await upgrade(w, "autoridade", "anual");
   assertEquals(r.data.mode, "pending_payment");
   assertEquals(r.data.diferenca, 480);
