@@ -28,7 +28,7 @@ export interface ProrationPayment {
 
 export function decideProration(args: {
   delta: number; nextDueDate: string | null; pendingPayments: ProrationPayment[];
-  today: string | Date; cycleDays: number;
+  today: string | Date; cycleDays: number; maxDays?: number;
 }) {
   const today = prorationDay(args.today);
   const currentCycleUnpaid = args.pendingPayments.some((p) => {
@@ -47,7 +47,7 @@ export function decideProration(args: {
   const referenceSource: "pending" | "subscription" = futurePending.length > 0 ? "pending" : "subscription";
   const due = futurePending.length > 0 ? futurePending[0] : prorationDay(args.nextDueDate);
   const daysLeft = today && due && args.cycleDays > 0
-    ? Math.max(0, Math.min(args.cycleDays, Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000)))
+    ? Math.max(0, Math.min(args.maxDays ?? args.cycleDays, Math.round((Date.parse(due) - Date.parse(today)) / 86_400_000)))
     : 0;
   let reason = "charged";
   let proRataValue = 0;

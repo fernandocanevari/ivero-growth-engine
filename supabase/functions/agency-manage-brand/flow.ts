@@ -17,6 +17,8 @@ import {
 export const AGENCY_MIN_DAYS_LEFT = 3;
 /** Agência cobra mensal (anual = 12 mensais): ciclo de 30 dias. */
 export const AGENCY_CYCLE_DAYS = 30;
+/** Teto de sanidade (~4 ciclos mensais); valores reais ficam em ~70 dias no máximo, pois a agência só pode pagar adiantada a próxima mensalidade. */
+export const AGENCY_MAX_PRORATION_DAYS = 120;
 /** Agência é só mensal: o preço nunca segue assinaturas.ciclo_contratado. */
 export const AGENCY_CICLO = "mensal" as const;
 
@@ -82,7 +84,7 @@ export function decideAgencyIncrease(args: {
   delta: number; nextDueDate: string | null; pending: ProrationPayment[]; overdue: ProrationPayment[]; today: Date;
 }): IncreaseDecision {
   if (args.overdue.some((p) => String(p.status ?? "OVERDUE").toUpperCase() === "OVERDUE")) return { kind: "blocked", reason: "mensalidade_vencida" };
-  const d = decideProration({ delta: args.delta, nextDueDate: args.nextDueDate, pendingPayments: args.pending, today: args.today, cycleDays: AGENCY_CYCLE_DAYS });
+  const d = decideProration({ delta: args.delta, nextDueDate: args.nextDueDate, pendingPayments: args.pending, today: args.today, cycleDays: AGENCY_CYCLE_DAYS, maxDays: AGENCY_MAX_PRORATION_DAYS });
   if (d.reason === "no_next_due") return { kind: "blocked", reason: "no_next_due" };
   if (d.reason === "current_cycle_open" || d.reason === "below_minimum" || d.reason === "no_increase" || d.daysLeft < AGENCY_MIN_DAYS_LEFT) {
     return { kind: "immediate", daysLeft: d.daysLeft, referenceDue: d.referenceDue ?? null, reason: d.daysLeft < AGENCY_MIN_DAYS_LEFT ? "short_window" : d.reason };

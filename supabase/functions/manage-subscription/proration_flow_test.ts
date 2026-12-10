@@ -208,9 +208,9 @@ Deno.test(`${AG}: POST network failure -> 502, reservation released, plano/statu
   assert(iReserve >= 0 && iPost > iReserve && iRelease > iPost, JSON.stringify([iReserve, iPost, iRelease]));
 });
 Deno.test(`${AG}: ciclo_contratado anual still uses the 30-day cycle`, async () => {
-  const r = await run(AG, { annual: true });
+  const r = await run(AG, { annual: true, due: plusDays(30), subNextDue: plusDays(30) });
   assertEquals([r.status, r.data.mode], [200, "pending_payment"]);
-  // 30 de 30 dias restantes: o proporcional é a diferença mensal inteira, no preço mensal (497, não 397).
+  // Vencimento exatamente 30 dias à frente: o proporcional é a diferença mensal inteira, no preço mensal (497, não 397).
   const d = agDiag(r.logs);
   assertEquals([d.decision.daysLeft, r.data.diferenca, d.delta], [30, 497, 497]);
   assertEquals([d.cycleDays, d.ciclo], [30, "mensal"]);
