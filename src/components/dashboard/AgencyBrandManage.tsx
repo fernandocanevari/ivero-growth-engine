@@ -92,7 +92,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
   });
 
   const raise = RANK[plano] > RANK[brand.plano];
-  const quoteReady = !quote.isFetching && !quote.isError && !!quote.data;
+  const quoteReady = !!quote.data;
 
   const close = () => { if (!busy) setDialog(null); };
 
@@ -186,7 +186,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
   };
 
   const quoteCell = (v: "before" | "current" | "after") =>
-    quote.isFetching ? "Calculando…" : quote.isError || !quote.data ? QUOTE_ERROR : formatBRL(quote.data[v]);
+    quote.data ? formatBRL(quote.data[v]) : quote.isFetching ? "Calculando…" : QUOTE_ERROR;
   const rows = (afterLabel: string, opts?: { current?: boolean }) => (
     <div className="rounded-lg border border-border bg-muted/40 p-3 space-y-1.5 text-sm" data-testid="agency-manage-summary">
       <div className="flex items-center justify-between gap-3"><span className="text-muted-foreground">{opts?.current ? "Mensalidade atual" : "Mensalidade hoje"}</span><span className="font-semibold text-foreground">{quoteCell(opts?.current ? "current" : "before")}</span></div>
