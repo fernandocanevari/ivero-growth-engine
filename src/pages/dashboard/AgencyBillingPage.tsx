@@ -292,6 +292,8 @@ export default function AgencyBillingPage() {
       ? `Falta só 1 marca para você ganhar ${tier.pct}% de desconto na mensalidade.`
       : `Com ${tier.min} marcas ou mais, você ganha ${tier.pct}% de desconto na mensalidade. Faltam só ${missing} para chegar lá.`
     : null;
+  const volumePhrase = tier ? `${tier.pct}% de desconto` : "";
+  const volumeHintParts = volumePhrase && volumeHint ? volumeHint.split(volumePhrase) : null;
 
   return (
     <div className="max-w-3xl space-y-6">
@@ -306,9 +308,21 @@ export default function AgencyBillingPage() {
       </div>
 
       {volumeHint && (
-        <div className="flex items-start gap-3 rounded-lg border border-border bg-muted/40 px-4 py-3" data-testid="agency-volume-hint">
-          <Percent className="h-4 w-4 shrink-0 text-primary" aria-hidden="true" />
-          <span className="text-sm font-medium text-foreground">{volumeHint}</span>
+        <div className="flex items-center gap-3 rounded-lg border border-primary/30 border-l-4 border-l-primary bg-primary/10 px-4 py-4" data-testid="agency-volume-hint">
+          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground" aria-hidden="true">
+            <Percent className="h-4 w-4" aria-hidden="true" />
+          </span>
+          <span className="text-base font-semibold text-foreground">
+            {volumeHintParts && volumeHintParts.length === 2 ? (
+              <>
+                {volumeHintParts[0]}
+                <strong className="font-bold text-primary">{volumePhrase}</strong>
+                {volumeHintParts[1]}
+              </>
+            ) : (
+              volumeHint
+            )}
+          </span>
         </div>
       )}
 
