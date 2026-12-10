@@ -4,6 +4,7 @@ import { Button } from "@/components/ui/button";
 import { formatBRL } from "@/lib/pricing-rules";
 import { AGENCY_TONES, STATUS_PILL, formatDdMm } from "@/components/dashboard/agency-billing-theme";
 import { AgencyInvoicesContext } from "@/components/dashboard/AgencySubscriptionOverview";
+import { AgencyCancelPending } from "@/components/dashboard/AgencyCancelPending";
 
 export interface PendingCharge {
   plano: string | null;
@@ -44,7 +45,7 @@ export function AgencyPendingAction({ pendente }: { pendente: PendingCharge }) {
 }
 
 /** P73/P74: bloco "Falta só o pagamento" + "Pagar agora" sempre visível. Só abre o link; não altera dados. */
-export function AgencyPendingPayment({ pendente, kind, brandName, newPlanName, actionInRow = false }: { pendente: PendingCharge; kind: "new" | "raise"; brandName?: string | null; newPlanName?: string | null; actionInRow?: boolean }) {
+export function AgencyPendingPayment({ pendente, kind, brandName, newPlanName, actionInRow = false, brandId, onCancelled }: { pendente: PendingCharge; kind: "new" | "raise"; brandName?: string | null; newPlanName?: string | null; actionInRow?: boolean; brandId?: string | null; onCancelled?: () => void }) {
   const { url, valor, star } = pendingInfo(pendente);
   const help = !url
     ? "Abra o Histórico de faturas, logo abaixo, para pagar."
@@ -74,6 +75,9 @@ export function AgencyPendingPayment({ pendente, kind, brandName, newPlanName, a
         )}
         {deadline && <p className="text-xs text-[#633806]" data-testid="agency-pending-deadline">Pague até {deadline}. Se passar do prazo, o pedido expira e você pode pedir de novo.</p>}
         <p className="text-xs text-[#854F0B]" data-testid="agency-pending-help">{star ? `* ${help}` : help}</p>
+        {brandId && onCancelled && pendente.paymentId && (
+          <AgencyCancelPending brandId={brandId} brandName={brandName ?? "marca"} valor={pendente.diferenca ?? null} onDone={onCancelled} />
+        )}
       </div>
       {!actionInRow && <AgencyPendingAction pendente={pendente} />}
     </div>

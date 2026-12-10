@@ -78,7 +78,7 @@ function RemovedBrandsSection({ overdue }: { overdue: boolean }) {
                   </div>
                 )}
               </div>
-              {b.pendente && <AgencyPendingPayment pendente={b.pendente} kind="new" actionInRow />}
+              {b.pendente && <AgencyPendingPayment pendente={b.pendente} kind="new" brandId={b.id} brandName={name} onCancelled={onDone} actionInRow />}
             </div>
           );
         })}

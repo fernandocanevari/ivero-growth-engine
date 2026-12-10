@@ -434,7 +434,7 @@ export default function AgencyBillingPage() {
                   )}
                 </div>
               </div>
-              {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} brandName={b.brand_name} newPlanName={b.pendente.plano ? PLANOS[b.pendente.plano as PlanoSugerido]?.name : undefined} />}
+              {b.pendente && paid && <AgencyPendingPayment pendente={b.pendente} kind={locked ? "raise" : "new"} brandId={b.id} brandName={b.brand_name} newPlanName={b.pendente.plano ? PLANOS[b.pendente.plano as PlanoSugerido]?.name : undefined} onCancelled={onManageDone} />}
             </div>
           );
         })}
