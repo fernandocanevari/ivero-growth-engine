@@ -87,12 +87,18 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
       const current = Number.isFinite(Number(data?.current?.total)) && data?.current?.total != null ? Number(data.current.total) : b;
       const beforePct = Number(data?.before?.discountPct) || 0;
       const currentPct = data?.current?.discountPct != null && Number.isFinite(Number(data.current.discountPct)) ? Number(data.current.discountPct) : beforePct;
-      return { before: b, current, after: a, beforePct, currentPct, afterPct: Number(data?.after?.discountPct) || 0 };
+      const rawCharge = data?.charge;
+      const charge = rawCharge?.kind === "charge" && typeof rawCharge.value === "number" && Number.isFinite(rawCharge.value) && rawCharge.value > 0
+        && Number.isInteger(rawCharge.daysLeft) && rawCharge.daysLeft >= 1 && typeof rawCharge.referenceDue === "string"
+        ? { kind: "charge" as const, value: rawCharge.value as number, daysLeft: rawCharge.daysLeft as number, referenceDue: rawCharge.referenceDue as string }
+        : null;
+      return { before: b, current, after: a, beforePct, currentPct, afterPct: Number(data?.after?.discountPct) || 0, charge, forPlano: quotePlano ?? null };
     },
   });
 
   const raise = RANK[plano] > RANK[brand.plano];
   const quoteReady = !!quote.data;
+  const charge = !quote.isFetching && quote.data?.forPlano === plano ? quote.data?.charge : null;
 
   const close = () => { if (!busy) setDialog(null); };
 
@@ -215,15 +221,20 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
                 </SelectContent>
               </Select>
               {rows(nextDue ? `A partir de ${nextDue}, com a ${name}` : `A partir da próxima cobrança, com a ${name}`, { current: true })}
+              {charge && (
+                <p className="text-sm text-muted-foreground" data-testid="agency-charge-today">
+                  Hoje você paga só a parte proporcional: <span className="font-semibold text-foreground">{formatBRL(charge.value)}</span>{`, ${charge.daysLeft === 1 ? "referente a 1 dia" : `referente aos ${charge.daysLeft} dias`} até ${ddMM(charge.referenceDue)}. A partir daí, a mensalidade já vem com a ${name}.`}
+                </p>
+              )}
               {gainsDiscount && (
                 <p className="text-sm text-green-700" data-testid="agency-reactivate-discount">Com ela, sua agência passa a ter {quote.data!.afterPct}% de desconto na mensalidade.</p>
               )}
-              <p className="text-sm text-muted-foreground">Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado.</p>
+              <p className="text-sm text-muted-foreground">{charge ? "A marca volta assim que o pagamento for confirmado." : "Ao confirmar, geramos a cobrança proporcional aos dias que faltam do ciclo. A marca volta assim que o pagamento for confirmado."}</p>
             </div>
             <DialogFooter>
               <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
               <Button className={REACTIVATE_BUTTON} onClick={confirmReactivate} disabled={busy || !quoteReady}>
-                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : "Reativar e pagar"}
+                {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : charge ? `Reativar e pagar ${formatBRL(charge.value)}` : "Reativar e pagar"}
               </Button>
             </DialogFooter>
           </DialogContent>
@@ -292,6 +303,11 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
               </Select>
             </div>
             {rows(nextDue ? `A partir de ${nextDue}` : "A partir da próxima cobrança", { current: true })}
+            {raise && charge && (
+              <p className="text-sm text-muted-foreground" data-testid="agency-charge-today">
+                Hoje você paga só a parte proporcional: <span className="font-semibold text-foreground">{formatBRL(charge.value)}</span>{`, ${charge.daysLeft === 1 ? "referente a 1 dia" : `referente aos ${charge.daysLeft} dias`} até ${ddMM(charge.referenceDue)}. A partir daí, a mensalidade já vem com o plano ${novoNome}.`}
+              </p>
+            )}
             <p className="text-sm text-muted-foreground">
               {raise
                 ? "O plano novo começa assim que o pagamento da parte proporcional for confirmado. Vamos gerar essa cobrança agora, com o link para pagar."
@@ -301,7 +317,7 @@ export function AgencyBrandManage({ brand, contractedCount, onDone, reactivate =
           <DialogFooter>
             <Button variant="outline" onClick={close} disabled={busy}>Cancelar</Button>
             <Button variant="hero" onClick={confirmPlan} disabled={busy || !quoteReady}>
-              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? "Gerar cobrança" : "Mudar no fim do ciclo"}
+              {busy ? <Loader2 className="h-4 w-4 animate-spin" aria-label="Enviando" /> : raise ? charge ? `Gerar cobrança de ${formatBRL(charge.value)}` : "Gerar cobrança" : "Mudar no fim do ciclo"}
             </Button>
           </DialogFooter>
         </DialogContent>
