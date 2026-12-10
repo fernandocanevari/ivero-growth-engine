@@ -33,7 +33,7 @@ vi.mock("@/hooks/useSubscriptionStatus", () => ({ useSubscriptionStatus: () => s
 import AgencyBillingPage from "./AgencyBillingPage";
 import { VOLUME_TIERS } from "@/lib/agency-pricing";
 
-const longSentence = "Com 3 marcas ou mais, você ganha 10% de desconto na mensalidade. Faltam só 2 para chegar lá.";
+const longSentence = "Faltam só 2 marcas para você ganhar 10% de desconto na mensalidade.";
 const shortSentence = "Falta só 1 marca para você ganhar 10% de desconto na mensalidade.";
 const makeBrands = (count: number, included = count) => Array.from({ length: count }, (_, i) => ({
   id: `b${i + 1}`, brand_name: `Marca b${i + 1}`, plano: i < included ? "presenca" : null,
@@ -156,6 +156,6 @@ describe("AgencyBillingPage P150: brands missing for volume discount", () => {
     const missing = tier.min - brands.length;
     await expectHint(missing === 1
       ? `Falta só 1 marca para você ganhar ${tier.pct}% de desconto na mensalidade.`
-      : `Com ${tier.min} marcas ou mais, você ganha ${tier.pct}% de desconto na mensalidade. Faltam só ${missing} para chegar lá.`);
+      : `Faltam só ${missing} marcas para você ganhar ${tier.pct}% de desconto na mensalidade.`);
   });
 });

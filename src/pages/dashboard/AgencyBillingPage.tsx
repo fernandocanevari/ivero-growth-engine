@@ -290,7 +290,7 @@ export default function AgencyBillingPage() {
   const volumeHint = tier && volumeCount !== null && volumeCount >= 1 && missing >= 1
     ? missing === 1
       ? `Falta só 1 marca para você ganhar ${tier.pct}% de desconto na mensalidade.`
-      : `Com ${tier.min} marcas ou mais, você ganha ${tier.pct}% de desconto na mensalidade. Faltam só ${missing} para chegar lá.`
+      : `Faltam só ${missing} marcas para você ganhar ${tier.pct}% de desconto na mensalidade.`
     : null;
   const volumePhrase = tier ? `${tier.pct}% de desconto` : "";
   const volumeHintParts = volumePhrase && volumeHint ? volumeHint.split(volumePhrase) : null;

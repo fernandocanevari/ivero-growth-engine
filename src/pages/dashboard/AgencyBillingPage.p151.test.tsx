@@ -33,7 +33,7 @@ vi.mock("@/hooks/useSubscriptionStatus", () => ({ useSubscriptionStatus: () => s
 import AgencyBillingPage from "./AgencyBillingPage";
 
 // 1 brand -> missing 2 -> long sentence; 2 brands -> missing 1 -> short sentence; 3 brands -> no hint.
-const longSentence = "Com 3 marcas ou mais, você ganha 10% de desconto na mensalidade. Faltam só 2 para chegar lá.";
+const longSentence = "Faltam só 2 marcas para você ganhar 10% de desconto na mensalidade.";
 const shortSentence = "Falta só 1 marca para você ganhar 10% de desconto na mensalidade.";
 const makeBrands = (count: number) => Array.from({ length: count }, (_, i) => ({
   id: `b${i + 1}`, brand_name: `Marca b${i + 1}`, plano: "presenca", plano_pretendido: null, pendente: null,
