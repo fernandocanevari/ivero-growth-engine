@@ -99,6 +99,47 @@ export function decideAgencyIncrease(args: {
 const hasPending = (l: LinkRow, cutoffIso: string) =>
   !!l.upgrade_pendente_payment_id || (!!l.upgrade_pendente_em && Date.parse(l.upgrade_pendente_em) >= Date.parse(cutoffIso));
 
+/** P131 — pró-rata sobre a foto de hoje (marcas com acesso no ciclo atual, planos atuais). */
+export function increaseDelta(links: LinkRow[], brandId: string, plano: PlanoKey) {
+  const accessNow = accessBrands(links);
+  const accessBefore = quoteAgency(accessNow, AGENCY_CICLO);
+  const accessNext = accessNow.some((b) => b.brand_id === brandId)
+    ? accessNow.map((b) => b.brand_id === brandId ? { brand_id: brandId, plano } : b)
+    : [...accessNow, { brand_id: brandId, plano }];
+  const accessAfter = quoteAgency(accessNext, AGENCY_CICLO);
+  const delta = Math.round((accessAfter.total - accessBefore.total) * 100) / 100;
+  return { accessBefore, accessAfter, delta };
+}
+
+type IncreasePreview =
+  | { kind: "charge"; value: number; daysLeft: number; referenceDue: string }
+  | { kind: "immediate"; daysLeft: number; referenceDue: string | null };
+
+/** P147 — leitura apenas; usa a mesma foto e decisão da cobrança real. */
+async function previewIncrease(input: Input, deps: Deps, ctx: { sub: SubRow | null; links: LinkRow[] }): Promise<IncreasePreview | null> {
+  const { sub, links } = ctx;
+  const { brandId } = input;
+  const plano = input.plano as PlanoKey | undefined;
+  if (!plano || !PLANOS.includes(plano) || !deps.call || sub?.status !== "ativo" || !sub.asaas_subscription_id) return null;
+  const t = links.find((l) => l.brand_id === brandId);
+  if (!t) return null;
+  const cutoffIso = new Date(deps.now().getTime() - UPGRADE_RESERVA_MS).toISOString();
+  if (hasPending(t, cutoffIso) || links.some((l) => l.id !== t.id && hasPending(l, cutoffIso))) return null;
+  const inSubscription = t.status === "ativo" && !!t.plano;
+  if (inSubscription && (t.saida_agendada_em || t.plano_agendado || (PLAN_RANK[plano] ?? 0) <= (PLAN_RANK[t.plano ?? ""] ?? 0))) return null;
+  const call = deps.call;
+  const subId = sub.asaas_subscription_id;
+  const cur = await call(`/subscriptions/${subId}`);
+  if (!cur.ok) return null;
+  const pending = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=PENDING`);
+  const overdue = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=OVERDUE`);
+  const { delta } = increaseDelta(links, brandId, plano);
+  const decision = decideAgencyIncrease({ delta, nextDueDate: cur.json?.nextDueDate ?? null, pending, overdue, today: deps.now() });
+  if (decision.kind === "charge") return { kind: "charge", value: decision.value, daysLeft: decision.daysLeft, referenceDue: decision.referenceDue };
+  if (decision.kind === "immediate") return { kind: "immediate", daysLeft: decision.daysLeft, referenceDue: decision.referenceDue };
+  return null;
+}
+
 export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   const { store } = deps;
   const { userId, action, brandId } = input;
@@ -157,7 +198,14 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
   // P100 — trial com cartão vinculado: escolhas em plano_pretendido, sem cobrança.
   const trialBound = sub?.status === "trial" && !!sub.asaas_subscription_id;
   if (trialBound) return await runTrialEdit(input, deps, sub as SubRow, links, target);
-  if (action === "quote") return out(200, { before, current: quoteAgency(accessBrands(links), ciclo), after });
+  if (action === "quote") {
+    if (plano && PLANOS.includes(plano)) {
+      let charge: IncreasePreview | null = null;
+      try { charge = await previewIncrease(input, deps, { sub, links }); } catch { charge = null; }
+      return out(200, { before, current: quoteAgency(accessBrands(links), ciclo), after, charge });
+    }
+    return out(200, { before, current: quoteAgency(accessBrands(links), ciclo), after });
+  }
 
   if (sub && sub.status === "inadimplente" && sub.asaas_subscription_id) return blocked(action === "add_brand" || action === "change_brand_plan" ? "mensalidade_vencida" : "mensalidade_vencida_ajuste");
   if (!sub || sub.status !== "ativo" || !sub.asaas_subscription_id) {
@@ -306,13 +354,7 @@ export async function runAgencyAction(input: Input, deps: Deps): Promise<Out> {
     overdue = await listProrationPayments(call, `/subscriptions/${subId}/payments?status=OVERDUE`);
   } catch { return blocked("pending_lookup_failed"); }
   // P131 — pró-rata sobre a foto de hoje (marcas com acesso no ciclo atual, planos atuais).
-  const accessNow = accessBrands(links);
-  const accessBefore = quoteAgency(accessNow, ciclo);
-  const accessNext = accessNow.some((b) => b.brand_id === brandId)
-    ? accessNow.map((b) => b.brand_id === brandId ? { brand_id: brandId, plano: plano as PlanoKey } : b)
-    : [...accessNow, { brand_id: brandId, plano: plano as PlanoKey }];
-  const accessAfter = quoteAgency(accessNext, ciclo);
-  const delta = Math.round((accessAfter.total - accessBefore.total) * 100) / 100;
+  const { accessBefore, accessAfter, delta } = increaseDelta(links, brandId, plano as PlanoKey);
   const decision = decideAgencyIncrease({ delta, nextDueDate: nextDue, pending, overdue, today: deps.now() });
   console.log("agency proration diagnostic:", JSON.stringify({ action, userId, brandId, before: before.total, after: after.total, accessBefore: accessBefore.total, accessAfter: accessAfter.total, delta, nextDue, cycleDays: AGENCY_CYCLE_DAYS, ciclo, decision }));
   if (decision.kind === "blocked") return blocked(decision.reason);
