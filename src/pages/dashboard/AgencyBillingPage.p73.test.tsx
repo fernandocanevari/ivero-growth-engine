@@ -55,7 +55,7 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     renderPage();
     const r = (await rowsReady())[1];
     expect(txt(within(r).getByTestId("agency-pending-label"))).toBe("Aguardando pagamento");
-    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento");
+    expect(within(r).queryByTestId("agency-pending-amount")).toBeNull();
     expect(txt(within(r).getByTestId("agency-pending-value"))).toBe("R$ 402,57*");
     expect(within(r).getByTestId("agency-pending-help")).toHaveTextContent("* É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
     expect(within(r).getByRole("button", { name: "Pagar agora" })).toBeInTheDocument();
@@ -117,7 +117,7 @@ describe("AgencyBillingPage P73: Pagar agora persistente", () => {
     brands = [brand("b1", "presenca"), { ...brand("b2", null), pendente: { plano: "presenca", invoiceUrl: URL_PAY } }];
     renderPage();
     const r = (await rowsReady())[1];
-    expect(txt(within(r).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento");
+    expect(within(r).queryByTestId("agency-pending-amount")).toBeNull();
     expect(within(r).getByTestId("agency-pay-now")).toBeInTheDocument();
   });
 

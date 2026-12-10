@@ -96,7 +96,7 @@ describe("AgencyBillingPage P74: visual", () => {
     expect(txt(within(r1).getByTestId("agency-pending-value"))).toBe("R$ 133,33*");
     expect(txt(r1)).toContain("Plano Presença · contratado");
     expect(txt(within(r1).getByTestId("agency-pending-help"))).toBe("* É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.");
-    expect(txt(within(r2).getByTestId("agency-pending-amount"))).toBe("Falta só o pagamento");
+    expect(within(r2).queryByTestId("agency-pending-amount")).toBeNull();
     expect(txt(within(r2).getByTestId("agency-pending-value"))).toBe("R$ 402,57*");
     expect(txt(within(r2).getByTestId("agency-pending-help"))).toBe("* É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura.");
   });

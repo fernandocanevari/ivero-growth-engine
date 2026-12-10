@@ -71,7 +71,7 @@ describe("AgencyRemovedBrands (P79)", () => {
     const pill = screen.getByText("Aguardando pagamento");
     expect(pill.className).toContain("bg-[#FAEEDA]");
     expect(screen.getByTestId("agency-pay-now")).toBeInTheDocument();
-    expect(txt(screen.getByTestId("agency-pending-amount").textContent)).toBe("Falta só o pagamento");
+    expect(screen.queryByTestId("agency-pending-amount")).toBeNull();
     expect(txt(screen.getByTestId("agency-pending-value").textContent)).toBe("R$ 120,50*");
     expect(screen.queryByRole("button", { name: "Reativar marca" })).toBeNull();
   });
@@ -143,7 +143,7 @@ describe("P135b botão na linha da marca", () => {
     const top = r1.firstElementChild as HTMLElement;
     expect(within(top).getByTestId("agency-pay-now")).toBeInTheDocument();
     expect(txt(within(top).getByTestId("agency-pending-value").textContent)).toBe("R$ 120,50*");
-    const block = within(r1).getByTestId("agency-pending-amount").parentElement!.parentElement!;
+    const block = within(r1).getByTestId("agency-pending-block");
     expect(block.className).toContain("bg-[#FAEEDA]");
     expect(within(block).queryByTestId("agency-pay-now")).toBeNull();
     expect(within(r1).queryByRole("button", { name: "Reativar marca" })).toBeNull();

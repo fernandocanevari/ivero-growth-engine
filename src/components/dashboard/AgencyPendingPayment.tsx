@@ -52,23 +52,26 @@ export function AgencyPendingPayment({ pendente, kind, brandName, newPlanName, a
       ? "É a parte proporcional até o fim do ciclo. Assim que for confirmado, a marca entra na assinatura."
       : "É a diferença proporcional até o fim do ciclo. Assim que for confirmado, o novo plano passa a valer.";
   const raiseText = kind === "raise" && brandName && newPlanName;
+  const amountText = star
+    ? raiseText
+      ? `Falta só o pagamento para ${brandName} passar para o plano ${newPlanName}.`
+      : "Falta só o pagamento"
+    : valor != null
+      ? raiseText
+        ? `Falta só o pagamento de ${formatBRL(valor)} para ${brandName} passar para o plano ${newPlanName}.`
+        : `Falta só o pagamento de ${formatBRL(valor)}`
+      : "Falta só o pagamento";
   const invoices = useContext(AgencyInvoicesContext);
   const inv = pendente.paymentId ? invoices.find((i) => i.id === pendente.paymentId) : undefined;
   const deadline = inv && inv.status === "PENDING" && url ? formatDdMm(inv.dueDate) : "";
   return (
-    <div className="mt-3 flex flex-col gap-3 rounded-lg bg-[#FAEEDA] p-3 sm:flex-row sm:items-center sm:justify-between">
+    <div className="mt-3 flex flex-col gap-3 rounded-lg bg-[#FAEEDA] p-3 sm:flex-row sm:items-center sm:justify-between" data-testid="agency-pending-block">
       <div className="min-w-0">
-        <p className="text-sm font-medium text-[#633806] break-words" data-testid="agency-pending-amount">
-          {star
-            ? raiseText
-              ? `Falta só o pagamento para ${brandName} passar para o plano ${newPlanName}.`
-              : "Falta só o pagamento"
-            : valor != null
-              ? raiseText
-                ? `Falta só o pagamento de ${formatBRL(valor)} para ${brandName} passar para o plano ${newPlanName}.`
-                : `Falta só o pagamento de ${formatBRL(valor)}`
-              : "Falta só o pagamento"}
-        </p>
+        {amountText !== "Falta só o pagamento" && (
+          <p className="text-sm font-medium text-[#633806] break-words" data-testid="agency-pending-amount">
+            {amountText}
+          </p>
+        )}
         {deadline && <p className="text-xs text-[#633806]" data-testid="agency-pending-deadline">Pague até {deadline}. Se passar do prazo, o pedido expira e você pode pedir de novo.</p>}
         <p className="text-xs text-[#854F0B]" data-testid="agency-pending-help">{star ? `* ${help}` : help}</p>
       </div>
