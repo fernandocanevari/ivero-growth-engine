@@ -277,6 +277,8 @@ export default function AgencyBillingPage() {
   const cancelledRunning = subStatus.effectiveStatus === "cancelado" && !!subStatus.canceladoAcessoAte;
   const cancelledEnded = subStatus.effectiveStatus === "cancelado" && !subStatus.canceladoAcessoAte;
   const overdue = !!sub?.asaas_subscription_id && subStatus.effectiveStatus === "inadimplente";
+  // P153: overdue before ever paying (first charge failed): count brands like the server (plano ?? plano_pretendido).
+  const firstChargeOverdue = overdue && subStatus.ciclosPagos === 0;
   const useContracted = paid || cancelledRunning || overdue;
   const shownQuote = cancelledRunning ? resumeQuote : useContracted ? contractedQuote : quote;
   const shownCount = cancelledRunning ? resumeBrands.length : useContracted ? contracted.length : brands.length;
@@ -375,8 +377,9 @@ export default function AgencyBillingPage() {
             );
           }
           if (cancelledRunning || overdue) {
-            const rowPlano = cancelledRunning ? (b.plano ?? b.plano_pretendido) : b.plano;
-            const rowValue = cancelledRunning
+            const fallbackPlano = cancelledRunning || firstChargeOverdue;
+            const rowPlano = fallbackPlano ? (b.plano ?? b.plano_pretendido) : b.plano;
+            const rowValue = fallbackPlano
               ? (cancelledQuote.values[cancelledBrands.findIndex((c) => c.id === b.id)] ?? 0)
               : contractedValue(b.id);
             return (
@@ -574,9 +577,9 @@ export default function AgencyBillingPage() {
           carenciaAte={subStatus.carenciaAte}
           isPaid={subStatus.isPaid}
           statusLoading={subStatus.isLoading}
-          brandsCount={trialCard ? trialIncluded.length : contracted.length}
-          valorTotal={trialCard ? trialQuote.total : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
-          descontoPct={trialCard ? trialQuote.discountPct : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
+          brandsCount={trialCard ? trialIncluded.length : firstChargeOverdue ? cancelledBrands.length : contracted.length}
+          valorTotal={trialCard ? trialQuote.total : firstChargeOverdue ? (sub?.valor_consolidado ?? cancelledQuote.total) : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
+          descontoPct={trialCard ? trialQuote.discountPct : firstChargeOverdue ? (sub?.desconto_volume_pct ?? cancelledQuote.discountPct) : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}
           nextChange={nextChange}
           leaving={leaving}
           nextChangeInRow={paid}
