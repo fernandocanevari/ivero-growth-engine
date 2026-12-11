@@ -101,7 +101,7 @@ function AssinaturaPageContent() {
   const {
     plano, status, canceladoAcessoAte, dataVencimento, trialEndsAt,
     effectiveStatus, isLoading: statusLoading, refresh: refreshStatus,
-    cicloContratado, ciclosPagos, compromissoMeses, carenciaAte, isPaid, multaPendente,
+    cicloContratado, ciclosPagos, countedPaymentIds, compromissoMeses, carenciaAte, isPaid, multaPendente,
     upgradePendente, planoPretendido, hasAsaasSubscription, cicloPretendido,
   } = useSubscriptionStatus();
   // Pedido de upgrade aguardando a diferença: só para conta individual ativa,
@@ -198,7 +198,7 @@ function AssinaturaPageContent() {
     isTrialBeforeCancel(effectiveStatus, ciclosPagos),
     trialEndsAt,
   );
-  const neverPaidOverdue = effectiveStatus === "inadimplente" && ciclosPagos === 0;
+  const neverPaidOverdue = effectiveStatus === "inadimplente" && ciclosPagos === 0 && (countedPaymentIds?.length ?? 0) === 0;
   const graceActive = !!carenciaAte && new Date(carenciaAte).getTime() > Date.now();
   const trialCardCopy = cancelledCardTrialCopy(
     isCancelledTrial({ status, ciclosPagos, trialEndsAt, accessUntil: canceladoAcessoAte }),
