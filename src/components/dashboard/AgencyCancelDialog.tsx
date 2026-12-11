@@ -31,6 +31,7 @@ export interface AgencyCancelDialogProps {
   dataVencimento: string | null;
   nextDueDate: string | null;
   trialEndsAt: string | null;
+  carenciaAte?: string | null;
   onCancelled?: () => void;
 }
 
@@ -39,6 +40,9 @@ export function AgencyCancelDialog(p: AgencyCancelDialogProps) {
   const [busy, setBusy] = useState(false);
   const trialCopy = cancelDialogTrialCopy(isTrialBeforeCancel(p.effectiveStatus, p.ciclosPagos), p.trialEndsAt);
   const accessDate = formatDateBR(p.dataVencimento ?? p.nextDueDate ?? p.trialEndsAt ?? null);
+  // P154: primeira cobrança falhou (nunca pagou): acesso só até o fim da carência.
+  const neverPaidOverdue = p.effectiveStatus === "inadimplente" && p.ciclosPagos === 0;
+  const graceActive = !!p.carenciaAte && new Date(p.carenciaAte).getTime() > Date.now();
 
   const handleCancel = async () => {
     setBusy(true);
@@ -84,6 +88,11 @@ export function AgencyCancelDialog(p: AgencyCancelDialogProps) {
           <DialogTitle>Cancelar assinatura?</DialogTitle>
           <DialogDescription className="pt-2 leading-relaxed" data-testid="agency-cancel-body">
             {trialCopy ??
+              (neverPaidOverdue
+                ? graceActive
+                  ? `Ah, que pena! A recorrência é encerrada e nenhuma nova mensalidade será cobrada. O acesso de todas as marcas continua até ${formatDateBR(p.carenciaAte ?? null)}. As suas marcas e os planos ficam guardados para quando você voltar.`
+                  : "Ah, que pena! A recorrência é encerrada e nenhuma nova mensalidade será cobrada. As suas marcas e os planos ficam guardados para quando você voltar."
+                : null) ??
               `Ah, que pena! A recorrência é encerrada e nada mais será cobrado. O acesso de todas as marcas continua até ${accessDate}, o fim do período já pago. As suas marcas e os planos ficam guardados para quando você voltar.`}
           </DialogDescription>
         </DialogHeader>

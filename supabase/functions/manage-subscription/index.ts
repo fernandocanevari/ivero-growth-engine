@@ -984,6 +984,7 @@ Deno.serve(async (req) => {
         data_vencimento: assinatura.data_vencimento as string | null,
         ciclos_pagos: ciclosPagos,
         counted_payment_ids: assinatura.counted_payment_ids as string[] | null,
+        carencia_ate: assinatura.carencia_ate as string | null,
       });
 
       // P25b: pedido de upgrade pendente deixa de existir com o cancelamento.

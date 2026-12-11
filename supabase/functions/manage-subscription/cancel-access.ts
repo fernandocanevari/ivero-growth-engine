@@ -14,6 +14,7 @@ export interface CancelAccessRow {
   data_vencimento: string | null;
   ciclos_pagos: number | null;
   counted_payment_ids?: string[] | null;
+  carencia_ate?: string | null;
 }
 
 export interface CancelAccessDecision {
@@ -25,12 +26,25 @@ export interface CancelAccessDecision {
   dataVencimento?: string;
   /** Teste sem data válida ou já vencido: o acesso termina agora. */
   endsNow: boolean;
+  /** P154: inadimplente que nunca pagou; acesso até o fim da carência. */
+  neverPaidOverdue?: boolean;
 }
 
 export function decideCancelAccess(row: CancelAccessRow, now: Date = new Date()): CancelAccessDecision {
   const ciclosPagos = Number(row.ciclos_pagos ?? 0);
   const counted = Array.isArray(row.counted_payment_ids) ? row.counted_payment_ids.length : 0;
   const isTrial = row.status === "trial" && ciclosPagos === 0 && counted === 0;
+
+  // P154: primeira cobrança falhou (nunca pagou): acesso até o fim da
+  // carência; sem carência válida ou já encerrada, o acesso termina agora.
+  if (!isTrial && (row.status === "inadimplente" || row.status === "atrasado") && ciclosPagos === 0 && counted === 0) {
+    const graceMs = row.carencia_ate ? new Date(row.carencia_ate).getTime() : NaN;
+    if (!Number.isNaN(graceMs) && graceMs > now.getTime()) {
+      return { isTrial: false, accessUntil: row.carencia_ate!, dataVencimento: row.carencia_ate!, endsNow: false, neverPaidOverdue: true };
+    }
+    const nowIsoGrace = now.toISOString();
+    return { isTrial: false, accessUntil: nowIsoGrace, dataVencimento: nowIsoGrace, endsNow: true, neverPaidOverdue: true };
+  }
 
   if (!isTrial) {
     return {

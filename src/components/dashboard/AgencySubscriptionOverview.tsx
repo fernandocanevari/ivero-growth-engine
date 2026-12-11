@@ -415,6 +415,7 @@ export function AgencyBillingFrame({
           dataVencimento={cancel.dataVencimento}
           nextDueDate={next?.dueDate ?? null}
           trialEndsAt={overview.trialEndsAt}
+          carenciaAte={overview.carenciaAte}
           onCancelled={() => { cancel.onCancelled(); void reload(); }}
         />
       )}
