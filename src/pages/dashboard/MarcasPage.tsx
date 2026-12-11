@@ -158,7 +158,7 @@ export default function MarcasPage() {
               <dl className="grid grid-cols-3 gap-2 text-center">
                 <div data-testid="agency-tile-plano" className={`rounded-lg p-2 ${planoTile.bg}`}>
                   <dt className={`text-[11px] ${planoTile.label}`}>Plano</dt>
-                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{semPlano ? (awaiting ? (b.plano_pretendido ? PLAN_LABEL[b.plano_pretendido] : "A definir") : "Sem plano") : b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
+                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{semPlano ? (awaiting ? (b.plano_pretendido ? PLAN_LABEL[b.plano_pretendido] : "A definir") : "Sem plano") : b.plano ? PLAN_LABEL[b.plano] : b.plano_pretendido && PLAN_LABEL[b.plano_pretendido] ? PLAN_LABEL[b.plano_pretendido] : planLabel}</dd>
                 </div>
                 <div data-testid="agency-tile-score" className={`rounded-lg p-2 ${scoreT.bg}`}>
                   <dt className={`text-[11px] ${scoreT.label}`}>Score</dt>
