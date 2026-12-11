@@ -1,4 +1,4 @@
-import { useUpgradeEntry } from "@/hooks/useUpgradeEntry";
+import { useUpgradeEntry, AGENCY_BILLING_PATH } from "@/hooks/useUpgradeEntry";
 import { useState, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
@@ -15,6 +15,8 @@ interface TrialLockedPageProps {
    * em vez do bloqueio genérico do trial.
    */
   requiredTier?: PlanoTier;
+  /** P157: agência com a primeira mensalidade ainda não paga. */
+  awaitingFirstPayment?: boolean;
 }
 
 const TRIAL_AVAILABLE = [
@@ -32,13 +34,13 @@ const TRIAL_AVAILABLE = [
  *  - Lista o que JÁ está liberado no trial (reforço positivo)
  *  - CTA primário abre UpgradeModal mantendo o usuário no contexto
  */
-export function TrialLockedPage({ title, description, requiredTier }: TrialLockedPageProps) {
+export function TrialLockedPage({ title, description, requiredTier, awaitingFirstPayment = false }: TrialLockedPageProps) {
   const navigate = useNavigate();
   const [modalOpen, setModalOpen] = useState(false);
   const { openUpgrade } = useUpgradeEntry(useCallback(() => setModalOpen(true), []));
   const tierName = requiredTier ? tierLabel(requiredTier) : null;
-  const badgeLabel = tierName ? `Disponível no plano ${tierName}` : "Recurso premium";
-  const ctaLabel = tierName ? `Fazer upgrade para ${tierName}` : "Ver planos";
+  const badgeLabel = awaitingFirstPayment ? "Aguardando pagamento" : tierName ? `Disponível no plano ${tierName}` : "Recurso premium";
+  const ctaLabel = awaitingFirstPayment ? "Ver cobrança" : tierName ? `Fazer upgrade para ${tierName}` : "Ver planos";
 
 
   return (
@@ -77,6 +79,7 @@ export function TrialLockedPage({ title, description, requiredTier }: TrialLocke
 
           {/* Corpo */}
           <div className="px-6 sm:px-10 py-7 space-y-6">
+            {!awaitingFirstPayment && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-3">
                 Disponível no seu trial agora
@@ -93,21 +96,28 @@ export function TrialLockedPage({ title, description, requiredTier }: TrialLocke
                 ))}
               </ul>
             </div>
+            )}
 
             <div className="rounded-xl border border-primary/20 bg-primary/[0.03] p-4">
+              {awaitingFirstPayment ? (
+                <p className="text-sm text-foreground leading-relaxed">
+                  Suas marcas serão liberadas assim que o primeiro pagamento da agência for confirmado.
+                </p>
+              ) : (
               <p className="text-sm text-foreground leading-relaxed">
                 <span className="font-semibold">Faça upgrade</span> para liberar{" "}
                 <span className="font-semibold">{title}</span> e todos os outros
                 recursos avançados de monitoramento, ação e inteligência
                 competitiva.
               </p>
+              )}
             </div>
 
             <div className="flex flex-col sm:flex-row gap-3 pt-1">
               <Button
                 size="lg"
                 className="w-full sm:flex-1"
-                onClick={() => openUpgrade()}
+                onClick={() => (awaitingFirstPayment ? navigate(AGENCY_BILLING_PATH) : openUpgrade())}
               >
                 {ctaLabel}
                 <ArrowRight className="w-4 h-4 ml-1.5" />

@@ -3,15 +3,17 @@ import { Button } from "@/components/ui/button";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 import { useBillingInvoices, type OverdueInvoice } from "@/hooks/useBillingInvoices";
 import {
-  overdueBlockedText, overdueGraceText, PAY_NOW_LABEL,
+  overdueBlockedText, overdueFirstPaymentText, overdueGraceText, PAY_NOW_LABEL,
 } from "@/lib/overdue-copy";
 
 /** Aviso de mensalidade vencida: em tolerância ou com acesso pausado. */
 export function OverdueNoticeView({
-  overdue, carenciaAte, inGrace,
-}: { overdue: OverdueInvoice; carenciaAte: string | null; inGrace: boolean }) {
+  overdue, carenciaAte, inGrace, firstPayment = false,
+}: { overdue: OverdueInvoice; carenciaAte: string | null; inGrace: boolean; firstPayment?: boolean }) {
   const text = inGrace
-    ? overdueGraceText(overdue.value, overdue.dueDate, carenciaAte)
+    ? firstPayment
+      ? overdueFirstPaymentText(overdue.value, overdue.dueDate)
+      : overdueGraceText(overdue.value, overdue.dueDate, carenciaAte)
     : overdueBlockedText(overdue.value, carenciaAte);
   return (
     <div

@@ -1,5 +1,7 @@
 import { useLocation } from "react-router-dom";
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
+import { useAccountType } from "@/hooks/useAccountType";
+import { isAwaitingFirstPayment } from "@/lib/first-payment-pending";
 import {
   isFeatureAvailable,
   getRequiredTier,
@@ -18,7 +20,9 @@ interface FeatureGateProps {
  */
 export function FeatureGate({ children }: FeatureGateProps) {
   const location = useLocation();
-  const { isPaid, isAdmin, isTrial, isLoading, plano } = useSubscriptionStatus();
+  const { isPaid, isAdmin, isTrial, isLoading, plano, effectiveStatus, ciclosPagos, countedPaymentIds } = useSubscriptionStatus();
+  const { isAgency } = useAccountType();
+  const awaitingFirstPayment = isAgency && isAwaitingFirstPayment({ effectiveStatus, ciclosPagos, countedPaymentIds });
 
   if (isLoading) return null;
 
@@ -40,6 +44,7 @@ export function FeatureGate({ children }: FeatureGateProps) {
       title={info.title}
       description={info.description}
       requiredTier={requiredTier}
+      awaitingFirstPayment={awaitingFirstPayment}
     />
   );
 }

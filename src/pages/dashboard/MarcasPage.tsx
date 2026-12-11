@@ -10,13 +10,14 @@ import { useAgencyBrands, useSwitchBrand, useActiveBrandId } from "@/hooks/useAg
 import { BrandLogo } from "@/components/dashboard/BrandLogo";
 import { scoreTone, NEUTRAL_TILE, AGENCY_TONES, OPEN_BRAND_BUTTON, SCHEDULE_PILL, formatDdMm } from "@/components/dashboard/agency-billing-theme";
 import { AgencyScheduleBand } from "@/components/dashboard/AgencyScheduleBand";
+import { isAwaitingFirstPayment } from "@/lib/first-payment-pending";
 
 const PLAN_LABEL: Record<string, string> = { presenca: "Presença", influencia: "Influência", autoridade: "Autoridade" };
 
 export default function MarcasPage() {
   const navigate = useNavigate();
   const { agencyName } = useAccountType();
-  const { plano, isPaid, isTrial, isLoading: subLoading } = useSubscriptionStatus();
+  const { plano, isPaid, isTrial, isLoading: subLoading, effectiveStatus, ciclosPagos, countedPaymentIds } = useSubscriptionStatus();
   const { data: brands = [], isLoading } = useAgencyBrands();
   const switchBrand = useSwitchBrand();
   const activeId = useActiveBrandId();
@@ -71,6 +72,8 @@ export default function MarcasPage() {
   const unplanned = (b: { plano: string | null }) => !!isPaid && !isTrial && !b.plano;
   const anyUnplanned = brands.some(unplanned);
   const plannedCount = brands.filter((b) => !!b.plano).length;
+  // P157: primeira mensalidade da agência ainda não paga.
+  const awaiting = isAwaitingFirstPayment({ effectiveStatus, ciclosPagos, countedPaymentIds });
 
   return (
     <div className="space-y-6">
@@ -79,7 +82,7 @@ export default function MarcasPage() {
           <h1 className="font-display text-2xl font-bold text-foreground">Visão Geral das Marcas</h1>
           <p className="text-sm text-muted-foreground">
             {brands.length} {brands.length === 1 ? "marca" : "marcas"}
-            {anyUnplanned ? ` · ${plannedCount} na assinatura` : ""}
+            {anyUnplanned ? (awaiting ? " · aguardando o primeiro pagamento" : ` · ${plannedCount} na assinatura`) : ""}
             {agencyName ? ` · ${agencyName}` : ""}
           </p>
         </div>
@@ -127,7 +130,7 @@ export default function MarcasPage() {
                 </div>
                 {done && semPlano ? (
                   <span data-testid="agency-unplanned-pill" className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-medium bg-[#FAEEDA] text-[#633806]">
-                    <Clock className="h-3.5 w-3.5" /> Sem assinatura
+                    <Clock className="h-3.5 w-3.5" /> {awaiting ? "Aguardando pagamento" : "Sem assinatura"}
                   </span>
                 ) : done && schedDate && b.saidaAgendadaEm ? (
                   <span data-testid="agency-brand-schedule-pill" className={`${SCHEDULE_PILL.leaving} shrink-0 whitespace-nowrap border border-[#EF9F27]`}>
@@ -155,7 +158,7 @@ export default function MarcasPage() {
               <dl className="grid grid-cols-3 gap-2 text-center">
                 <div data-testid="agency-tile-plano" className={`rounded-lg p-2 ${planoTile.bg}`}>
                   <dt className={`text-[11px] ${planoTile.label}`}>Plano</dt>
-                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{semPlano ? "Sem plano" : b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
+                  <dd className={`text-sm font-semibold ${planoTile.value}`}>{semPlano ? (awaiting ? (b.plano_pretendido ? PLAN_LABEL[b.plano_pretendido] : "A definir") : "Sem plano") : b.plano ? PLAN_LABEL[b.plano] : planLabel}</dd>
                 </div>
                 <div data-testid="agency-tile-score" className={`rounded-lg p-2 ${scoreT.bg}`}>
                   <dt className={`text-[11px] ${scoreT.label}`}>Score</dt>
@@ -180,9 +183,9 @@ export default function MarcasPage() {
               </dl>
               {semPlano && (
                 <div data-testid="agency-unplanned-notice" className="space-y-2">
-                  <p className="text-xs text-muted-foreground">Escolha um plano para liberar esta marca.</p>
+                  <p className="text-xs text-muted-foreground">{awaiting ? "Assim que o primeiro pagamento for confirmado, esta marca é liberada." : "Escolha um plano para liberar esta marca."}</p>
                   <Button size="sm" className={`w-full ${AGENCY_TONES.purple.solid}`} onClick={() => navigate("/dashboard/marcas/assinatura")}>
-                    Escolher plano
+                    {awaiting ? "Ver cobrança" : "Escolher plano"}
                   </Button>
                 </div>
               )}

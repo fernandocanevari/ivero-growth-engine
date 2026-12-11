@@ -22,13 +22,14 @@ import { useSubscriptionGate } from "@/components/ProtectedRoute";
 import { useAccountType } from "@/hooks/useAccountType";
 import { isAgencyAccountRoute } from "@/lib/subscription-status";
 import { AgencyUnplannedBrandGate } from "./AgencyUnplannedBrandGate";
+import { isAwaitingFirstPayment } from "@/lib/first-payment-pending";
 
 
 
 
 export default function DashboardLayout() {
   
-  const { isPaid, isAdmin, isTrial, plano, trialEndsAt, isTrialExpired, hasAsaasSubscription, isLoading: subscriptionLoading } = useSubscriptionStatus();
+  const { isPaid, isAdmin, isTrial, plano, trialEndsAt, isTrialExpired, hasAsaasSubscription, isLoading: subscriptionLoading, effectiveStatus, ciclosPagos, countedPaymentIds } = useSubscriptionStatus();
   const location = useLocation();
   const { isAgency } = useAccountType();
   const { isPendingCheckout } = useSubscriptionGate();
@@ -78,6 +79,8 @@ export default function DashboardLayout() {
   const showLockedScreen = !allowAccess && !subscriptionLoading;
   // P84: agência paga com marca ativa sem plano vê o pedido de escolha de plano.
   const gateUnplanned = isAgency && isPaid && !isTrial && !isAdmin && !subscriptionLoading && !isAgencyAccountRoute(location.pathname);
+  // P157: agência com a primeira mensalidade ainda não paga (só textos e destino dos botões).
+  const awaitingFirstPayment = isAgency && isAwaitingFirstPayment({ effectiveStatus, ciclosPagos, countedPaymentIds });
   const lockedInfo = showLockedScreen ? getLockedRouteInfo(location.pathname) : null;
   const lockedRequiredTier = showLockedScreen
     ? getRequiredTier(location.pathname) ?? undefined
@@ -127,6 +130,7 @@ export default function DashboardLayout() {
                 title={lockedInfo.title}
                 description={lockedInfo.description}
                 requiredTier={lockedRequiredTier}
+                awaitingFirstPayment={awaitingFirstPayment}
               />
             ) : (
               <>
@@ -138,7 +142,7 @@ export default function DashboardLayout() {
                     }}
                   />
                 )}
-                {gateUnplanned ? <AgencyUnplannedBrandGate><Outlet /></AgencyUnplannedBrandGate> : <Outlet />}
+                {gateUnplanned ? <AgencyUnplannedBrandGate awaitingFirstPayment={awaitingFirstPayment}><Outlet /></AgencyUnplannedBrandGate> : <Outlet />}
               </>
             )}
           </main>

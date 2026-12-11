@@ -28,6 +28,7 @@ import { AgencyRemovedBrands } from "@/components/dashboard/AgencyRemovedBrands"
 import { AgencyTrialBrandControls } from "@/components/dashboard/AgencyTrialBrandControls";
 import { CpfCnpjDialog, isDocumentReason, loadOwnDocument, billingGroupForReason, ALL_BILLING_GROUPS } from "@/components/checkout/CpfCnpjDialog";
 import type { BillingGroup, BillingInput } from "@/lib/billing-profile";
+import { isAwaitingFirstPayment } from "@/lib/first-payment-pending";
 
 const ACTIVATE_FALLBACK = "Não foi possível abrir o pagamento agora. Tente de novo em instantes.";
 const ADD_BRAND_FALLBACK = "Não foi possível incluir a marca agora. Tente de novo em instantes.";
@@ -577,6 +578,7 @@ export default function AgencyBillingPage() {
           carenciaAte={subStatus.carenciaAte}
           isPaid={subStatus.isPaid}
           statusLoading={subStatus.isLoading}
+          awaitingFirstPayment={isAwaitingFirstPayment({ effectiveStatus: subStatus.effectiveStatus, ciclosPagos: subStatus.ciclosPagos, countedPaymentIds: subStatus.countedPaymentIds })}
           brandsCount={trialCard ? trialIncluded.length : firstChargeOverdue ? cancelledBrands.length : contracted.length}
           valorTotal={trialCard ? trialQuote.total : firstChargeOverdue ? (sub?.valor_consolidado ?? cancelledQuote.total) : nextChange ? contractedQuote.total : (sub?.valor_consolidado ?? null)}
           descontoPct={trialCard ? trialQuote.discountPct : firstChargeOverdue ? (sub?.desconto_volume_pct ?? cancelledQuote.discountPct) : nextChange ? contractedQuote.discountPct : (sub?.desconto_volume_pct ?? null)}

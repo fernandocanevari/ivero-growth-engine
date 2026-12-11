@@ -26,6 +26,10 @@ export function overdueGraceText(value: number, dueDate: string | null, carencia
   return `Não conseguimos cobrar sua mensalidade de ${formatBRL(value)}, que venceu em ${ddmm(dueDate)}. Seu acesso continua normal até ${ddmm(carenciaAte)}. Atualize o pagamento agora para não ter interrupção.`;
 }
 
+export function overdueFirstPaymentText(value: number, dueDate: string | null): string {
+  return `Não conseguimos cobrar sua primeira mensalidade de ${formatBRL(value)}, que venceu em ${ddmm(dueDate)}. Suas marcas serão liberadas assim que o pagamento for confirmado. Atualize o pagamento agora e a gente libera tudo.`;
+}
+
 export function overdueBlockedText(value: number, carenciaAte: string | null): string {
   return `Seu acesso está pausado desde ${pausedSince(carenciaAte)} porque a mensalidade de ${formatBRL(value)} não foi paga. Pague agora e tudo volta ao normal na hora.`;
 }

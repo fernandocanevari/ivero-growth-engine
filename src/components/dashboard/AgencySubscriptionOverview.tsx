@@ -75,6 +75,8 @@ export interface AgencyOverviewProps {
   /** P107: única marca saindo na data de nextChange. */
   leaving?: { name: string; date: string } | null;
   hidePaymentCard?: boolean;
+  /** P157: primeira mensalidade ainda não paga (agência). */
+  awaitingFirstPayment?: boolean;
 }
 
 const CANCELLABLE_STATUSES = ["trial", "ativo", "inadimplente"];
@@ -164,7 +166,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
   return (
     <>
       {isOverdue && overdue && (
-        <OverdueNoticeView overdue={overdue} carenciaAte={p.carenciaAte} inGrace={overdueInGrace} />
+        <OverdueNoticeView overdue={overdue} carenciaAte={p.carenciaAte} inGrace={overdueInGrace} firstPayment={!!p.awaitingFirstPayment} />
       )}
 
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-4">

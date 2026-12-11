@@ -7,7 +7,7 @@ import { useAgencyBrands, useActiveBrandId } from "@/hooks/useAgencyBrands";
 import { AGENCY_TONES } from "./agency-billing-theme";
 
 /** P84 — marca ativa sem plano numa agência paga: pede a escolha do plano (bloqueio só no frontend). */
-export function AgencyUnplannedBrandGate({ children }: { children: ReactNode }) {
+export function AgencyUnplannedBrandGate({ children, awaitingFirstPayment = false }: { children: ReactNode; awaitingFirstPayment?: boolean }) {
   const navigate = useNavigate();
   const activeId = useActiveBrandId();
   const { data: brands, isLoading, isError } = useAgencyBrands();
@@ -24,14 +24,16 @@ export function AgencyUnplannedBrandGate({ children }: { children: ReactNode }) 
         <Lock className="h-5 w-5" />
       </div>
       <h1 className="text-xl font-semibold text-foreground">
-        {name ? `Falta escolher o plano do ${name}` : "Falta escolher o plano desta marca"}
+        {awaitingFirstPayment ? "Falta confirmar o primeiro pagamento" : name ? `Falta escolher o plano do ${name}` : "Falta escolher o plano desta marca"}
       </h1>
       <p className="text-sm text-muted-foreground">
-        Esta marca ainda não faz parte da assinatura da agência. Escolha um plano para ela e libere o painel, o diagnóstico e tudo o que a Ivero faz pela sua marca.
+        {awaitingFirstPayment
+          ? "Assim que o pagamento for confirmado, a gente libera o painel, o diagnóstico e tudo o que a Ivero faz pela sua marca."
+          : "Esta marca ainda não faz parte da assinatura da agência. Escolha um plano para ela e libere o painel, o diagnóstico e tudo o que a Ivero faz pela sua marca."}
       </p>
       <div className="flex flex-wrap justify-center gap-2">
         <Button className={AGENCY_TONES.purple.solid} data-testid="agency-unplanned-choose" onClick={() => navigate("/dashboard/marcas/assinatura")}>
-          Escolher plano
+          {awaitingFirstPayment ? "Ver cobrança" : "Escolher plano"}
         </Button>
         <Button variant="outline" data-testid="agency-unplanned-all" onClick={() => navigate("/dashboard/marcas")}>
           Ver todas as marcas
