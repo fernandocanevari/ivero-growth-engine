@@ -81,7 +81,7 @@ export interface AgencyOverviewProps {
 
 const CANCELLABLE_STATUSES = ["trial", "ativo", "inadimplente"];
 
-export function AgencyPaymentMethod({ effectiveStatus, plano, next, invoices, invoicesLoading, isOverdue, onCardUpdated }: {
+export function AgencyPaymentMethod({ effectiveStatus, plano, next, invoices, invoicesLoading, isOverdue, onCardUpdated, awaitingFirstPayment = false }: {
   effectiveStatus: string;
   plano: string | null;
   next: BillingInvoice | null;
@@ -89,6 +89,8 @@ export function AgencyPaymentMethod({ effectiveStatus, plano, next, invoices, in
   invoicesLoading: boolean;
   isOverdue: boolean;
   onCardUpdated?: () => void;
+  /** P158: primeira mensalidade ainda não paga (agência). */
+  awaitingFirstPayment?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
 
@@ -134,8 +136,8 @@ export function AgencyPaymentMethod({ effectiveStatus, plano, next, invoices, in
         <div className="rounded-lg border border-border p-4 flex items-center gap-3">
           <CreditCard className="w-5 h-5 text-muted-foreground" />
           <div>
-            <p className="text-sm font-medium text-foreground">Cartão de crédito ativo</p>
-            <p className="text-xs text-muted-foreground">Cobrança recorrente da assinatura da agência.</p>
+            <p className="text-sm font-medium text-foreground">{awaitingFirstPayment ? "Cartão de crédito" : "Cartão de crédito ativo"}</p>
+            <p className="text-xs text-muted-foreground">{awaitingFirstPayment ? "Atualize o cartão e pague a mensalidade pendente." : "Cobrança recorrente da assinatura da agência."}</p>
           </div>
         </div>
       ) : isOverdue || invoices.some((i) => i.billingType === "CREDIT_CARD") ? (
@@ -277,6 +279,7 @@ export function AgencySubscriptionOverview(p: AgencyOverviewProps) {
           invoices={invoices}
           invoicesLoading={invoicesLoading}
           isOverdue={isOverdue}
+          awaitingFirstPayment={!!p.awaitingFirstPayment}
           onCardUpdated={p.onCardUpdated}
         />
       )}
@@ -399,6 +402,7 @@ export function AgencyBillingFrame({
         invoices={invoices}
         invoicesLoading={isLoading}
         isOverdue={overview.effectiveStatus === "inadimplente" && !!overdue}
+        awaitingFirstPayment={!!overview.awaitingFirstPayment}
         onCardUpdated={() => { overview.onCardUpdated?.(); void reload(); }}
       />
       <AgencyInvoiceHistory invoices={invoices} isLoading={isLoading} />
