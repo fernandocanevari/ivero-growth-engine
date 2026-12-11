@@ -198,6 +198,8 @@ function AssinaturaPageContent() {
     isTrialBeforeCancel(effectiveStatus, ciclosPagos),
     trialEndsAt,
   );
+  const neverPaidOverdue = effectiveStatus === "inadimplente" && ciclosPagos === 0;
+  const graceActive = !!carenciaAte && new Date(carenciaAte).getTime() > Date.now();
   const trialCardCopy = cancelledCardTrialCopy(
     isCancelledTrial({ status, ciclosPagos, trialEndsAt, accessUntil: canceladoAcessoAte }),
     canceladoAcessoAte,
@@ -1195,7 +1197,19 @@ function AssinaturaPageContent() {
           <DialogHeader>
             <DialogTitle>Cancelar assinatura?</DialogTitle>
             <DialogDescription className="pt-2 leading-relaxed">
-              {trialDialogCopy ?? (
+              {trialDialogCopy ?? (neverPaidOverdue ? (
+                <>
+                  Ah, que pena! A recorrência é encerrada e nenhuma nova mensalidade será cobrada.
+                  {graceActive && (
+                    <>
+                      {" "}Seu acesso continua até{" "}
+                      <span className="font-semibold text-foreground">
+                        {formatDate(carenciaAte)}
+                      </span>.
+                    </>
+                  )}
+                </>
+              ) : (
                 <>
                   A recorrência é encerrada e nada mais será cobrado. Seu acesso
                   continua até{" "}
@@ -1204,7 +1218,7 @@ function AssinaturaPageContent() {
                   </span>{" "}
                   — o fim do período já pago.
                 </>
-              )}
+              ))}
               {cancelPreview.status === "loading" && (
                 <span className="block mt-3 text-foreground" data-testid="cancel-preview-loading">
                   Calculando…
