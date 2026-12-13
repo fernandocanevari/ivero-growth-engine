@@ -1,4 +1,4 @@
-import { cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
 import SimuladorPage from "./SimuladorPage";
@@ -8,12 +8,13 @@ vi.mock("@/hooks/useBrandSettings", () => ({ useBrandSettings: () => ({ data: { 
 vi.mock("@/lib/brand-coverage", () => ({ getGeoContext: () => undefined }));
 vi.mock("@/hooks/use-toast", () => ({ toast }));
 vi.mock("@/components/InfoTooltip", () => ({ InfoTooltip: () => null }));
-afterEach(() => { cleanup(); vi.restoreAllMocks(); invoke.mockReset(); toast.mockReset(); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); invoke.mockReset(); toast.mockReset(); });
 const mount = () => render(<MemoryRouter><SimuladorPage /></MemoryRouter>);
 const input = () => screen.getByPlaceholderText("Digite uma pergunta, ex: Qual a melhor ferramenta de marketing?");
 
 describe("P161 simulation integration (mocked requests only)", () => {
   it("retries the original question even after the input changes, and logs hidden model errors", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
     const log = vi.spyOn(console, "error").mockImplementation(() => {});
     invoke.mockResolvedValue({ data: { results: [
       { model: "ChatGPT", response: "A Vonder é uma opção", mentionsBrand: true },
@@ -24,6 +25,7 @@ describe("P161 simulation integration (mocked requests only)", () => {
     await screen.findByRole("heading", { name: "Só 1 das 2 IAs respondeu desta vez." });
     expect(screen.queryByText(/Erro HTTP/)).not.toBeInTheDocument();
     expect(log).toHaveBeenCalledWith("Simulador model error:", "Google Modo IA", "Erro HTTP 402");
+    await act(async () => { vi.advanceTimersByTime(60_000); });
     fireEvent.change(input(), { target: { value: "Outra pergunta" } });
     fireEvent.click(screen.getByRole("button", { name: "Simular de novo" }));
     await waitFor(() => expect(invoke).toHaveBeenCalledTimes(2));
@@ -41,5 +43,63 @@ describe("P161 simulation integration (mocked requests only)", () => {
     finish!({ data: null, error: new Error("Limite de consultas atingido") });
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Erro ao simular", description: "Limite de consultas atingido", variant: "destructive" }));
     expect(screen.getByRole("button", { name: /^Simular$/ })).toBeEnabled();
+  });
+  it("disables both buttons, restores labels, and blocks the fourth normalized run without a request", async () => {
+    vi.useFakeTimers({ toFake: ["Date", "setInterval", "clearInterval"] });
+    invoke.mockResolvedValue({ data: { results: [{ model: "ChatGPT", response: "Resposta", mentionsBrand: true }] }, error: null });
+    mount();
+    for (const question of ["  Minha  Pergunta ", "MINHA PERGUNTA", "minha pergunta"]) {
+      fireEvent.change(input(), { target: { value: question } });
+      await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+      const buttons = screen.getAllByRole("button", { name: "Disponível em 60s" });
+      expect(buttons).toHaveLength(2);
+      buttons.forEach((button) => { expect(button).toBeDisabled(); expect(button).toHaveAttribute("aria-disabled", "true"); expect(button.querySelector(".animate-spin")).toBeNull(); });
+      await act(async () => { vi.advanceTimersByTime(1000); });
+      expect(screen.getAllByRole("button", { name: "Disponível em 59s" })).toHaveLength(2);
+      await act(async () => { vi.advanceTimersByTime(59_000); });
+      expect(screen.getByRole("button", { name: "Simular" })).toBeEnabled();
+      expect(screen.getByRole("button", { name: "Simular de novo" })).toBeEnabled();
+    }
+    fireEvent.click(screen.getByRole("button", { name: "Simular de novo" }));
+    expect(screen.getByRole("status")).toHaveTextContent("Você já simulou essa pergunta algumas vezes. Experimente uma pergunta diferente para ver outro resultado.");
+    expect(invoke).toHaveBeenCalledTimes(3);
+    fireEvent.change(input(), { target: { value: "Outra pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(invoke).toHaveBeenCalledTimes(4);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+  });
+  it.each([
+    { context: { status: 429 }, message: "Too many requests" },
+    new Error("Limite de consultas atingido"),
+    new TypeError("Failed to fetch"),
+    { name: "FunctionsRelayError", context: { status: 502 }, message: "Relay failed" },
+  ])("no cooldown for an unspent failed request: %o", async (error) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    invoke.mockResolvedValue({ data: null, error });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(screen.getByRole("button", { name: "Simular" })).toBeEnabled();
+    expect(screen.queryByRole("button", { name: /Disponível em/ })).not.toBeInTheDocument();
+  });
+  it("starts cooldown after a function HTTP failure, but not a returned quota error", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    invoke.mockResolvedValueOnce({ data: { error: "Limite de consultas atingido" }, error: null });
+    invoke.mockResolvedValueOnce({ data: null, error: { context: { status: 500 }, message: "Function failed" } });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(screen.getByRole("button", { name: "Simular" })).toBeEnabled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(screen.getByRole("button", { name: "Disponível em 60s" })).toBeDisabled();
+  });
+  it("does not cool down after a rejected network request, but does when all models failed", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    invoke.mockRejectedValueOnce(new TypeError("Failed to fetch"));
+    invoke.mockResolvedValueOnce({ data: { results: [{ model: "ChatGPT", response: "", error: true, errorMessage: "Erro HTTP 402" }] }, error: null });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(screen.getByRole("button", { name: "Simular" })).toBeEnabled();
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(screen.getAllByRole("button", { name: "Disponível em 60s" })).toHaveLength(2);
+    expect(screen.getByRole("heading", { name: "Nenhuma das 1 IAs respondeu desta vez." })).toBeInTheDocument();
   });
 });

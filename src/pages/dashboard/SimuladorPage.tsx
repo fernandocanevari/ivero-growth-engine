@@ -11,6 +11,7 @@ import { getGeoContext } from "@/lib/brand-coverage";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import { toast } from "@/hooks/use-toast";
+import { useSimulationGuard } from "@/hooks/useSimulationGuard";
 
 interface Citation {
   title: string;
@@ -33,12 +34,14 @@ export default function SimuladorPage() {
   const [loading, setLoading] = useState(false);
   const [retryingGemini, setRetryingGemini] = useState(false);
   const { data: brand } = useBrandSettings();
+  const guard = useSimulationGuard();
 
   const brandName = brand?.brand_name || "Sua Marca";
   const geoContext = brand ? getGeoContext(brand) : undefined;
 
   const handleSearch = async (question = query) => {
-    if (!question.trim()) return;
+    if (!question.trim() || !guard.begin(question)) return;
+    let completed = false;
     setLoading(true);
     setResults(null);
     setLastQuery(question);
@@ -48,6 +51,9 @@ export default function SimuladorPage() {
         body: { prompt: question, brandName, mode: "simulator", geoContext },
       });
 
+      const status = error?.context?.status ?? (error as any)?.status;
+      const rateLimited = status === 429 || /429|Limite de consultas/i.test(data?.error || error?.message || "");
+      completed = !rateLimited && error?.name !== "FunctionsRelayError" && (!error || typeof status === "number");
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
@@ -59,6 +65,7 @@ export default function SimuladorPage() {
       console.error("Simulador error:", e);
       toast({ title: "Erro ao simular", description: e.message || "Tente novamente.", variant: "destructive" });
     } finally {
+      guard.finish(completed);
       setLoading(false);
     }
   };
@@ -118,11 +125,12 @@ export default function SimuladorPage() {
               onKeyDown={(e) => e.key === "Enter" && !loading && handleSearch()}
               className="flex-1"
             />
-            <Button onClick={() => handleSearch()} disabled={loading || !query.trim()} className="bg-primary text-primary-foreground">
+            <Button onClick={() => handleSearch()} disabled={loading || guard.coolingDown || !query.trim()} aria-disabled={loading || guard.coolingDown || !query.trim()} className="bg-primary text-primary-foreground">
               {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
-              {loading ? "Buscando..." : "Simular"}
+              {guard.label || (loading ? "Buscando..." : "Simular")}
             </Button>
           </div>
+          {guard.message && <p role="status" className="mt-2 text-sm text-muted-foreground">{guard.message}</p>}
         </CardContent>
       </Card>
 
@@ -139,6 +147,8 @@ export default function SimuladorPage() {
               pages: r.citations,
             }))}
             onRetry={() => handleSearch(lastQuery)}
+            retryDisabled={loading || guard.coolingDown}
+            retryLabel={guard.label}
           />
         </motion.div>
       )}

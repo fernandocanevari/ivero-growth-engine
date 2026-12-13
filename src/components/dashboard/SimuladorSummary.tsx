@@ -49,7 +49,7 @@ function AnswerRow({ row }: { row: SimuladorAnswer }) {
   );
 }
 
-export function SimuladorSummary({ brand, rows, onRetry }: { brand: string; rows: SimuladorAnswer[]; onRetry: () => void }) {
+export function SimuladorSummary({ brand, rows, onRetry, retryDisabled = false, retryLabel }: { brand: string; rows: SimuladorAnswer[]; onRetry: () => void; retryDisabled?: boolean; retryLabel?: string }) {
   const navigate = useNavigate();
   const { scenario, total, answered, cited, missing } = simuladorScenario(rows);
   const missingNote = `${missing} ${missing === 1 ? "não respondeu" : "não responderam"} desta vez.`;
@@ -73,8 +73,8 @@ export function SimuladorSummary({ brand, rows, onRetry }: { brand: string; rows
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-4 bg-primary/5 p-5 text-primary">
         <p className="min-w-0 flex-1 basis-64 text-base font-medium leading-relaxed">{nextSteps[scenario]}</p>
-        <Button type="button" variant="outline" className="h-auto whitespace-normal border-primary bg-white px-4 py-2 text-sm font-medium text-primary hover:bg-primary/5 hover:text-primary dark:border-ivero-purple-light dark:bg-transparent dark:text-ivero-purple-light" onClick={scenario === "few" ? onRetry : () => navigate("/dashboard/acoes")}>
-          {scenario === "few" ? "Simular de novo" : scenario === "none" ? "Ver por onde começar →" : "Ver minhas ações →"}
+        <Button type="button" variant="outline" disabled={scenario === "few" && retryDisabled} aria-disabled={scenario === "few" && retryDisabled} className="h-auto whitespace-normal border-primary bg-white px-4 py-2 text-sm font-medium text-primary hover:bg-primary/5 hover:text-primary dark:border-ivero-purple-light dark:bg-transparent dark:text-ivero-purple-light" onClick={scenario === "few" ? onRetry : () => navigate("/dashboard/acoes")}>
+          {scenario === "few" ? retryLabel || "Simular de novo" : scenario === "none" ? "Ver por onde começar →" : "Ver minhas ações →"}
         </Button>
       </div>
     </section>
