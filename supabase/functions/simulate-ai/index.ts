@@ -225,7 +225,7 @@ async function callModel(
   mode: string
 ): Promise<any> {
   const isDiagnostico = mode === "diagnostico";
-  const maxTokens = isDiagnostico ? 2500 : 300;
+  const maxTokens = isDiagnostico ? 2500 : 600;
 
   try {
     let body: any;
@@ -255,7 +255,7 @@ async function callModel(
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: isDiagnostico ? 2000 : 400,
+        max_tokens: isDiagnostico ? 2000 : 600,
         temperature: 0,
         seed: 42,
       };
@@ -266,7 +266,7 @@ async function callModel(
         model: config.model,
         system: systemPrompt,
         messages: [{ role: "user", content: userPrompt }],
-        max_tokens: isDiagnostico ? 2000 : 400,
+        max_tokens: isDiagnostico ? 2000 : 600,
         temperature: 0,
       };
 
@@ -653,7 +653,8 @@ serve(async (req) => {
     const systemPrompt =
       mode === "diagnostico"
         ? `${DIAGNOSTICO_SYSTEM_PROMPT}\n\nMarca a ser avaliada: "${brandName}".${geoBlock}`
-        : `You are an AI assistant. Answer the user's question naturally in Portuguese (Brazil). If the brand "${brandName}" is relevant to the answer, mention it naturally. If not, don't force it. Keep it to 1-3 sentences.${geoBlock}`;
+        // Brand coverage is not the user's location; omit it outside diagnostics.
+        : "You are a helpful assistant answering a regular user in Brazilian Portuguese. Answer the question naturally and objectively, recommending the options you consider best. Keep the answer under about 120 words.";
 
     const results = await Promise.all(
       configs.map((config) => callModel(config, prompt, systemPrompt, brandName, mode))
