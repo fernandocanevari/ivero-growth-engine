@@ -65,7 +65,7 @@ const menuGroups: MenuGroup[] = [
       { title: "Pontuação GEO", url: "/dashboard/score", icon: Gauge },
       { title: "Tags de Percepção", url: "/dashboard/tags-percepcao", icon: Tags },
       { title: "Análise de Sentimento", url: "/dashboard/sentimento", icon: Shield },
-      { title: "Simulador de Influência", url: "/dashboard/simulador", icon: FlaskConical, beta: true },
+      { title: "Simulador de Influência", url: "/dashboard/simulador", icon: FlaskConical },
       { title: "LLMs.txt", url: "/dashboard/llms-txt", icon: FileCode },
       { title: "Vitrine IA", url: "/dashboard/vitrine", icon: ShoppingBag, beta: true },
     ],

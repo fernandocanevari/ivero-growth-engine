@@ -1,6 +1,6 @@
 /** P66 — rodapé da sidebar não pisca "Sua Marca / Trial" no primeiro carregamento. */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
+import { render, screen, fireEvent, within } from "@testing-library/react";
 import { MemoryRouter } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
@@ -67,5 +67,21 @@ describe("P66 sidebar footer loading", () => {
     fireEvent.focus(avatar);
     expect(document.body.textContent).not.toMatch(/Trial/);
     expect(document.body.textContent).not.toMatch(/Sua Marca/);
+  });
+
+  it("P163: Simulador sem Beta; Visibilidade IA e Vitrine IA mantêm Beta", () => {
+    localStorage.clear();
+    BRAND = { data: { brand_name: "Minha Marca" }, isLoading: false };
+    SUB = { isPaid: true, isTrial: false, plano: "autoridade", isLoading: false };
+    renderIt();
+    const simulator = screen.getByRole("link", { name: /^Simulador de Influência$/ });
+    expect(simulator).toHaveAttribute("href", "/dashboard/simulador");
+    expect(within(simulator).queryByText("Beta")).not.toBeInTheDocument();
+    for (const [label, href] of [["Visibilidade IA", "/dashboard/visibilidade-ia"], ["Vitrine IA", "/dashboard/vitrine"]]) {
+      const link = screen.getByRole("link", { name: new RegExp(`^${label} Beta$`) });
+      expect(link).toHaveAttribute("href", href);
+      expect(within(link).getByText("Beta")).toBeInTheDocument();
+    }
+    expect(screen.getAllByText("Beta")).toHaveLength(2);
   });
 });
