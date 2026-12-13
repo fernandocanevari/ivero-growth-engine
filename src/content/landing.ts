@@ -16,6 +16,20 @@ export const LANDING_META = {
     "A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini, Google Modo IA e Claude. Diagnóstico instantâneo de visibilidade em IA.",
 } as const;
 
+export const NAV_COPY = {
+  triggerLabel: "Conheça a Ivero",
+  items: [
+    { key: "recursos", label: "Recursos", subtitle: "O que a Ivero faz pela sua marca", href: "/#recursos" },
+    { key: "como-funciona", label: "Como funciona", subtitle: "Do diagnóstico ao plano de ação", href: "/#como-funciona" },
+    { key: "para-quem", label: "Para quem", subtitle: "Marcas, lojas e agências", href: "/#para-quem" },
+    { key: "precos", label: "Preços", subtitle: "Planos mensais ou anuais", href: "/#planos" },
+    { key: "sobre", label: "Sobre nós", subtitle: "Quem está por trás da Ivero", href: "/sobre", dividerBefore: true },
+    { key: "blog", label: "Blog", subtitle: "Conversas sobre ser citado pelas IAs", href: "/blog" },
+  ],
+  loginLabel: "Entrar",
+  ctaLabel: "Ver como apareço nas IAs",
+} as const;
+
 /* ── Hero ── */
 
 export const HERO = {
@@ -340,6 +354,7 @@ export const FOOTER_COPY = {
     {
       title: "Empresa",
       links: [
+        { label: "Sobre nós", href: "/sobre" },
         { label: "Blog", href: "/blog" },
         { label: "Diagnóstico", href: "/preview" },
       ],
@@ -350,7 +365,7 @@ export const FOOTER_COPY = {
         { label: "Recursos", href: "/#recursos" },
         { label: "Como funciona", href: "/#como-funciona" },
         { label: "Para quem", href: "/#para-quem" },
-        { label: "Preços", href: "/#precos" },
+        { label: "Preços", href: "/#planos" },
       ],
     },
     {

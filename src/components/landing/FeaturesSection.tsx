@@ -358,7 +358,8 @@ const FeaturesSection = () => {
 
   return (
     <section
-      className="py-16 bg-surface-3 relative overflow-hidden"
+      id="recursos"
+      className="py-16 bg-surface-3 relative overflow-hidden scroll-mt-24"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
     >

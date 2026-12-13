@@ -184,8 +184,8 @@ Ivero — Visibilidade constrói marcas duradoras.
 
 ### Links
 
-- **Empresa:** [Blog](https://ivero.com.br/blog) · [Diagnóstico](https://ivero.com.br/preview)
-- **Produto:** [Recursos](https://ivero.com.br/#recursos) · [Como funciona](https://ivero.com.br/#como-funciona) · [Para quem](https://ivero.com.br/#para-quem) · [Preços](https://ivero.com.br/#precos)
+- **Empresa:** [Sobre nós](https://ivero.com.br/sobre) · [Blog](https://ivero.com.br/blog) · [Diagnóstico](https://ivero.com.br/preview)
+- **Produto:** [Recursos](https://ivero.com.br/#recursos) · [Como funciona](https://ivero.com.br/#como-funciona) · [Para quem](https://ivero.com.br/#para-quem) · [Preços](https://ivero.com.br/#planos)
 - **Conta:** [Entrar](https://ivero.com.br/auth) · [Criar conta](https://ivero.com.br/auth)
 - **Legal:** [Central Legal](https://ivero.com.br/legal) · [Termos](https://ivero.com.br/termos-de-uso) · [Privacidade](https://ivero.com.br/politica-de-privacidade) · [Cookies](https://ivero.com.br/politica-de-cookies)
 - **Para IA:** [Versão em Markdown desta página](https://ivero.com.br/landing.md)
