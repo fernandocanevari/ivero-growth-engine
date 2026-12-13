@@ -1,11 +1,11 @@
 import { motion } from "framer-motion";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Card, CardContent } from "@/components/ui/card";
-import { Badge } from "@/components/ui/badge";
+import { SimuladorSummary } from "@/components/dashboard/SimuladorSummary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Send, CheckCircle2, XCircle, Loader2, AlertTriangle, ExternalLink, Globe, Search, RefreshCw } from "lucide-react";
+import { Send, Loader2 } from "lucide-react";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { getGeoContext } from "@/lib/brand-coverage";
 import { supabase } from "@/integrations/supabase/client";
@@ -27,17 +27,6 @@ interface SimResult {
 }
 
 export default function SimuladorPage() {
-  const getHost = (uri: string) => {
-    try {
-      return new URL(uri).hostname.replace(/^www\./, "");
-    } catch {
-      return uri;
-    }
-  };
-  const mentionsInSource = (c: Citation, brand: string) => {
-    const b = brand.toLowerCase();
-    return c.title.toLowerCase().includes(b) || c.uri.toLowerCase().includes(b);
-  };
   const [query, setQuery] = useState("");
   const [lastQuery, setLastQuery] = useState("");
   const [results, setResults] = useState<SimResult[] | null>(null);
@@ -48,20 +37,23 @@ export default function SimuladorPage() {
   const brandName = brand?.brand_name || "Sua Marca";
   const geoContext = brand ? getGeoContext(brand) : undefined;
 
-  const handleSearch = async () => {
-    if (!query.trim()) return;
+  const handleSearch = async (question = query) => {
+    if (!question.trim()) return;
     setLoading(true);
     setResults(null);
-    setLastQuery(query);
+    setLastQuery(question);
 
     try {
       const { data, error } = await supabase.functions.invoke("simulate-ai", {
-        body: { prompt: query, brandName, mode: "simulator", geoContext },
+        body: { prompt: question, brandName, mode: "simulator", geoContext },
       });
 
       if (error) throw error;
       if (data?.error) throw new Error(data.error);
 
+      for (const result of data.results || []) {
+        if (result.error) console.error("Simulador model error:", result.model, result.errorMessage);
+      }
       setResults(data.results);
     } catch (e: any) {
       console.error("Simulador error:", e);
@@ -126,7 +118,7 @@ export default function SimuladorPage() {
               onKeyDown={(e) => e.key === "Enter" && !loading && handleSearch()}
               className="flex-1"
             />
-            <Button onClick={handleSearch} disabled={loading || !query.trim()} className="bg-primary text-primary-foreground">
+            <Button onClick={() => handleSearch()} disabled={loading || !query.trim()} className="bg-primary text-primary-foreground">
               {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
               {loading ? "Buscando..." : "Simular"}
             </Button>
@@ -135,147 +127,19 @@ export default function SimuladorPage() {
       </Card>
 
       {results && (
-        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }} className="grid grid-cols-1 md:grid-cols-2 gap-4">
-          {results.map((r) => (
-            <Card key={r.model} className={r.error ? "border-l-4 border-l-yellow-500 opacity-75" : r.mentionsBrand ? "border-l-4 border-l-emerald-500" : ""}>
-              <CardContent className="p-5">
-                <div className="flex items-center justify-between mb-3">
-                  <p className="text-base font-semibold text-foreground">{r.model}</p>
-                  {r.error ? (
-                    <Badge variant="outline" className="text-[10px] border-yellow-300 text-yellow-700 bg-yellow-50">
-                      <AlertTriangle className="h-3 w-3 mr-1" /> {r.errorMessage || "Indisponível"}
-                    </Badge>
-                  ) : r.mentionsBrand ? (
-                    <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 text-[10px]">
-                      <CheckCircle2 className="h-3 w-3 mr-1" /> Menciona {brandName}
-                    </Badge>
-                  ) : (
-                    <Badge variant="outline" className="text-[10px] text-muted-foreground">
-                      <XCircle className="h-3 w-3 mr-1" /> Não menciona
-                    </Badge>
-                  )}
-                </div>
-                <p className="text-sm text-muted-foreground leading-relaxed">
-                  {r.error ? `Este modelo está temporariamente indisponível (${r.errorMessage}).` : `"${r.response}"`}
-                </p>
-
-                {!r.error && r.model === "Google Modo IA" && (!r.citations || r.citations.length === 0) && (
-                  <div className="mt-4 pt-4 border-t border-border space-y-3">
-                    <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                      <Search className="h-3.5 w-3.5" />
-                      Gemini 2.5 Flash Lite não retornou fontes para esta resposta.
-                    </div>
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      onClick={handleRetryGemini}
-                      disabled={retryingGemini}
-                      className="h-8 text-xs"
-                    >
-                      {retryingGemini ? (
-                        <Loader2 className="h-3.5 w-3.5 mr-1.5 animate-spin" />
-                      ) : (
-                        <RefreshCw className="h-3.5 w-3.5 mr-1.5" />
-                      )}
-                      {retryingGemini ? "Tentando novamente..." : "Tentar buscar fontes novamente"}
-                    </Button>
-                  </div>
-                )}
-
-
-
-                {!r.error && r.citations && r.citations.length > 0 && (() => {
-                  const sorted = [...r.citations].sort((a, b) => {
-                    const am = mentionsInSource(a, brandName) ? 0 : 1;
-                    const bm = mentionsInSource(b, brandName) ? 0 : 1;
-                    return am - bm;
-                  });
-                  const domains = new Set(sorted.map((c) => getHost(c.uri)));
-                  const brandHits = sorted.filter((c) => mentionsInSource(c, brandName)).length;
-                  return (
-                    <div className="mt-4 pt-4 border-t border-border">
-                      <div className="flex items-center gap-1.5 mb-1 flex-wrap">
-                        <Globe className="h-3.5 w-3.5 text-primary" />
-                        <p className="text-xs font-semibold text-foreground">
-                          Fontes citadas ({sorted.length})
-                        </p>
-                        <Badge variant="outline" className="text-[9px] ml-1 border-primary/30 text-primary bg-primary/5">
-                          Grounding em tempo real
-                        </Badge>
-                        <Badge variant="outline" className="text-[9px] border-border text-muted-foreground">
-                          {domains.size} {domains.size === 1 ? "domínio" : "domínios"}
-                        </Badge>
-                      </div>
-                      <p className="text-[11px] text-muted-foreground mb-3">
-                        Páginas que o Gemini 2.5 Flash Lite consultou em tempo real para responder.
-                        {brandHits > 0 && (
-                          <span className="ml-1 text-emerald-700 font-medium">
-                            {brandHits} de {sorted.length} mencionam {brandName}.
-                          </span>
-                        )}
-                      </p>
-                      <ul className="space-y-2">
-                        {sorted.map((c, i) => {
-                          const host = getHost(c.uri);
-                          const mentions = mentionsInSource(c, brandName);
-                          return (
-                            <li
-                              key={`${c.uri}-${i}`}
-                              className="group flex items-start gap-2.5 p-2 rounded-md border border-border bg-background hover:bg-secondary/40 hover:border-primary/20 transition-colors"
-                            >
-                              <span className="text-[10px] font-mono text-muted-foreground mt-1 shrink-0 w-5 text-right">
-                                [{i + 1}]
-                              </span>
-                              <img
-                                src={`https://www.google.com/s2/favicons?domain=${host}&sz=32`}
-                                alt=""
-                                width={16}
-                                height={16}
-                                className="mt-0.5 shrink-0 rounded-sm"
-                                onError={(e) => {
-                                  (e.currentTarget as HTMLImageElement).style.display = "none";
-                                }}
-                              />
-                              <div className="flex-1 min-w-0">
-                                <div className="flex items-start justify-between gap-2">
-                                  <a
-                                    href={c.uri}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    className="text-xs font-medium text-foreground hover:text-primary line-clamp-2 leading-snug"
-                                    title={c.uri}
-                                  >
-                                    {c.title}
-                                  </a>
-                                  <a
-                                    href={c.uri}
-                                    target="_blank"
-                                    rel="noopener noreferrer"
-                                    aria-label="Abrir fonte"
-                                    className="shrink-0 text-muted-foreground hover:text-primary opacity-60 group-hover:opacity-100 transition-opacity"
-                                  >
-                                    <ExternalLink className="h-3.5 w-3.5" />
-                                  </a>
-                                </div>
-                                <div className="flex items-center gap-1.5 mt-0.5 flex-wrap">
-                                  <span className="text-[10px] text-muted-foreground truncate">{host}</span>
-                                  {mentions && (
-                                    <Badge className="bg-emerald-100 text-emerald-700 hover:bg-emerald-100 text-[9px] px-1.5 py-0">
-                                      <CheckCircle2 className="h-2.5 w-2.5 mr-0.5" /> Menciona {brandName}
-                                    </Badge>
-                                  )}
-                                </div>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    </div>
-                  );
-                })()}
-              </CardContent>
-            </Card>
-          ))}
+        <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+          <SimuladorSummary
+            key={lastQuery}
+            brand={brandName}
+            rows={results.map((r) => ({
+              name: r.model,
+              answered: !r.error && !!r.response?.trim(),
+              mentioned: r.mentionsBrand,
+              text: r.response,
+              pages: r.citations,
+            }))}
+            onRetry={() => handleSearch(lastQuery)}
+          />
         </motion.div>
       )}
 
