@@ -2,6 +2,7 @@ import { useId, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { consultedSites, simuladorScenario, type SimuladorAnswer } from "@/lib/simulador-scenario";
+import { SimuladorAnswerText } from "@/components/dashboard/SimuladorAnswerText";
 
 const success = "bg-emerald-100 text-emerald-700";
 const coral = "bg-[#F5C4B3] text-[#4A1B0C]";
@@ -36,7 +37,7 @@ function AnswerRow({ row }: { row: SimuladorAnswer }) {
       )}
       {row.answered && open && (
         <div id={id} className="mt-3 space-y-3 text-[13px] leading-relaxed text-muted-foreground break-words">
-          <p className="whitespace-pre-wrap">{row.text}</p>
+          <SimuladorAnswerText text={row.text} />
           {sites.length > 0 && (
             <div className="border-t border-border pt-3">
               <p className="font-medium text-foreground">Páginas que o Google consultou</p>

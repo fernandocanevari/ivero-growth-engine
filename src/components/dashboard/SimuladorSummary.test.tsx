@@ -65,4 +65,26 @@ describe("SimuladorSummary", () => {
     mount(rows(4, cited as number)); fireEvent.click(screen.getByRole("button", { name: label as string }));
     expect(screen.getByText("Ações da marca")).toBeInTheDocument();
   });
+  it("formats markdown after opening an answer and preserves the cited pill", () => {
+    const data = rows(1, 1);
+    data[0].text = "A **Renner** é uma opção.";
+    mount(data);
+    const item = screen.getByText("ChatGPT", { exact: true }).closest("li")!;
+    expect(within(item).getByText("citou", { exact: true })).toBeInTheDocument();
+    fireEvent.click(within(item).getByRole("button", { name: "Ver resposta" }));
+    expect(within(item).getByText("Renner", { selector: "strong" })).toBeInTheDocument();
+    expect(item).not.toHaveTextContent("**");
+    expect(within(item).getByText("citou", { exact: true })).toBeInTheDocument();
+  });
+  it("formats markdown after opening an answer and preserves the not-cited pill", () => {
+    const data = rows(1, 0);
+    data[0].text = "A **Renner** é uma opção.";
+    mount(data);
+    const item = screen.getByText("ChatGPT", { exact: true }).closest("li")!;
+    expect(within(item).getByText("não citou", { exact: true })).toBeInTheDocument();
+    fireEvent.click(within(item).getByRole("button", { name: "Ver resposta" }));
+    expect(within(item).getByText("Renner", { selector: "strong" })).toBeInTheDocument();
+    expect(item).not.toHaveTextContent("**");
+    expect(within(item).getByText("não citou", { exact: true })).toBeInTheDocument();
+  });
 });
