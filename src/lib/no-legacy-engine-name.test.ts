@@ -32,13 +32,13 @@ function sourceFiles(directory: string): string[] {
 }
 
 describe("legacy engine display names", () => {
-  it("keeps legacy names and grounding jargon out of user- and agent-facing sources", () => {
+  it("keeps legacy names, workaround phrasing and grounding jargon out of user- and agent-facing sources", () => {
     const files = [...SCAN_DIRECTORIES.flatMap(sourceFiles), ...SCAN_FILES]
       .filter((file) => !ALLOW_LIST[file]);
     const violations = files.flatMap((file) => {
       const lines = readFileSync(file, "utf8").split("\n");
       return lines.flatMap((line, index) =>
-        /Google Modo IA|Modo IA|Google AI Mode|AI Mode|grounding/i.test(line)
+        /Google Modo IA|Modo IA|Google AI Mode|AI Mode|grounding|Gemini \+ Google|com e sem busca do Google|com ou sem busca do Google/i.test(line)
           ? [`${file}:${index + 1}: ${line.trim()}`]
           : [],
       );

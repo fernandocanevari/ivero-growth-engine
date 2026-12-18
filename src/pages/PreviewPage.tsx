@@ -263,7 +263,7 @@ function getScoreLevel(score: number) {
 }
 
 const iveroFeatures = [
-  { icon: Activity, label: "Monitoramento Multi-IA", desc: "Presença em ChatGPT e Gemini (com e sem busca do Google)" },
+  { icon: Activity, label: "Monitoramento Multi-IA", desc: "Presença em ChatGPT, Gemini e Gemini +Google" },
   { icon: Gauge, label: "Score GEO em Tempo Real", desc: "Índice de visibilidade atualizado continuamente" },
   { icon: LineChart, label: "Análise Comparativa", desc: "Benchmark contra concorrentes do seu setor" },
   { icon: Radio, label: "Alertas Inteligentes", desc: "Notificações quando sua marca é mencionada" },
@@ -1668,7 +1668,7 @@ function PreScanUrlModal({ open, onSubmit }: { open: boolean; onSubmit: (url: st
           <p className="text-sm text-muted-foreground">
             {submitting
               ? "Conectando aos modelos de IA. A análise vai iniciar automaticamente."
-              : "Informe o site da sua marca. Vamos investigar como ChatGPT e Gemini, com e sem busca do Google, enxergam você."}
+              : "Informe o site da sua marca. Vamos investigar como ChatGPT, Gemini e Gemini +Google enxergam você."}
           </p>
         </DialogHeader>
 

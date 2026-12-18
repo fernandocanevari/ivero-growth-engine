@@ -1,6 +1,6 @@
 # Ivero — Descubra se sua marca está invisível para as IAs
 
-> A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini (com e sem busca do Google) e Claude. Diagnóstico instantâneo de visibilidade em IA.
+> A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini, Gemini +Google e Claude. Diagnóstico instantâneo de visibilidade em IA.
 
 - URL canônica: https://ivero.com.br/
 - Versão Markdown desta página: https://ivero.com.br/landing.md
@@ -18,7 +18,7 @@ Diagnóstico instantâneo. Sem cadastro, sem enrolação.
 
 Quando a IA não cita sua marca, a escolha do seu cliente vai para outro lugar.
 
-- **Invisibilidade nas IAs** — Quando alguém pergunta ao ChatGPT ou ao Gemini (com ou sem busca do Google) sobre seu setor, sua marca simplesmente não aparece.
+- **Invisibilidade nas IAs** — Quando alguém pergunta ao ChatGPT, ao Gemini ou ao Gemini +Google sobre seu setor, sua marca simplesmente não aparece.
 - **Concorrentes sendo recomendados** — Enquanto você não monitora, IAs generativas estão recomendando seus concorrentes em vez da sua marca.
 - **Decisões sem dados de IA** — Sem entender como as IAs percebem sua marca, suas estratégias de conteúdo e posicionamento são cegas.
 
@@ -28,7 +28,7 @@ Chamada para ação: **Descubra como sua marca aparece na IA**
 
 ### Passo 01 — Monitore as respostas
 
-A Ivero consulta as principais IAs generativas (ChatGPT e Gemini, com e sem busca do Google — neste caso, o Gemini consultando a busca do Google em tempo real) com perguntas reais do seu setor e registra se sua marca aparece — e como aparece.
+A Ivero consulta as principais IAs generativas (ChatGPT, Gemini, Gemini +Google e Claude) com perguntas reais do seu setor e registra se sua marca aparece — e como aparece. Gemini +Google é o Gemini consultando a busca do Google na hora da resposta.
 
 ### Passo 02 — Analise e compare
 
@@ -40,14 +40,14 @@ A Ivero gera planos de ação estratégicos para melhorar o posicionamento da su
 
 ## Recursos da Ivero para a presença da sua marca nas IAs
 
-- **Monitoramento Multi-IA** — Rastreie menções da sua marca no ChatGPT e no Gemini (com e sem busca do Google), os motores generativos com maior alcance.
+- **Monitoramento Multi-IA** — Rastreie menções da sua marca no ChatGPT, no Gemini e no Gemini +Google, os motores generativos com maior alcance.
 - **Análise Comparativa** — Compare sua visibilidade com concorrentes diretos em cada motor de IA.
 - **Score de Visibilidade GEO** — Métrica proprietária de 0 a 100 que quantifica sua presença nas respostas de IA.
 - **Análise de Sentimento** — Entenda se a IA fala da sua marca de forma positiva, neutra ou negativa.
 - **Planos de Ação Estratégicos** — Receba recomendações prescritivas para melhorar sua presença em IA.
 - **Alertas em Tempo Real** — Seja notificado quando houver mudanças na forma como IAs citam sua marca.
 - **Mapa de Prompts Estratégicos** — Descubra quais perguntas fazem sua marca aparecer — e quais não fazem.
-- **Dominância por Modelo de IA** — Compare sua visibilidade no ChatGPT e no Gemini (com e sem busca do Google) — lado a lado com seus concorrentes.
+- **Dominância por Modelo de IA** — Compare sua visibilidade no ChatGPT, no Gemini e no Gemini +Google — lado a lado com seus concorrentes.
 - **Simulador de Influência em IA** — Teste perguntas reais e veja como cada modelo responde sobre sua marca — em tempo real.
 - **Vitrine IA** — Acompanhe se sua marca aparece quando a IA recomenda onde comprar — loja citada, produto e evolução da frequência ao longo do tempo.
 
@@ -148,7 +148,7 @@ Se você cuida da presença digital de mais de uma marca, a Ivero trabalha junto
 
 ### O que é GEO (Generative Engine Optimization)?
 
-GEO é a disciplina de otimizar a presença e visibilidade de uma marca nas respostas geradas por IAs como ChatGPT e Gemini (com e sem busca do Google). Na leitura com busca, o Gemini consulta a busca do Google em tempo real. Diferente do SEO tradicional, que foca em buscadores, o GEO garante que sua marca seja recomendada quando usuários fazem perguntas diretamente a assistentes de IA.
+GEO é a disciplina de otimizar a presença e visibilidade de uma marca nas respostas geradas por IAs como ChatGPT, Gemini e Gemini +Google. Diferente do SEO tradicional, que foca em buscadores, o GEO garante que sua marca seja recomendada quando usuários fazem perguntas diretamente a assistentes de IA.
 
 ### Como a Ivero monitora as respostas das IAs?
 
@@ -156,7 +156,7 @@ A Ivero realiza consultas estratégicas e contínuas às principais IAs generati
 
 ### Quais IAs a Ivero monitora?
 
-Hoje monitoramos quatro leituras das IAs com maior alcance: ChatGPT (OpenAI), Claude (Anthropic) e duas do Gemini (Google), uma com busca e outra sem. Na leitura com busca, o Gemini consulta a busca do Google em tempo real. Perplexity, GPT-5 e Copilot estão no roadmap para as próximas fases.
+Hoje monitoramos quatro leituras das IAs com maior alcance: ChatGPT (OpenAI), Claude (Anthropic), Gemini e Gemini +Google (Google). Gemini +Google é o Gemini consultando a busca do Google na hora da resposta. Perplexity, GPT-5 e Copilot estão no roadmap para as próximas fases.
 
 ### O que é o GEO Visibility Score?
 

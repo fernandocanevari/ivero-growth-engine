@@ -32,7 +32,7 @@ const MonitoringMockup = () => (
     {[
       { name: "ChatGPT", mentions: 142 },
       { name: "Gemini", mentions: 89 },
-      { name: "Gemini + Google", mentions: 67 },
+      { name: "Gemini +Google", mentions: 67 },
     ].map((ai) => {
       const color = ai.mentions >= 100 ? "text-emerald-500" :
                     ai.mentions >= 70 ? "text-emerald-400" :
@@ -226,7 +226,7 @@ const DominanceMockup = () => {
   const data = [
     { ai: "ChatGPT", you: 72, competitor: 58 },
     { ai: "Gemini", you: 45, competitor: 61 },
-    { ai: "Gemini + Google", you: 88, competitor: 34 },
+    { ai: "Gemini +Google", you: 88, competitor: 34 },
   ];
   const barColor = (pct: number) =>
     pct >= 75 ? "bg-emerald-500" : pct >= 50 ? "bg-emerald-400" : pct >= 40 ? "bg-amber-400" : "bg-destructive";
@@ -264,7 +264,7 @@ const SimulatorMockup = () => (
     {[
       { ai: "ChatGPT", dot: "bg-emerald-500", text: "Sim, recomendamos a marca X como líder..." },
       { ai: "Gemini", dot: "bg-amber-400", text: "Entre as opções disponíveis, a marca X..." },
-      { ai: "Gemini + Google", dot: "bg-muted-foreground/50", text: "A marca X é uma alternativa interessante..." },
+      { ai: "Gemini +Google", dot: "bg-muted-foreground/50", text: "A marca X é uma alternativa interessante..." },
     ].map((item) => (
       <div key={item.ai} className="p-2.5 rounded-lg bg-ivero-card-inner text-xs space-y-0.5">
         <div className="flex items-center gap-1.5">

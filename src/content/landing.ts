@@ -13,7 +13,7 @@ export const LANDING_META = {
   siteUrl: "https://ivero.com.br",
   title: "Ivero — Descubra se sua marca está invisível para as IAs",
   description:
-    "A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini (com e sem busca do Google) e Claude. Diagnóstico instantâneo de visibilidade em IA.",
+    "A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini, Gemini +Google e Claude. Diagnóstico instantâneo de visibilidade em IA.",
 } as const;
 
 export const NAV_COPY = {
@@ -64,7 +64,7 @@ export const PROBLEM = {
       key: "invisibilidade",
       title: "Invisibilidade nas IAs",
       description:
-        "Quando alguém pergunta ao ChatGPT ou ao Gemini (com ou sem busca do Google) sobre seu setor, sua marca simplesmente não aparece.",
+        "Quando alguém pergunta ao ChatGPT, ao Gemini ou ao Gemini +Google sobre seu setor, sua marca simplesmente não aparece.",
     },
     {
       key: "concorrentes",
@@ -91,7 +91,7 @@ export const STEPS = {
       number: "01",
       title: "Monitore as respostas",
       description:
-        "A Ivero consulta as principais IAs generativas (ChatGPT e Gemini, com e sem busca do Google — neste caso, o Gemini consultando a busca do Google em tempo real) com perguntas reais do seu setor e registra se sua marca aparece — e como aparece.",
+        "A Ivero consulta as principais IAs generativas (ChatGPT, Gemini, Gemini +Google e Claude) com perguntas reais do seu setor e registra se sua marca aparece — e como aparece. Gemini +Google é o Gemini consultando a busca do Google na hora da resposta.",
     },
     {
       key: "analisar",
@@ -122,7 +122,7 @@ export const FEATURES = {
       key: "monitoring",
       title: "Monitoramento Multi-IA",
       description:
-        "Rastreie menções da sua marca no ChatGPT e no Gemini (com e sem busca do Google), os motores generativos com maior alcance.",
+        "Rastreie menções da sua marca no ChatGPT, no Gemini e no Gemini +Google, os motores generativos com maior alcance.",
     },
     {
       key: "compare",
@@ -164,7 +164,7 @@ export const FEATURES = {
       key: "dominance",
       title: "Dominância por Modelo de IA",
       description:
-        "Compare sua visibilidade no ChatGPT e no Gemini (com e sem busca do Google) — lado a lado com seus concorrentes.",
+        "Compare sua visibilidade no ChatGPT, no Gemini e no Gemini +Google — lado a lado com seus concorrentes.",
     },
     {
       key: "simulator",
@@ -298,7 +298,7 @@ export const FAQ = {
       key: "geo",
       question: "O que é GEO (Generative Engine Optimization)?",
       answer:
-        "GEO é a disciplina de otimizar a presença e visibilidade de uma marca nas respostas geradas por IAs como ChatGPT e Gemini (com e sem busca do Google). Na leitura com busca, o Gemini consulta a busca do Google em tempo real. Diferente do SEO tradicional, que foca em buscadores, o GEO garante que sua marca seja recomendada quando usuários fazem perguntas diretamente a assistentes de IA.",
+        "GEO é a disciplina de otimizar a presença e visibilidade de uma marca nas respostas geradas por IAs como ChatGPT, Gemini e Gemini +Google. Diferente do SEO tradicional, que foca em buscadores, o GEO garante que sua marca seja recomendada quando usuários fazem perguntas diretamente a assistentes de IA.",
     },
     {
       key: "como-monitora",
@@ -310,7 +310,7 @@ export const FAQ = {
       key: "quais-ias",
       question: "Quais IAs a Ivero monitora?",
       answer:
-        "Hoje monitoramos quatro leituras das IAs com maior alcance: ChatGPT (OpenAI), Claude (Anthropic) e duas do Gemini (Google), uma com busca e outra sem. Na leitura com busca, o Gemini consulta a busca do Google em tempo real. Perplexity, GPT-5 e Copilot estão no roadmap para as próximas fases.",
+        "Hoje monitoramos quatro leituras das IAs com maior alcance: ChatGPT (OpenAI), Claude (Anthropic), Gemini e Gemini +Google (Google). Gemini +Google é o Gemini consultando a busca do Google na hora da resposta. Perplexity, GPT-5 e Copilot estão no roadmap para as próximas fases.",
     },
     {
       key: "score",

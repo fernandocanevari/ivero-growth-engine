@@ -7,7 +7,7 @@ export type VitrineEngine = "chatgpt" | "google_ai" | "claude";
 
 export const ENGINE_LABEL: Record<VitrineEngine, string> = {
   claude: "Claude",
-  google_ai: "Gemini + Google",
+  google_ai: "Gemini +Google",
   chatgpt: "ChatGPT",
 };
 

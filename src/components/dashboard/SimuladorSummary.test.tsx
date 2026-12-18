@@ -49,6 +49,11 @@ describe("SimuladorSummary", () => {
     expect(screen.queryByText("Páginas que o Google consultou")).not.toBeInTheDocument();
     expect(container.textContent).not.toMatch(/Erro HTTP|Gemini 2\.5|Grounding|vertexaisearch|bordo|multa|voo/i);
   });
+  it("renders Gemini +Google as one exact text label without markup around Google", () => {
+    mount(rows(4, 4));
+    const label = screen.getByText("Gemini +Google", { exact: true });
+    expect(label.innerHTML).toBe("Gemini +Google");
+  });
   it("shows zero-response headline without support and retries once", () => {
     const retry = vi.fn(); mount(rows(0, 0), retry);
     expect(screen.getByRole("heading", { name: "Nenhuma das 4 IAs respondeu desta vez." })).toBeInTheDocument();
