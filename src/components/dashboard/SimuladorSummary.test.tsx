@@ -3,12 +3,13 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 import { SimuladorSummary } from "./SimuladorSummary";
 import type { SimuladorAnswer } from "@/lib/simulador-scenario";
+import { engineLabel } from "@/lib/engine-labels";
 
 afterEach(cleanup);
 const names = ["ChatGPT", "Gemini", "Google Modo IA", "Claude"];
 const rows = (answered: number, cited: number): SimuladorAnswer[] => names.map((name, i) => ({
   name, answered: i < answered, mentioned: i < cited,
-  text: i < answered ? `Resposta completa de ${name}` : "Erro HTTP 402 Gemini 2.5 Grounding vertexaisearch",
+  text: i < answered ? `Resposta completa de ${engineLabel(name)}` : "Erro HTTP 402 Gemini 2.5 Grounding vertexaisearch",
   pages: [{ title: "Página A", uri: "https://pernambucanas.com.br/a" }, { title: "Página B", uri: "https://pernambucanas.com.br/b" }, { title: "Unknown", uri: "https://vertexaisearch.cloud.google.com/redirect" }],
 }));
 const mount = (data: SimuladorAnswer[], retry = vi.fn()) => render(<MemoryRouter><Routes>
@@ -28,7 +29,7 @@ describe("SimuladorSummary", () => {
     expect(screen.getByRole("heading", { name: headline as string })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: label as string })).toBeInTheDocument();
     data.forEach((row) => {
-      const item = screen.getByText(row.name, { exact: true }).closest("li")!;
+      const item = screen.getByText(engineLabel(row.name), { exact: true }).closest("li")!;
       expect(within(item).getByText(!row.answered ? "não respondeu" : row.mentioned ? "citou" : "não citou", { exact: true })).toBeInTheDocument();
       expect(screen.queryByText(row.text, { exact: true })).not.toBeInTheDocument();
       if (row.answered) {

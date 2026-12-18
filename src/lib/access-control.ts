@@ -69,7 +69,7 @@ export const LOCKED_ROUTE_INFO: Record<
   "/dashboard/monitoramento": {
     title: "Monitoramento Multi-IA",
     description:
-      "Veja em tempo real quando e como ChatGPT, Gemini e Google Modo IA mencionam (ou ignoram) sua marca.",
+      "Veja em tempo real quando e como ChatGPT e Gemini (com e sem busca do Google) mencionam (ou ignoram) sua marca.",
   },
   "/dashboard/comparativo": {
     title: "Análise Comparativa",

@@ -141,7 +141,7 @@ var mcp_default = defineMcp({
   name: "ivero-mcp",
   title: "Ivero \u2014 AI Influence Auditor",
   version: "0.1.0",
-  instructions: "Ivero audits how AI assistants (ChatGPT, Gemini, Google AI Mode, Claude) mention a brand. Use these read-only tools to fetch the signed-in user's brand profile, competitors and audit reports (overall score, per-pillar breakdown, keyword cloud, per-engine mentions).",
+  instructions: "Ivero audits how AI assistants (ChatGPT, Gemini, Gemini + Google (Gemini with Google Search), Claude) mention a brand. Use these read-only tools to fetch the signed-in user's brand profile, competitors and audit reports (overall score, per-pillar breakdown, keyword cloud, per-engine mentions).",
   auth: auth.oauth.issuer({
     issuer: `https://${projectRef}.supabase.co/auth/v1`,
     acceptedAudiences: "authenticated"

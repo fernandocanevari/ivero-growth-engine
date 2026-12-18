@@ -9,6 +9,7 @@ import { Separator } from "@/components/ui/separator";
 import { cn } from "@/lib/utils";
 import { Quote, MessageSquare, Bot, TrendingUp } from "lucide-react";
 import type { KeywordCloudEntry, KeywordSentiment } from "@/lib/keyword-cloud";
+import { engineLabel } from "@/lib/engine-labels";
 
 interface Props {
   open: boolean;
@@ -97,7 +98,7 @@ export function KeywordDetailSheet({ open, onOpenChange, entry, totalModels = 5 
                   <div key={m.model} className="space-y-1">
                     <div className="flex items-center justify-between text-xs">
                       <span className={cn("font-medium", isTop ? "text-foreground" : "text-foreground/80")}>
-                        {m.model}
+                        {engineLabel(m.model)}
                         {isTop && (
                           <span className="ml-2 inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-wider text-primary">
                             <TrendingUp className="h-3 w-3" /> mais forte
@@ -148,7 +149,7 @@ export function KeywordDetailSheet({ open, onOpenChange, entry, totalModels = 5 
                         "{ex.quote}"
                       </p>
                       <p className="mt-2 text-[11px] uppercase tracking-wider font-semibold text-muted-foreground">
-                        — {ex.model}
+                        — {engineLabel(ex.model)}
                       </p>
                     </div>
                   </div>

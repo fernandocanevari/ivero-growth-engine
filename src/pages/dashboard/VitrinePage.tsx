@@ -213,7 +213,7 @@ export default function VitrinePage() {
         </div>
         <p className="text-sm text-muted-foreground max-w-3xl">
           Cadastre as perguntas de compra do seu mercado. A cada rodada consultamos {" "}
-          <strong>Claude</strong>, <strong>Google Modo IA</strong> e <strong>ChatGPT</strong> com busca ao vivo,
+          <strong>Claude</strong>, <strong>Gemini + Google</strong> e <strong>ChatGPT</strong> com busca ao vivo,
           restrita a Brasil e português, e registramos quais lojas foram citadas.
         </p>
       </div>

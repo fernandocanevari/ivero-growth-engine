@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { consultedSites, simuladorScenario, type SimuladorAnswer } from "@/lib/simulador-scenario";
 import { SimuladorAnswerText } from "@/components/dashboard/SimuladorAnswerText";
+import { engineLabel } from "@/lib/engine-labels";
 
 const success = "bg-emerald-100 text-emerald-700";
 const coral = "bg-[#F5C4B3] text-[#4A1B0C]";
@@ -25,7 +26,7 @@ function AnswerRow({ row }: { row: SimuladorAnswer }) {
   return (
     <li className="px-5 py-4">
       <div className="flex items-center justify-between gap-3">
-        <p className="text-sm font-medium text-foreground">{row.name}</p>
+        <p className="text-sm font-medium text-foreground">{engineLabel(row.name)}</p>
         <span className={`shrink-0 rounded-full px-2.5 py-1 text-xs font-medium ${!row.answered ? "bg-muted text-muted-foreground" : row.mentioned ? success : coral}`}>
           {!row.answered ? "não respondeu" : row.mentioned ? "citou" : "não citou"}
         </span>

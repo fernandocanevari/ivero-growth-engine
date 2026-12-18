@@ -10,7 +10,7 @@ const milestones = [
     year: "2024",
     title: "A revelação",
     description:
-      "Percebemos que executivos já não perguntavam apenas ao Google sobre fornecedores. ChatGPT, Gemini e Google Modo IA haviam se tornado o primeiro contato de decisores — e a maioria das marcas nem sabia que estava sendo julgada por algoritmos, não por humanos.",
+      "Percebemos que executivos já não perguntavam apenas ao Google sobre fornecedores. ChatGPT e Gemini (com e sem busca do Google) haviam se tornado o primeiro contato de decisores — e a maioria das marcas nem sabia que estava sendo julgada por algoritmos, não por humanos.",
     icon: Lightbulb,
     highlight: "O problema",
   },
@@ -26,7 +26,7 @@ const milestones = [
     year: "2025",
     title: "Multi-modelo",
     description:
-      "Desenvolvemos nossa infraestrutura para consultar simultaneamente OpenAI, Gemini e Google Modo IA. Cada modelo &quot;pensa&quot; diferente — entender todos é a única forma de mapear a verdadeira percepção da marca.",
+      "Desenvolvemos nossa infraestrutura para consultar simultaneamente OpenAI e Gemini, com e sem busca do Google. Cada modelo &quot;pensa&quot; diferente — entender todos é a única forma de mapear a verdadeira percepção da marca.",
     icon: Zap,
     highlight: "Tecnologia",
   },

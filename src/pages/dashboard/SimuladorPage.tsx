@@ -83,7 +83,7 @@ export default function SimuladorPage() {
       const fresh: SimResult | undefined = (data.results || []).find(
         (r: SimResult) => r.model === "Google Modo IA",
       );
-      if (!fresh) throw new Error("Google Modo IA ausente na resposta");
+      if (!fresh) throw new Error("Gemini + Google ausente na resposta");
 
       setResults((prev) =>
         prev ? prev.map((r) => (r.model === "Google Modo IA" ? fresh : r)) : prev,
@@ -92,12 +92,12 @@ export default function SimuladorPage() {
       if (!fresh.citations || fresh.citations.length === 0) {
         toast({
           title: "Sem fontes novamente",
-          description: "O Gemini 2.5 Flash Lite ainda não retornou grounding para esta pergunta.",
+          description: "O Gemini + Google ainda não trouxe resposta para esta pergunta.",
         });
       } else {
         toast({
           title: "Fontes atualizadas",
-          description: `${fresh.citations.length} fonte(s) retornada(s) pelo Gemini 2.5 Flash Lite.`,
+          description: `${fresh.citations.length} fonte(s) retornada(s) pelo Gemini + Google.`,
         });
       }
     } catch (e: any) {

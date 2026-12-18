@@ -16,6 +16,7 @@ import { toast } from "@/hooks/use-toast";
 import { formatPhoneBR } from "@/lib/format-phone";
 import { BrandCoverageSection, validateBrandCoverage } from "@/components/dashboard/BrandCoverageSection";
 import BrandProfileModal from "@/components/dashboard/BrandProfileModal";
+import { engineLabel } from "@/lib/engine-labels";
 
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 
@@ -340,7 +341,7 @@ export default function ConfiguracoesPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-foreground">{name}</p>
+                      <p className="text-sm font-medium text-foreground">{engineLabel(name)}</p>
                       {meta.badge && (
                         <span className="text-[10px] font-semibold text-primary bg-primary/10 px-1.5 py-0.5 rounded">
                           {meta.badge}
@@ -366,7 +367,7 @@ export default function ConfiguracoesPage() {
                   </div>
                   <div className="flex-1 min-w-0">
                     <div className="flex items-center gap-2">
-                      <p className="text-sm font-medium text-muted-foreground">{name}</p>
+                      <p className="text-sm font-medium text-muted-foreground">{engineLabel(name)}</p>
                       <span className="text-[10px] font-semibold text-muted-foreground bg-muted px-1.5 py-0.5 rounded">
                         Upgrade
                       </span>

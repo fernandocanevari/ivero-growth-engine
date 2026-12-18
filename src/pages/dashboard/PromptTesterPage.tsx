@@ -10,6 +10,7 @@ import { getGeoContext } from "@/lib/brand-coverage";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
 import { toast } from "@/hooks/use-toast";
+import { engineLabel } from "@/lib/engine-labels";
 
 interface TestResult {
   id: number;
@@ -118,7 +119,7 @@ export default function PromptTesterPage() {
                         ) : (
                           <XCircle className="h-3 w-3" />
                         )}
-                        {model}
+                        {engineLabel(model)}
                         {info.error && <span className="ml-0.5">({info.errorMessage})</span>}
                       </Badge>
                     ))}

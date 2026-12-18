@@ -23,6 +23,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { identifyLead, track } from "@/lib/analytics";
 import { formatPhoneBR } from "@/lib/format-phone";
+import { engineLabel } from "@/lib/engine-labels";
 import {
   RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
   ResponsiveContainer,
@@ -262,7 +263,7 @@ function getScoreLevel(score: number) {
 }
 
 const iveroFeatures = [
-  { icon: Activity, label: "Monitoramento Multi-IA", desc: "Presença em ChatGPT, Gemini e Google Modo IA" },
+  { icon: Activity, label: "Monitoramento Multi-IA", desc: "Presença em ChatGPT e Gemini (com e sem busca do Google)" },
   { icon: Gauge, label: "Score GEO em Tempo Real", desc: "Índice de visibilidade atualizado continuamente" },
   { icon: LineChart, label: "Análise Comparativa", desc: "Benchmark contra concorrentes do seu setor" },
   { icon: Radio, label: "Alertas Inteligentes", desc: "Notificações quando sua marca é mencionada" },
@@ -823,7 +824,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                       }`}
                     >
                       <span className={`w-2 h-2 rounded-full ${engine.found ? "bg-emerald-500 shadow-[0_0_6px_hsl(142,71%,45%/0.5)]" : "bg-muted-foreground/30"}`} />
-                      {engine.name}
+                      {engineLabel(engine.name)}
                       {engine.found && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
                     </span>
                   ))}
@@ -1667,7 +1668,7 @@ function PreScanUrlModal({ open, onSubmit }: { open: boolean; onSubmit: (url: st
           <p className="text-sm text-muted-foreground">
             {submitting
               ? "Conectando aos modelos de IA. A análise vai iniciar automaticamente."
-              : "Informe o site da sua marca. Vamos investigar como ChatGPT, Gemini e Google Modo IA enxergam você."}
+              : "Informe o site da sua marca. Vamos investigar como ChatGPT e Gemini, com e sem busca do Google, enxergam você."}
           </p>
         </DialogHeader>
 
@@ -2049,7 +2050,7 @@ export default function PreviewPage() {
               <summary className="cursor-pointer font-medium text-gray-700">Detalhes técnicos ({failureSummary.length} modelos)</summary>
               <ul className="mt-2 space-y-1">
                 {failureSummary.map((f, i) => (
-                  <li key={i}><span className="font-mono text-gray-700">{f.model}</span>: {f.errorMessage}</li>
+                  <li key={i}><span className="font-mono text-gray-700">{engineLabel(f.model)}</span>: {f.errorMessage}</li>
                 ))}
               </ul>
             </details>
