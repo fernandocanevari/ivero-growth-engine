@@ -79,6 +79,16 @@ describe("P66 sidebar footer loading", () => {
     expect(within(simulator).queryByLabelText(/Bloqueado/)).not.toBeInTheDocument();
   });
 
+  it("P170-b: Simulador permanece bloqueado no trial Autoridade", () => {
+    localStorage.clear();
+    BRAND = { data: { brand_name: "Minha Marca" }, isLoading: false };
+    SUB = { isPaid: false, isTrial: true, plano: "autoridade", isLoading: false };
+    renderIt();
+    const simulator = screen.getByText("Simulador de Influência").closest("a");
+    expect(simulator).not.toBeNull();
+    expect(within(simulator as HTMLElement).getByLabelText("Bloqueado — disponível nos planos pagos")).toBeInTheDocument();
+  });
+
   it("P163: Simulador sem Beta; Visibilidade IA e Vitrine IA mantêm Beta", () => {
     localStorage.clear();
     BRAND = { data: { brand_name: "Minha Marca" }, isLoading: false };

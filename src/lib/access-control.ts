@@ -250,11 +250,11 @@ export function isFeatureAvailable(
   if (ALWAYS_ALLOWED.includes(path)) return true;
   if (path.startsWith("/dashboard/admin")) return false;
 
-  // A abertura do Simulador para Presença vale para contas pagas. No trial,
-  // preservamos a exigência anterior de Autoridade e a regra de rota existente.
-  const required = path === "/dashboard/simulador" && isTrial
-    ? "autoridade"
-    : getRequiredTier(path);
+  // O Simulador é liberado a partir do Presença apenas para contas pagas;
+  // nenhum trial expõe a metodologia ativa.
+  if (path === "/dashboard/simulador" && isTrial) return false;
+
+  const required = getRequiredTier(path);
   if (!required) return isPaid || isTrial;
 
   if (!plano) return false;

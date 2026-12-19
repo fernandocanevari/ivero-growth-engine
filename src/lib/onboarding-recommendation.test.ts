@@ -17,6 +17,17 @@ describe("onboarding recommendation", () => {
     });
   });
 
+  it("falls back instead of recommending the Simulador during trial", () => {
+    expect(getRecommendedTool({
+      p1: "ainda_nao_aparecemos",
+      p2: "qualidade_tecnica",
+      plano: "autoridade",
+      isPaid: false,
+      isAdmin: false,
+      isTrial: true,
+    })?.path).toBe("/dashboard/comparativo");
+  });
+
   it("keeps the existing high-maturity technical-quality recommendation", () => {
     expect(getRecommendedTool({
       p1: "aparecemos_com_destaque",

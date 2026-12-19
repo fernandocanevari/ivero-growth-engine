@@ -13,3 +13,5 @@ Detecção via `useSubscriptionStatus()`: hoje considera todo usuário não-admi
 Sidebar (`DashboardSidebar.tsx`) mostra ícone `Lock` + `opacity-55` nos itens bloqueados, mantendo-os clicáveis (vão pra TrialLockedPage que converte). Tooltip "Disponível nos planos pagos" no hover. Nunca esconder os itens — a visibilidade é a oportunidade de venda.
 
 Razão estratégica: protege a metodologia (mapa de prompts, planos de ação, simulador, dominância, comparativo) que é o ativo competitivo. Trial entrega valor real (diagnóstico + score) mas não expõe o "como fazer".
+
+Simulador de Influência: liberado nos planos pagos Presença, Influência e Autoridade; permanece bloqueado em qualquer trial. Admins ignoram o gating.

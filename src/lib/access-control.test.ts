@@ -60,6 +60,7 @@ describe("getLockedRouteInfo", () => {
 describe("isFeatureAvailable", () => {
   it("admin sempre passa", () => {
     expect(isFeatureAvailable("/dashboard/simulador", null, false, true, false)).toBe(true);
+    expect(isFeatureAvailable("/dashboard/simulador", null, false, true, true)).toBe(true);
     expect(isFeatureAvailable("/dashboard/relatorios", "presenca", false, true, false)).toBe(true);
   });
 
@@ -102,11 +103,11 @@ describe("isFeatureAvailable", () => {
     expect(isFeatureAvailable("/dashboard/campanhas", "autoridade", true, false, false)).toBe(true);
   });
 
-  it("trial mantém o comportamento anterior do Simulador", () => {
+  it("trial mantém o Simulador bloqueado em todos os planos", () => {
     expect(isFeatureAvailable("/dashboard/dominancia", "influencia", false, false, true)).toBe(true);
     expect(isFeatureAvailable("/dashboard/simulador", "presenca", false, false, true)).toBe(false);
     expect(isFeatureAvailable("/dashboard/simulador", "influencia", false, false, true)).toBe(false);
-    expect(isFeatureAvailable("/dashboard/simulador", "autoridade", false, false, true)).toBe(true);
+    expect(isFeatureAvailable("/dashboard/simulador", "autoridade", false, false, true)).toBe(false);
     expect(isRouteAllowedInTrial("/dashboard/simulador")).toBe(false);
   });
 
