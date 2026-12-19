@@ -17,6 +17,7 @@ const mount = () => {
   return render(<QueryClientProvider client={client}><MemoryRouter><SimuladorPage /></MemoryRouter></QueryClientProvider>);
 };
 const input = () => screen.getByPlaceholderText("Digite uma pergunta, ex: Qual a melhor ferramenta de marketing?");
+const searchCard = () => screen.getByTestId("simulador-search-card");
 
 describe("P161 simulation integration (mocked requests only)", () => {
   it("retries the original question even after the input changes, and logs hidden model errors", async () => {
@@ -108,15 +109,22 @@ describe("P161 simulation integration (mocked requests only)", () => {
     expect(screen.getAllByRole("button", { name: "Disponível em 60s" })).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Nenhuma das 1 IAs respondeu desta vez." })).toBeInTheDocument();
   });
-  it("shows the per-consulta cost and remaining rolling-window simulations", async () => {
+  it("shows the per-consulta cost and remaining rolling-window simulations in the final footnote", async () => {
     mount();
-    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 58 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
+    const footnote = await screen.findByText("(*) Esta consulta usa 2 simulações (uma por IA). Restam 58 das suas 60 simulações dos últimos 30 dias.");
+    expect(footnote).toHaveAttribute("data-testid", "simulador-quota-footnote");
+    expect(searchCard()).not.toContainElement(footnote);
+    expect(screen.getByText("Teste como os modelos de IA respondem sobre sua marca. (*)")).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith("get_simulation_quota", { p_brand_id: "11111111-1111-4111-8111-111111111111" });
   });
-  it("blocks the consulta before invocation when the remaining simulations do not fit", async () => {
+  it("blocks the consulta before invocation and shows the warning outside the card", async () => {
     rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 1 }, error: null });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
-    expect(await screen.findByText("Restam 1 simulação e esta consulta usa 2. Em 01/01 libera mais simulações.")).toBeInTheDocument();
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent("Restam 1 simulação e esta consulta usa 2. Em 01/01 libera mais simulações.");
+    expect(searchCard()).not.toContainElement(warning);
+    expect(searchCard()).not.toHaveTextContent("Restam 1 simulação e esta consulta usa 2.");
+    expect(await screen.findByText("(*) Esta consulta usa 2 simulações (uma por IA). Restam 1 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Simular" });
     expect(button).toBeDisabled(); fireEvent.click(button);
     expect(invoke).not.toHaveBeenCalled();
@@ -129,7 +137,10 @@ describe("P161 simulation integration (mocked requests only)", () => {
   it("shows the exhausted-window message and blocks the consulta", async () => {
     rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 0 }, error: null });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
-    expect(await screen.findByText("Você usou todas as simulações dos últimos 30 dias. Em 01/01 libera mais 2 simulações.")).toBeInTheDocument();
+    const warning = await screen.findByRole("alert");
+    expect(warning).toHaveTextContent("Você usou todas as simulações dos últimos 30 dias. Em 01/01 libera mais 2 simulações.");
+    expect(searchCard()).not.toContainElement(warning);
+    expect(await screen.findByText("(*) Esta consulta usa 2 simulações (uma por IA). Restam 0 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Simular" })).toBeDisabled();
   });
   it("uses the São Paulo calendar day and singular release count", async () => {
@@ -144,7 +155,16 @@ describe("P161 simulation integration (mocked requests only)", () => {
     }, error: null });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
-    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 56 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
+    expect(await screen.findByText("(*) Esta consulta usa 2 simulações (uma por IA). Restam 56 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
+  });
+  it("renders neither the footnote nor its subtitle marker for admins", async () => {
+    rpc.mockResolvedValue({ data: { ...defaultQuota, limit: null, remaining: null, next_release_count: 0, plano: null }, error: null });
+    mount();
+    await waitFor(() => expect(rpc).toHaveBeenCalledTimes(1));
+    await act(async () => { await rpc.mock.results[0].value; });
+    expect(screen.queryByTestId("simulador-quota-footnote")).not.toBeInTheDocument();
+    expect(screen.getByText("Teste como os modelos de IA respondem sobre sua marca.")).toBeInTheDocument();
+    expect(screen.queryByText(/\(\*\)/)).not.toBeInTheDocument();
   });
   it.each([
     { resetsAt: "2027-01-01T03:00:00.000Z", message: "Restam 1 simulação e esta consulta usa 2. Em 01/01 libera mais simulações." },

@@ -1,11 +1,12 @@
 import { motion } from "framer-motion";
 import { InfoTooltip } from "@/components/InfoTooltip";
 import { Card, CardContent } from "@/components/ui/card";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import { SimuladorSummary } from "@/components/dashboard/SimuladorSummary";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Skeleton } from "@/components/ui/skeleton";
-import { Send, Loader2 } from "lucide-react";
+import { AlertTriangle, Send, Loader2 } from "lucide-react";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { getGeoContext } from "@/lib/brand-coverage";
 import { supabase } from "@/integrations/supabase/client";
@@ -104,6 +105,8 @@ export default function SimuladorPage() {
     : quotaExceeded
       ? `Restam ${remaining} ${remaining === 1 ? "simulação" : "simulações"} e esta consulta usa ${enginesCount}.${releaseDate ? ` Em ${releaseDate} libera mais simulações.` : ""}`
       : `Esta consulta usa ${enginesCount} ${enginesCount === 1 ? "simulação" : "simulações"} (uma por IA). Restam ${remaining} das suas ${quota.limit} simulações dos últimos 30 dias.`;
+  const quotaFootnote = !quota || remaining === null ? null
+    : `Esta consulta usa ${enginesCount} ${enginesCount === 1 ? "simulação" : "simulações"} (uma por IA). Restam ${remaining} das suas ${quota.limit} simulações dos últimos 30 dias.`;
 
   const handleSearch = async (question = query) => {
     if (!question.trim() || quotaExceeded || !guard.begin(question)) return;
@@ -179,10 +182,10 @@ export default function SimuladorPage() {
     <div className="space-y-6 max-w-6xl">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="text-2xl font-bold font-display text-foreground flex items-center">Simulador de Influência em IA <InfoTooltip text="Simule perguntas reais e veja se as IAs recomendam sua marca. Ideal para testar narrativas antes de lançar campanhas e ajustar seu posicionamento." /></h1>
-        <p className="text-muted-foreground mt-1">Teste como os modelos de IA respondem sobre sua marca.</p>
+        <p className="text-muted-foreground mt-1">Teste como os modelos de IA respondem sobre sua marca.{quotaFootnote ? " (*)" : ""}</p>
       </motion.div>
 
-      <Card>
+      <Card data-testid="simulador-search-card">
         <CardContent className="p-5">
           <div className="flex gap-2">
             <Input
@@ -197,10 +200,16 @@ export default function SimuladorPage() {
               {guard.label || (loading ? "Buscando..." : "Simular")}
             </Button>
           </div>
-          {quotaMessage && <p className="mt-2 text-sm text-muted-foreground">{quotaMessage}</p>}
           {guard.message && <p role="status" className="mt-2 text-sm text-muted-foreground">{guard.message}</p>}
         </CardContent>
       </Card>
+
+      {quotaExceeded && quotaMessage && (
+        <Alert data-testid="simulador-quota-warning" className="border-amber-300 bg-amber-50 text-amber-900">
+          <AlertTriangle className="h-4 w-4 text-amber-700" aria-hidden="true" />
+          <AlertDescription>{quotaMessage}</AlertDescription>
+        </Alert>
+      )}
 
       {results && (
         <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
@@ -256,6 +265,12 @@ export default function SimuladorPage() {
           <p className="text-lg">Digite uma pergunta para ver como as IAs respondem</p>
           <p className="text-sm mt-1">Descubra se sua marca está sendo recomendada</p>
         </div>
+      )}
+
+      {quotaFootnote && (
+        <p data-testid="simulador-quota-footnote" className="text-xs leading-relaxed text-muted-foreground">
+          (*) {quotaFootnote}
+        </p>
       )}
     </div>
   );
