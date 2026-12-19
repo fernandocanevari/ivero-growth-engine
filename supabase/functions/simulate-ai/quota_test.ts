@@ -5,7 +5,9 @@ import {
   diagnosticEngines,
   estimatedCostUsd,
   extractTokenUsage,
-  saoPauloMonthWindow,
+  isInRolling30DayWindow,
+  rolling30DayWindow,
+  simulationFitsAgainAt,
   simulatorEngines,
 } from "./quota.ts";
 
@@ -65,11 +67,31 @@ Deno.test("P170 engines: logged diagnostic accepts only known requested ids", ()
   assertEquals(diagnosticEngines(configured, true, ["Claude", "unknown", "ChatGPT"]), ["ChatGPT", "Claude"]);
 });
 
-Deno.test("P170 month window: boundary and reset use America/Sao_Paulo", () => {
-  const window = saoPauloMonthWindow(new Date("2026-12-31T23:30:00-03:00"));
-  assertEquals(window.start.toISOString(), "2026-12-01T03:00:00.000Z");
-  assertEquals(window.resetsAt.toISOString(), "2027-01-01T03:00:00.000Z");
-  assertEquals(saoPauloMonthWindow(new Date("2027-01-01T02:59:59Z")).resetsAt.toISOString(), reset);
+Deno.test("P170-c rolling window: start is exactly now minus 30 days", () => {
+  const now = new Date("2026-12-31T12:00:00.000Z");
+  assertEquals(rolling30DayWindow(now).start.toISOString(), "2026-12-01T12:00:00.000Z");
+});
+
+Deno.test("P170-c rolling window: 29 days 23 hours counts, exact boundary and older do not", () => {
+  const now = new Date("2026-12-31T12:00:00.000Z");
+  const start = rolling30DayWindow(now).start;
+  assertEquals(isInRolling30DayWindow(new Date(start.getTime() + 60 * 60 * 1000), now), true);
+  assertEquals(isInRolling30DayWindow(start, now), false);
+  assertEquals(isInRolling30DayWindow(new Date(start.getTime() - 1), now), false);
+});
+
+Deno.test("P170-c rolling window: spending everything on day 1 releases on day 1 plus 30 days", () => {
+  const release = simulationFitsAgainAt(["2027-01-01T12:00:00.000Z"], 2, 2, 1);
+  assertEquals(release?.toISOString(), "2027-01-31T12:00:00.000Z");
+});
+
+Deno.test("P170-c rolling window: needed 4 with remaining 2 fits when the second oldest row releases", () => {
+  const release = simulationFitsAgainAt([
+    "2027-01-03T12:00:00.000Z",
+    "2027-01-01T12:00:00.000Z",
+    "2027-01-02T12:00:00.000Z",
+  ], 10, 8, 4);
+  assertEquals(release?.toISOString(), "2027-02-01T12:00:00.000Z");
 });
 
 Deno.test("P170 usage: provider token shapes and rough costs are extracted", () => {

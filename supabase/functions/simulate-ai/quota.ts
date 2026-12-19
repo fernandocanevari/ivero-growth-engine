@@ -97,17 +97,30 @@ export function extractTokenUsage(engine: string, data: any): TokenUsage {
   return { inputTokens: null, outputTokens: null };
 }
 
-/** Calendar-month boundaries at 00:00 in São Paulo (UTC-3, without DST since 2019). */
-export function saoPauloMonthWindow(now: Date): { start: Date; resetsAt: Date } {
-  const parts = new Intl.DateTimeFormat("en-US", {
-    timeZone: "America/Sao_Paulo",
-    year: "numeric",
-    month: "numeric",
-  }).formatToParts(now);
-  const year = Number(parts.find((part) => part.type === "year")?.value);
-  const month = Number(parts.find((part) => part.type === "month")?.value);
-  return {
-    start: new Date(Date.UTC(year, month - 1, 1, 3, 0, 0)),
-    resetsAt: new Date(Date.UTC(year, month, 1, 3, 0, 0)),
-  };
+const THIRTY_DAYS_MS = 30 * 24 * 60 * 60 * 1000;
+
+export function rolling30DayWindow(now: Date): { start: Date } {
+  return { start: new Date(now.getTime() - THIRTY_DAYS_MS) };
+}
+
+export function isInRolling30DayWindow(createdAt: Date, now: Date): boolean {
+  return createdAt > rolling30DayWindow(now).start;
+}
+
+/** Counted timestamps must already belong to the current rolling window. */
+export function simulationFitsAgainAt(
+  countedTimestamps: readonly string[],
+  limit: number,
+  used: number,
+  needed: number,
+): Date | null {
+  const remaining = Math.max(limit - used, 0);
+  if (remaining >= needed) return null;
+  const shortfall = needed - remaining;
+  const sorted = countedTimestamps
+    .map((value) => new Date(value).getTime())
+    .filter(Number.isFinite)
+    .sort((a, b) => a - b);
+  const fit = sorted[shortfall - 1];
+  return fit === undefined ? null : new Date(fit + THIRTY_DAYS_MS);
 }

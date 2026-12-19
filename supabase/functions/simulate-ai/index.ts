@@ -802,6 +802,7 @@ serve(async (req) => {
           used: fallbackUsed,
           remaining: isAdmin || quotaBefore?.limit == null ? null : Math.max(quotaBefore.limit - fallbackUsed, 0),
           resets_at: quotaBefore?.resets_at ?? null,
+          next_release_count: quotaBefore?.next_release_count ?? 0,
           engines_count: selectedConfigs.length,
           plano: isAdmin ? "admin" : quotaBefore?.plano ?? null,
         }),

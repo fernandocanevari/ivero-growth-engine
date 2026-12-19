@@ -9,7 +9,7 @@ vi.mock("@/hooks/useBrandSettings", () => ({ useBrandSettings: () => ({ data: { 
 vi.mock("@/lib/brand-coverage", () => ({ getGeoContext: () => undefined }));
 vi.mock("@/hooks/use-toast", () => ({ toast }));
 vi.mock("@/components/InfoTooltip", () => ({ InfoTooltip: () => null }));
-const defaultQuota = { limit: 60, used: 2, remaining: 58, resets_at: "2027-01-01T03:00:00.000Z", engines_count: 2, plano: "presenca" };
+const defaultQuota = { limit: 60, used: 2, remaining: 58, resets_at: "2027-01-01T03:00:00.000Z", next_release_count: 2, engines_count: 2, plano: "presenca" };
 beforeEach(() => { rpc.mockResolvedValue({ data: defaultQuota, error: null }); });
 afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); invoke.mockReset(); rpc.mockReset(); toast.mockReset(); });
 const mount = () => {
@@ -108,24 +108,34 @@ describe("P161 simulation integration (mocked requests only)", () => {
     expect(screen.getAllByRole("button", { name: "Disponível em 60s" })).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Nenhuma das 1 IAs respondeu desta vez." })).toBeInTheDocument();
   });
-  it("shows the per-consulta cost and remaining monthly simulations", async () => {
+  it("shows the per-consulta cost and remaining rolling-window simulations", async () => {
     mount();
-    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 58 neste mês.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 58 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
     expect(rpc).toHaveBeenCalledWith("get_simulation_quota", { p_brand_id: "11111111-1111-4111-8111-111111111111" });
   });
   it("blocks the consulta before invocation when the remaining simulations do not fit", async () => {
     rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 1 }, error: null });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
-    expect(await screen.findByText("Restam 1 simulação e esta consulta usa 2. Elas renovam em 01/01.")).toBeInTheDocument();
+    expect(await screen.findByText("Restam 1 simulação e esta consulta usa 2. Em 01/01 libera mais simulações.")).toBeInTheDocument();
     const button = screen.getByRole("button", { name: "Simular" });
     expect(button).toBeDisabled(); fireEvent.click(button);
     expect(invoke).not.toHaveBeenCalled();
   });
-  it("shows the exhausted-month message and blocks the consulta", async () => {
+  it("omits the release sentence when no release date is available", async () => {
+    rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 1, resets_at: null }, error: null });
+    mount();
+    expect(await screen.findByText("Restam 1 simulação e esta consulta usa 2.")).toBeInTheDocument();
+  });
+  it("shows the exhausted-window message and blocks the consulta", async () => {
     rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 0 }, error: null });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
-    expect(await screen.findByText("Você usou todas as simulações deste mês. Elas renovam em 01/01.")).toBeInTheDocument();
+    expect(await screen.findByText("Você usou todas as simulações dos últimos 30 dias. Em 01/01 libera mais 2 simulações.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Simular" })).toBeDisabled();
+  });
+  it("uses the São Paulo calendar day and singular release count", async () => {
+    rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 0, resets_at: "2027-01-02T02:30:00.000Z", next_release_count: 1 }, error: null });
+    mount();
+    expect(await screen.findByText("Você usou todas as simulações dos últimos 30 dias. Em 01/01 libera mais 1 simulação.")).toBeInTheDocument();
   });
   it("refreshes the remaining count from the successful response quota", async () => {
     invoke.mockResolvedValue({ data: {
@@ -134,7 +144,18 @@ describe("P161 simulation integration (mocked requests only)", () => {
     }, error: null });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
-    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 56 neste mês.")).toBeInTheDocument();
+    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 56 das suas 60 simulações dos últimos 30 dias.")).toBeInTheDocument();
+  });
+  it.each([
+    { resetsAt: "2027-01-01T03:00:00.000Z", message: "Restam 1 simulação e esta consulta usa 2. Em 01/01 libera mais simulações." },
+    { resetsAt: null, message: "Restam 1 simulação e esta consulta usa 2." },
+  ])("uses the quota_exceeded release wording when resets_at is %s", async ({ resetsAt, message }) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    const payload = { error: "quota_exceeded", needed: 2, remaining: 1, limit: 60, resets_at: resetsAt };
+    invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify(payload), { status: 429 }), message: "HTTP error" } });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(toast).toHaveBeenCalledWith({ title: "Erro ao simular", description: message, variant: "destructive" });
   });
   it.each([
     ["quota_exceeded", "Não há simulações suficientes para esta consulta."],

@@ -32,10 +32,21 @@ interface SimulationQuota {
   limit: number | null;
   used: number;
   remaining: number | null;
-  resets_at: string;
+  resets_at: string | null;
+  next_release_count: number;
   engines_count: number;
   plano: string | null;
   charged?: number;
+}
+
+function quotaExceededMessage(payload: any): string {
+  const needed = Number(payload?.needed);
+  const remaining = Number(payload?.remaining);
+  if (!Number.isFinite(needed) || !Number.isFinite(remaining)) {
+    return "Não há simulações suficientes para esta consulta.";
+  }
+  const base = `Restam ${remaining} ${remaining === 1 ? "simulação" : "simulações"} e esta consulta usa ${needed}.`;
+  return payload?.resets_at ? `${base} Em ${resetDay(payload.resets_at)} libera mais simulações.` : base;
 }
 
 async function readErrorPayload(data: any, error: any) {
@@ -50,7 +61,10 @@ async function readErrorPayload(data: any, error: any) {
     login_required: "Entre na sua conta para fazer uma consulta.",
     plan_required: "Não encontramos um plano válido para esta conta. Revise sua assinatura.",
   };
-  return { code, message: messages[code] || payload?.message || error?.message || "Tente novamente." };
+  const message = code === "quota_exceeded"
+    ? quotaExceededMessage(payload)
+    : messages[code] || payload?.message || error?.message || "Tente novamente.";
+  return { code, message };
 }
 
 function resetDay(value: string) {
@@ -83,11 +97,13 @@ export default function SimuladorPage() {
   const enginesCount = quota?.engines_count ?? 0;
   const remaining = quota?.remaining ?? null;
   const quotaExceeded = remaining !== null && enginesCount > 0 && remaining < enginesCount;
+  const releaseDate = quota?.resets_at ? resetDay(quota.resets_at) : null;
+  const nextReleaseCount = quota?.next_release_count ?? 0;
   const quotaMessage = !quota || remaining === null ? null : remaining === 0
-    ? `Você usou todas as simulações deste mês. Elas renovam em ${resetDay(quota.resets_at)}.`
+    ? `Você usou todas as simulações dos últimos 30 dias.${releaseDate ? ` Em ${releaseDate} libera mais ${nextReleaseCount} ${nextReleaseCount === 1 ? "simulação" : "simulações"}.` : ""}`
     : quotaExceeded
-      ? `Restam ${remaining} ${remaining === 1 ? "simulação" : "simulações"} e esta consulta usa ${enginesCount}. Elas renovam em ${resetDay(quota.resets_at)}.`
-      : `Esta consulta usa ${enginesCount} ${enginesCount === 1 ? "simulação" : "simulações"} (uma por IA). Restam ${remaining} neste mês.`;
+      ? `Restam ${remaining} ${remaining === 1 ? "simulação" : "simulações"} e esta consulta usa ${enginesCount}.${releaseDate ? ` Em ${releaseDate} libera mais simulações.` : ""}`
+      : `Esta consulta usa ${enginesCount} ${enginesCount === 1 ? "simulação" : "simulações"} (uma por IA). Restam ${remaining} das suas ${quota.limit} simulações dos últimos 30 dias.`;
 
   const handleSearch = async (question = query) => {
     if (!question.trim() || quotaExceeded || !guard.begin(question)) return;
