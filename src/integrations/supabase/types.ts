@@ -1011,6 +1011,31 @@ export type Database = {
           },
         ]
       }
+      plan_limits: {
+        Row: {
+          allowed_engines: string[]
+          created_at: string
+          plano: string
+          simulations_per_month: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_engines: string[]
+          created_at?: string
+          plano: string
+          simulations_per_month: number
+          updated_at?: string
+        }
+        Update: {
+          allowed_engines?: string[]
+          created_at?: string
+          plano?: string
+          simulations_per_month?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
       profiles: {
         Row: {
           account_type: string
@@ -1230,6 +1255,60 @@ export type Database = {
           user_id?: string | null
         }
         Relationships: []
+      }
+      simulation_usage: {
+        Row: {
+          brand_id: string | null
+          counted: boolean
+          created_at: string
+          engine: string
+          error_message: string | null
+          estimated_cost_usd: number | null
+          id: string
+          input_tokens: number | null
+          mode: string
+          output_tokens: number | null
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id?: string | null
+          counted?: boolean
+          created_at?: string
+          engine: string
+          error_message?: string | null
+          estimated_cost_usd?: number | null
+          id?: string
+          input_tokens?: number | null
+          mode: string
+          output_tokens?: number | null
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string | null
+          counted?: boolean
+          created_at?: string
+          engine?: string
+          error_message?: string | null
+          estimated_cost_usd?: number | null
+          id?: string
+          input_tokens?: number | null
+          mode?: string
+          output_tokens?: number | null
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "simulation_usage_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+        ]
       }
       user_roles: {
         Row: {
@@ -1466,6 +1545,7 @@ export type Database = {
         Returns: Json
       }
       create_agency_brand: { Args: Record<PropertyKey, never>; Returns: string }
+      get_simulation_quota: { Args: { p_brand_id?: string }; Returns: Json }
       has_brand_access: { Args: { _brand_id: string }; Returns: boolean }
       has_role: {
         Args: {
@@ -1502,6 +1582,14 @@ export type Database = {
       release_checkout_creation: {
         Args: { _token: string; _user_id: string }
         Returns: undefined
+      }
+      reserve_simulation_quota: {
+        Args: { p_brand_id: string; p_engines: string[]; p_user_id: string }
+        Returns: Json
+      }
+      resolve_simulation_plan: {
+        Args: { p_brand_id?: string; p_user_id: string }
+        Returns: string
       }
     }
     Enums: {
