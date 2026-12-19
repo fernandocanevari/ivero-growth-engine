@@ -9,6 +9,8 @@ export interface RunOptions { anonymous?: boolean; plano?: string | null; admin?
 export async function run(source: string, mode: string, geo = geoContext, text = 'A vOnDeR é uma opção.', extractCloud = false, options: RunOptions = {}) {
   const requests: string[] = [];
   const urls: string[] = [];
+  const rpcCalls: Array<{ name: string; args: any }> = [];
+  const usageInserts: any[] = [];
   const keys: Record<string,string> = {key_Open_IA:'mock', Key_gemini:'mock', Key_antropic_claude:'mock', SUPABASE_URL:'https://database.invalid', SUPABASE_ANON_KEY:'mock', SUPABASE_SERVICE_ROLE_KEY:'mock', LOVABLE_API_KEY:'mock'};
   const plano = options.plano === undefined ? 'autoridade' : options.plano;
   const allowedByPlan: Record<string,string[]> = {presenca:['ChatGPT','Gemini'],influencia:['ChatGPT','Gemini','Claude'],autoridade:['ChatGPT','Gemini','Claude','Google Modo IA']};
@@ -22,6 +24,7 @@ export async function run(source: string, mode: string, geo = geoContext, text =
   const createClientMock = (_url:string, _key:string, clientOptions?:any) => {
     const signedIn = clientOptions?.global?.headers?.Authorization === 'Bearer user-token';
     const rpc = (name:string, args:any) => {
+      rpcCalls.push({ name, args });
       if (name === 'check_and_increment_rate_limit') return Promise.resolve({data:true,error:null});
       if (name === 'has_role') return Promise.resolve({data:options.admin === true,error:null});
       if (name === 'get_simulation_quota') {
@@ -49,7 +52,7 @@ export async function run(source: string, mode: string, geo = geoContext, text =
         eq:() => query,
         maybeSingle:() => Promise.resolve({data:table === 'plan_limits' ? {allowed_engines:allowedByPlan[plano || 'autoridade']} : {account_type:'individual'},error:null}),
         update:() => query,
-        insert:() => Promise.resolve({error:null}),
+        insert:(rows:any) => { usageInserts.push(rows); return Promise.resolve({error:null}); },
         then:(resolve:(value:{error:null})=>unknown) => resolve({error:null}),
       };
       return query;
@@ -61,7 +64,7 @@ export async function run(source: string, mode: string, geo = geoContext, text =
     ALL_ENGINE_IDS,chargeSimulationResults,diagnosticEngines,estimatedCostUsd,extractTokenUsage,simulatorEngines,
   );
   const response = await handler!(new Request('https://function.invalid',{method:'POST',headers:options?.anonymous ? {} : {Authorization:'Bearer user-token'},body:JSON.stringify({prompt,brandName,mode,geoContext:geo,extractCloud,engines:options.engines})}));
-  return {requests,urls,status:response.status,data:await response.json()};
+  return {requests,urls,rpcCalls,usageInserts,status:response.status,data:await response.json()};
 }
 export async function hash(value:string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join(''); }
 
@@ -209,4 +212,21 @@ Deno.test("P170 removed tester mode: invalid_mode without provider calls", async
   assertEquals(r.status, 400);
   assertEquals(r.data.error, "invalid_mode");
   assertEquals(r.requests.length, 0);
+});
+
+Deno.test("P170-e trial simulator: null plan blocks before reservation and provider calls", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {plano:null});
+  assertEquals(r.status, 403);
+  assertEquals(r.data.error, "plan_required");
+  assertEquals(r.data.message, "O Simulador está disponível nos planos pagos. Faça seu upgrade para usar.");
+  assertEquals(r.requests.length, 0);
+  assertEquals(r.rpcCalls.filter((call) => call.name === "reserve_simulation_quota").length, 0);
+  assertEquals(r.usageInserts.length, 0);
+});
+
+Deno.test("P170-e trial diagnostico: null simulator plan does not block logged diagnostics", async () => {
+  const r = await run(source, "diagnostico", geoContext, diagnosticText, false, {plano:null});
+  assertEquals(r.status, 200);
+  assertEquals(r.requests.length, 4);
+  assertEquals(r.rpcCalls.filter((call) => call.name === "get_simulation_quota" || call.name === "reserve_simulation_quota").length, 0);
 });

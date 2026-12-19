@@ -681,7 +681,7 @@ serve(async (req) => {
       isAdmin = admin === true;
       quotaBefore = quotaResult.data;
       if (quotaResult.error && !isAdmin) return jsonError(503, "quota_unavailable", "Não foi possível consultar seu limite agora.");
-      if (!quotaBefore && !isAdmin) return jsonError(403, "plan_required", "Não encontramos um plano válido para esta conta.");
+      if (!quotaBefore && !isAdmin) return jsonError(403, "plan_required", "O Simulador está disponível nos planos pagos. Faça seu upgrade para usar.");
       usageBrandId = profileResult.data?.account_type === "agency" ? brandId : null;
 
       let allowedEngines = [...ALL_ENGINE_IDS];
@@ -702,7 +702,7 @@ serve(async (req) => {
           p_engines: names,
         });
         if (reservationError) return jsonError(503, "quota_unavailable", "Não foi possível reservar suas simulações agora.");
-        if (reservation?.error === "plan_required") return jsonError(403, "plan_required", "Não encontramos um plano válido para esta conta.");
+        if (reservation?.error === "plan_required") return jsonError(403, "plan_required", "O Simulador está disponível nos planos pagos. Faça seu upgrade para usar.");
         if (reservation?.error === "quota_exceeded") {
           return jsonError(429, "quota_exceeded", "Não há simulações suficientes para esta consulta.", {
             needed: reservation.needed,
