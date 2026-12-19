@@ -67,13 +67,6 @@ const TOOLS: Record<string, RecommendedTool> = {
     description:
       "Descubra o tom emocional com que cada IA descreve sua marca.",
   },
-  prompt_tester: {
-    key: "prompt_tester",
-    name: "Prompt Tester",
-    path: "/dashboard/prompt-tester",
-    description:
-      "Teste prompts customizados nos modelos de IA e veja exatamente como sua marca aparece.",
-  },
   conteudo: {
     key: "conteudo",
     name: "Gerador de Conteúdo",
@@ -98,10 +91,10 @@ const TOOLS: Record<string, RecommendedTool> = {
 };
 
 // P2 → família (baixa, alta). Baixa maturidade = base; alta = avançada.
-const RULES: Record<string, { baixa: string; alta: string }> = {
+const RULES: Record<string, { baixa?: string; alta: string }> = {
   preco_custo: { baixa: "monitoramento", alta: "comparativo" },
   confianca_reputacao: { baixa: "score", alta: "sentimento" },
-  qualidade_tecnica: { baixa: "prompt_tester", alta: "conteudo" },
+  qualidade_tecnica: { alta: "conteudo" },
   indicacao_social: { baixa: "monitoramento", alta: "tags_percepcao" },
 };
 
@@ -118,7 +111,6 @@ const FALLBACK_CHAIN = [
   "tags_percepcao",
   "conteudo",
   "monitoramento",
-  "prompt_tester",
   "score",
   "diagnostico",
 ];
@@ -139,6 +131,7 @@ export function getRecommendedTool(params: {
 
   const nivel = p1 && MATURIDADE_ALTA.has(p1) ? "alta" : "baixa";
   const primaryKey = familia[nivel];
+  if (!primaryKey) return null;
 
   const isAllowed = (key: string) => {
     const tool = TOOLS[key];

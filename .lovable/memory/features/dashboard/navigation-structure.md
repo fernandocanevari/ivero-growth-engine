@@ -7,7 +7,7 @@ type: feature
 A navegação do dashboard é organizada em quatro grupos lógicos para clareza executiva:
 
 1. **Visão Geral**: Dashboard, Diagnóstico IA, Evolução Estratégica.
-2. **Inteligência**: Monitoramento Multi-IA, Análise Comparativa, Dominância por Modelo, Score GEO, Análise de Sentimento, Simulador de Influência, Prompt Tester.
+2. **Inteligência**: Monitoramento Multi-IA, Análise Comparativa, Dominância por Modelo, Score GEO, Análise de Sentimento, Simulador de Influência.
 3. **Ações**: Planos de Ação, Mapa de Prompts, Alertas, Campanhas.
 4. **Extras**: Relatórios, **Assinatura** (área financeira/pagamento), Configurações.
 

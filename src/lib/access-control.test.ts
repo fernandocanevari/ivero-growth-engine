@@ -82,7 +82,6 @@ describe("isFeatureAvailable", () => {
 
   it("plano presenca libera features de presenca", () => {
     expect(isFeatureAvailable("/dashboard/score", "presenca", true, false, false)).toBe(true);
-    expect(isFeatureAvailable("/dashboard/prompt-tester", "presenca", true, false, false)).toBe(true);
   });
 
   it("plano influencia libera presenca e influencia, bloqueia autoridade", () => {
@@ -101,7 +100,6 @@ describe("isFeatureAvailable", () => {
     expect(isFeatureAvailable("/dashboard/prompts", "autoridade", true, false, false)).toBe(true);
     expect(isFeatureAvailable("/dashboard/llms-txt", "autoridade", true, false, false)).toBe(true);
     expect(isFeatureAvailable("/dashboard/campanhas", "autoridade", true, false, false)).toBe(true);
-    expect(isFeatureAvailable("/dashboard/prompt-tester", "autoridade", true, false, false)).toBe(true);
   });
 
   it("trial espelha o plano escolhido", () => {

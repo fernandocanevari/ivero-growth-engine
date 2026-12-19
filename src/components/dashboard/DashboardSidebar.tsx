@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import {
   LayoutDashboard, Radar, GitCompare, BarChart3, TrendingUp, Shield,
   FileText, Map, Bell, FlaskConical, Megaphone, PenLine,
-  Download, Settings, LogOut, Crown, Users, Mail, Send, FileSignature, Gauge, HelpCircle, Brain, CreditCard, Lock, Tags, History, MessageSquare, TestTube, PanelLeft, ChevronRight, Info, ShieldCheck, FileCode, ShoppingBag, Building2,
+  Download, Settings, LogOut, Crown, Users, Mail, Send, FileSignature, Gauge, HelpCircle, Brain, CreditCard, Lock, Tags, History, MessageSquare, PanelLeft, ChevronRight, Info, ShieldCheck, FileCode, ShoppingBag, Building2,
 } from "lucide-react";
 import { useAccountType } from "@/hooks/useAccountType";
 import { BrandSwitcher } from "@/components/dashboard/BrandSwitcher";
@@ -101,7 +101,6 @@ const adminGroup: MenuGroup = {
     { title: "Propostas", url: "/dashboard/admin/propostas", icon: FileSignature },
     { title: "Convites", url: "/dashboard/admin/convites", icon: Send },
     { title: "Respostas", url: "/dashboard/admin/respostas", icon: MessageSquare },
-    { title: "Prompt Tester", url: "/dashboard/prompt-tester", icon: TestTube },
   ],
 };
 

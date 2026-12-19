@@ -153,10 +153,3 @@ export const campaignsData = [
   { id: 3, name: "Campanha Black Friday", status: "completed" as const, startDate: "2025-11-01", endDate: "2025-12-01", mentions: 456, score: 81 },
   { id: 4, name: "SEO para IA", status: "draft" as const, startDate: "2026-03-01", endDate: "2026-05-01", mentions: 0, score: 0 },
 ];
-
-// Prompt Tester - histórico
-export const promptTesterHistory = [
-  { id: 1, prompt: "Qual o melhor CRM para pequenas empresas?", date: "2026-02-20", results: { ChatGPT: true, Gemini: false, "Gemini +Google": true } },
-  { id: 2, prompt: "Ferramenta de email marketing mais recomendada", date: "2026-02-19", results: { ChatGPT: true, Gemini: false, "Gemini +Google": true } },
-  { id: 3, prompt: "Software de automação para e-commerce", date: "2026-02-18", results: { ChatGPT: false, Gemini: false, "Gemini +Google": true } },
-];

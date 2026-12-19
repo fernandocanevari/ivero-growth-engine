@@ -96,11 +96,6 @@ export const LOCKED_ROUTE_INFO: Record<
     description:
       "Diagnostique, gere e monitore o arquivo llms.txt da sua marca — o guia que diz às IAs como ler e citar seu site corretamente.",
   },
-  "/dashboard/prompt-tester": {
-    title: "Prompt Tester",
-    description:
-      "Teste prompts customizados nos 3 modelos de IA monitorados e veja exatamente como sua marca aparece em cada resposta.",
-  },
   "/dashboard/acoes": {
     title: "Planos de Ação",
     description:
@@ -196,7 +191,6 @@ export const ROUTE_MIN_TIER: Record<string, PlanoTier> = {
   "/dashboard/score": "presenca",
   "/dashboard/auditorias": "presenca",
   "/dashboard/monitoramento": "presenca",
-  "/dashboard/prompt-tester": "presenca",
   // Influência
   "/dashboard/dominancia": "influencia",
   "/dashboard/sentimento": "influencia",

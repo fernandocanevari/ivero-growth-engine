@@ -82,7 +82,6 @@ Inclui:
 
 - Score GEO de Visibilidade
 - Monitoramento Multi-IA
-- Prompt Tester
 
 Chamada para ação: **Quero ser visto pelas IAs →**
 

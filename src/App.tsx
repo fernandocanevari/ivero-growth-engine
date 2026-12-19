@@ -29,7 +29,6 @@ import DominanciaPage from "./pages/dashboard/DominanciaPage";
 import SimuladorPage from "./pages/dashboard/SimuladorPage";
 import CampanhasPage from "./pages/dashboard/CampanhasPage";
 import NovaCampanhaPage from "./pages/dashboard/NovaCampanhaPage";
-import PromptTesterPage from "./pages/dashboard/PromptTesterPage";
 import RelatoriosPage from "./pages/dashboard/RelatoriosPage";
 import ConfiguracoesPage from "./pages/dashboard/ConfiguracoesPage";
 import MarcasPage from "./pages/dashboard/MarcasPage";
@@ -145,7 +144,6 @@ const App = () => (
             <Route path="vitrine" element={<FeatureGate><VitrinePage /></FeatureGate>} />
             <Route path="campanhas" element={<FeatureGate><CampanhasPage /></FeatureGate>} />
             <Route path="campanhas/nova" element={<FeatureGate><NovaCampanhaPage /></FeatureGate>} />
-            <Route path="prompt-tester" element={<FeatureGate><PromptTesterPage /></FeatureGate>} />
             <Route path="relatorios" element={<FeatureGate><RelatoriosPage /></FeatureGate>} />
             <Route path="assinatura" element={<AssinaturaPage />} />
             <Route path="configuracoes" element={<ConfiguracoesPage />} />

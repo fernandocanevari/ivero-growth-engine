@@ -39,7 +39,6 @@ export const PLANOS: Record<PlanoSugerido, PlanoInfo> = {
     highlights: [
       "Score GEO de Visibilidade",
       "Monitoramento Multi-IA",
-      "Prompt Tester",
     ],
     metrics: [
       { label: "IAs monitoradas", value: "2" },

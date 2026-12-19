@@ -4,7 +4,7 @@ import {
   LayoutDashboard, Radar, GitCompare, BarChart3, TrendingUp, Shield,
   FileText, Map, Bell, FlaskConical, Megaphone, PenLine,
   Download, Settings, Crown, Users, Mail, Send, FileSignature, Gauge,
-  HelpCircle, Brain, CreditCard, Tags, History, MessageSquare, TestTube,
+  HelpCircle, Brain, CreditCard, Tags, History, MessageSquare,
   type LucideIcon,
 } from "lucide-react";
 import {
@@ -73,7 +73,6 @@ const menuGroups: Group[] = [
       { title: "Propostas", url: "/dashboard/admin/propostas", icon: FileSignature },
       { title: "Convites", url: "/dashboard/admin/convites", icon: Send },
       { title: "Respostas", url: "/dashboard/admin/respostas", icon: MessageSquare },
-      { title: "Prompt Tester", url: "/dashboard/prompt-tester", icon: TestTube },
     ],
   },
 ];

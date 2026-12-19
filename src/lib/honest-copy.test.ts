@@ -3,9 +3,9 @@ import { PLANOS } from "./pricing-rules";
 import { PRICING_COPY } from "@/content/landing";
 
 describe("P55 — planos e benefícios aprovados", () => {
-  it("Presença tem exatamente os três destaques disponíveis", () => {
+  it("Presença tem exatamente os dois destaques disponíveis", () => {
     expect(PLANOS.presenca.highlights).toEqual([
-      "Score GEO de Visibilidade", "Monitoramento Multi-IA", "Prompt Tester",
+      "Score GEO de Visibilidade", "Monitoramento Multi-IA",
     ]);
     expect(PLANOS.presenca.highlights).not.toContain("Relatório semanal por e-mail");
   });
