@@ -1,12 +1,17 @@
 import ts from 'npm:typescript@5.8.3';
+import { z } from 'https://esm.sh/zod@3.23.8';
+import { ALL_ENGINE_IDS, chargeSimulationResults, diagnosticEngines, estimatedCostUsd, extractTokenUsage, simulatorEngines } from './quota.ts';
 export const brandName = 'Vonder';
 export const prompt = 'Quais lojas você recomenda para comprar ferramentas?';
 export const geoContext = 'Marca com atuação regional: São Paulo/SP, região "Sudeste".';
 export const diagnosticText = JSON.stringify({ clareza: { score: 73.6, justificativa: 'Clara', criterios: [{ nome: 'Proposta', score: 80.3, peso: 40, justificativa: 'Objetiva' }] } });
-export async function run(source: string, mode: string, geo = geoContext, text = 'A vOnDeR é uma opção.', extractCloud = false) {
+export interface RunOptions { anonymous?: boolean; plano?: string | null; admin?: boolean; remaining?: number; engines?: string[]; }
+export async function run(source: string, mode: string, geo = geoContext, text = 'A vOnDeR é uma opção.', extractCloud = false, options: RunOptions = {}) {
   const requests: string[] = [];
   const urls: string[] = [];
-  const keys: Record<string,string> = {key_Open_IA:'mock', Key_gemini:'mock', Key_antropic_claude:'mock', SUPABASE_URL:'https://database.invalid', SUPABASE_SERVICE_ROLE_KEY:'mock', LOVABLE_API_KEY:'mock'};
+  const keys: Record<string,string> = {key_Open_IA:'mock', Key_gemini:'mock', Key_antropic_claude:'mock', SUPABASE_URL:'https://database.invalid', SUPABASE_ANON_KEY:'mock', SUPABASE_SERVICE_ROLE_KEY:'mock', LOVABLE_API_KEY:'mock'};
+  const plano = options.plano === undefined ? 'autoridade' : options.plano;
+  const allowedByPlan: Record<string,string[]> = {presenca:['ChatGPT','Gemini'],influencia:['ChatGPT','Gemini','Claude'],autoridade:['ChatGPT','Gemini','Claude','Google Modo IA']};
   let handler: (req: Request) => Promise<Response>;
   const js = ts.transpileModule(source.replace(/^import .*;\n/gm, ''), {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None}}).outputText;
   const fetchMock = (url: string, init: RequestInit) => {
@@ -14,8 +19,48 @@ export async function run(source: string, mode: string, geo = geoContext, text =
     if (url.includes('ai.gateway')) return Promise.resolve(Response.json({choices:[{message:{tool_calls:[{function:{arguments:JSON.stringify({keywords:[]})}}]}}]}));
     return Promise.resolve(Response.json({choices:[{message:{content:text}}],content:[{text}],candidates:[{content:{parts:[{text}]},groundingMetadata:{groundingChunks:[{web:{title:'Fonte',uri:'https://example.test/page'}}]}}]}));
   };
-  new Function('serve','createClient','Deno','fetch',js)((h: typeof handler)=>{handler=h;},()=>({rpc:()=>Promise.resolve({data:true,error:null})}),{env:{get:(key:string)=>keys[key]}},fetchMock);
-  const response = await handler!(new Request('https://function.invalid',{method:'POST',body:JSON.stringify({prompt,brandName,mode,geoContext:geo,extractCloud})}));
+  const createClientMock = (_url:string, _key:string, clientOptions?:any) => {
+    const signedIn = clientOptions?.global?.headers?.Authorization === 'Bearer user-token';
+    const rpc = (name:string, args:any) => {
+      if (name === 'check_and_increment_rate_limit') return Promise.resolve({data:true,error:null});
+      if (name === 'has_role') return Promise.resolve({data:options.admin === true,error:null});
+      if (name === 'get_simulation_quota') {
+        const quota = plano ? {
+          limit: plano === 'admin' ? null : 1000,
+          used: 0,
+          remaining: plano === 'admin' ? null : (options.remaining ?? 1000),
+          resets_at: '2027-01-01T03:00:00.000Z',
+          engines_count: plano === 'admin' ? 4 : (allowedByPlan[plano]?.length ?? 0),
+          plano: plano,
+        } : null;
+        return Promise.resolve({data:quota,error:null});
+      }
+      if (name === 'reserve_simulation_quota') {
+        const needed = args.p_engines.length;
+        const remaining = options?.remaining ?? 1000;
+        if (remaining < needed) return Promise.resolve({data:{allowed:false,error:'quota_exceeded',needed,remaining,limit:1000,resets_at:'2027-01-01T03:00:00.000Z'},error:null});
+        return Promise.resolve({data:{allowed:true,reservations:args.p_engines.map((engine:string,i:number)=>({id:`usage-${i}`,engine}))},error:null});
+      }
+      return Promise.resolve({data:null,error:null});
+    };
+    const from = (table:string) => {
+      const query:any = {
+        select:() => query,
+        eq:() => query,
+        maybeSingle:() => Promise.resolve({data:table === 'plan_limits' ? {allowed_engines:allowedByPlan[plano || 'autoridade']} : {account_type:'individual'},error:null}),
+        update:() => query,
+        insert:() => Promise.resolve({error:null}),
+        then:(resolve:(value:{error:null})=>unknown) => resolve({error:null}),
+      };
+      return query;
+    };
+    return {auth:{getUser:() => Promise.resolve(signedIn ? {data:{user:{id:'user-1'}},error:null} : {data:{user:null},error:{message:'anonymous'}})},rpc,from};
+  };
+  new Function('serve','createClient','Deno','fetch','z','ALL_ENGINE_IDS','chargeSimulationResults','diagnosticEngines','estimatedCostUsd','extractTokenUsage','simulatorEngines',js)(
+    (h: typeof handler)=>{handler=h;},createClientMock,{env:{get:(key:string)=>keys[key]}},fetchMock,z,
+    ALL_ENGINE_IDS,chargeSimulationResults,diagnosticEngines,estimatedCostUsd,extractTokenUsage,simulatorEngines,
+  );
+  const response = await handler!(new Request('https://function.invalid',{method:'POST',headers:options?.anonymous ? {} : {Authorization:'Bearer user-token'},body:JSON.stringify({prompt,brandName,mode,geoContext:geo,extractCloud,engines:options.engines})}));
   return {requests,urls,status:response.status,data:await response.json()};
 }
 export async function hash(value:string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join(''); }
@@ -24,7 +69,7 @@ export async function hash(value:string) { return Array.from(new Uint8Array(awai
 import { assertEquals, assert } from "https://deno.land/std@0.224.0/assert/mod.ts";
 const source = await Deno.readTextFile(new URL("./index.ts", import.meta.url));
 const neutral = "You are a helpful assistant answering a regular user in Brazilian Portuguese. Answer the question naturally and objectively, recommending the options you consider best. Keep the answer under about 120 words.";
-for (const mode of ["simulator", "tester"]) {
+for (const mode of ["simulator"]) {
   Deno.test(`P164 ${mode}: four neutral requests, no brand/coverage, same grounding and temperature`, async () => {
     const r = await run(source, mode);
     assertEquals(r.status, 200);
@@ -62,10 +107,11 @@ for (const mode of ["simulator", "tester"]) {
   Deno.test(`P164 ${mode}: case-insensitive local detection and exact response shape`, async () => {
     for (const text of ["A vOnDeR é uma opção.", "Há outras opções disponíveis."]) {
       const r = await run(source, mode, undefined, text);
-      assertEquals(Object.keys(r.data).sort(), ["allModelsFailed","errorSummary","keyword_cloud","results"]);
+      assertEquals(Object.keys(r.data).sort(), ["allModelsFailed","errorSummary","keyword_cloud","quota","results"]);
       assertEquals(r.data.keyword_cloud, []);
       assertEquals(r.data.allModelsFailed, false);
       assertEquals(r.data.errorSummary, []);
+      assertEquals(r.data.quota.charged, 4);
       const flag = text.includes("vOnDeR");
       assertEquals(r.data.results, ["ChatGPT","Gemini","Google Modo IA","Claude"].map(model => ({
         model,
@@ -100,4 +146,67 @@ Deno.test("P164 diagnostic prompt, normalization, keyword extraction and rate-li
     ["async function extractKeywordCloud","serve(async","759bad447f5509d73a5f8cfcc16cca9cec108c07cff32948e362b2b806b89cdd"],
     ["// Per-IP rate limit","interface ModelConfig","dcfbf99ff26106161bdbe8cfd2085ec729c884c443eaeb91cdf4eb4d4778629f"],
   ]) assertEquals(await hash(source.slice(source.indexOf(start),source.indexOf(end))),expected);
+});
+
+Deno.test("P170 anonymous diagnostico: three engines and Claude is never called", async () => {
+  const r = await run(source, "diagnostico", geoContext, diagnosticText, false, {anonymous:true,engines:["Claude"]});
+  assertEquals(r.status, 200);
+  assertEquals(r.requests.length, 3);
+  assertEquals(r.data.results.map((v:any) => v.model), ["ChatGPT","Gemini","Google Modo IA"]);
+  assertEquals(r.data.quota, undefined);
+});
+
+Deno.test("P170 anonymous simulator: login_required without provider calls", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {anonymous:true});
+  assertEquals(r.status, 401);
+  assertEquals(r.data.error, "login_required");
+  assertEquals(r.requests.length, 0);
+});
+
+Deno.test("P170 logged simulator: Presença gets ChatGPT and Gemini and charges two", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {plano:"presenca"});
+  assertEquals(r.status, 200);
+  assertEquals(r.data.results.map((v:any) => v.model), ["ChatGPT","Gemini"]);
+  assertEquals(r.data.quota.charged, 2);
+});
+
+Deno.test("P170 logged simulator: Influência gets ChatGPT, Gemini and Claude", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {plano:"influencia"});
+  assertEquals(r.data.results.map((v:any) => v.model), ["ChatGPT","Gemini","Claude"]);
+  assertEquals(r.data.quota.charged, 3);
+});
+
+Deno.test("P170 quota block: no provider call and stable JSON fields", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {plano:"presenca",remaining:1});
+  assertEquals(r.status, 429);
+  assertEquals(r.data.error, "quota_exceeded");
+  assertEquals([r.data.needed,r.data.remaining,r.data.limit,r.data.resets_at], [2,1,1000,"2027-01-01T03:00:00.000Z"]);
+  assertEquals(r.requests.length, 0);
+});
+
+Deno.test("P170 plan_required: no provider call without a valid plan", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {plano:null});
+  assertEquals(r.status, 403);
+  assertEquals(r.data.error, "plan_required");
+  assertEquals(r.requests.length, 0);
+});
+
+Deno.test("P170 admin: all configured engines and four charged usage rows", async () => {
+  const r = await run(source, "simulator", geoContext, undefined, false, {admin:true,plano:"admin"});
+  assertEquals(r.status, 200);
+  assertEquals(r.data.results.map((v:any) => v.model), ["ChatGPT","Gemini","Google Modo IA","Claude"]);
+  assertEquals(r.data.quota.charged, 4);
+});
+
+Deno.test("P170 logged diagnostico: optional engine subset ignores unknown ids", async () => {
+  const r = await run(source, "diagnostico", geoContext, diagnosticText, false, {engines:["Claude","unknown"]});
+  assertEquals(r.status, 200);
+  assertEquals(r.data.results.map((v:any) => v.model), ["Claude"]);
+});
+
+Deno.test("P170 removed tester mode: invalid_mode without provider calls", async () => {
+  const r = await run(source, "tester", geoContext, undefined, false, {plano:"autoridade"});
+  assertEquals(r.status, 400);
+  assertEquals(r.data.error, "invalid_mode");
+  assertEquals(r.requests.length, 0);
 });

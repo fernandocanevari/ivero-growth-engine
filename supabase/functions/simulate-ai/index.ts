@@ -1,5 +1,19 @@
 import { serve } from "https://deno.land/std@0.168.0/http/server.ts";
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
+import { z } from "https://esm.sh/zod@3.23.8";
+import { ALL_ENGINE_IDS, chargeSimulationResults, diagnosticEngines, estimatedCostUsd, extractTokenUsage, simulatorEngines, type TokenUsage } from "./quota.ts";
+
+const LOGGED_CONSULTAS_PER_HOUR = 10;
+const RESERVATION_ERROR = "__reserved__";
+const requestSchema = z.object({
+  prompt: z.string().min(1),
+  brandName: z.string().min(1),
+  mode: z.string(),
+  geoContext: z.string().optional(),
+  extractCloud: z.boolean().optional(),
+  engines: z.array(z.string()).optional(),
+  brandId: z.string().uuid().nullable().optional(),
+}).passthrough();
 
 const corsHeaders = {
   "Access-Control-Allow-Origin": "*",
@@ -222,7 +236,8 @@ async function callModel(
   userPrompt: string,
   systemPrompt: string,
   brandName: string,
-  mode: string
+  mode: string,
+  onUsage?: (usage: TokenUsage) => void,
 ): Promise<any> {
   const isDiagnostico = mode === "diagnostico";
   const maxTokens = isDiagnostico ? 2500 : 600;
@@ -301,14 +316,14 @@ async function callModel(
         model: config.name,
         error: true,
         errorMessage,
-        ...(mode === "simulator"
-          ? { response: "", mentionsBrand: false }
-          : { mentioned: false }),
+        response: "",
+        mentionsBrand: false,
       };
     }
 
     const data = await response.json();
     const content = config.parseResponse(data);
+    onUsage?.(extractTokenUsage(config.name, data));
 
 
     // Citações de grounding (apenas "Google Modo IA" — único slot com google_search ativo).
@@ -385,11 +400,7 @@ async function callModel(
     }
 
     const mentionsBrand = content.toLowerCase().includes(brandName.toLowerCase());
-    if (mode === "simulator") {
-      return { model: config.name, response: content, mentionsBrand, citations };
-    } else {
-      return { model: config.name, mentioned: mentionsBrand, citations };
-    }
+    return { model: config.name, response: content, mentionsBrand, citations };
   } catch (e) {
     console.error(`${config.name} call failed:`, e);
     if (isDiagnostico) {
@@ -611,37 +622,101 @@ Regras:
 serve(async (req) => {
   if (req.method === "OPTIONS") return new Response(null, { headers: corsHeaders });
 
-  // Per-IP rate limit (5/hour). Kept outside the try/catch so a 429 always
-  // returns clean JSON the frontend can surface to anonymous lead users.
-  const { allowed } = await checkRateLimit(req);
-  if (!allowed) {
-    return new Response(
-      JSON.stringify({
-        error: "rate_limit_exceeded",
-        message: "Too many requests. Please try again later.",
-      }),
-      { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
-    );
+  const auth = await authenticateRequest(req);
+  if (!auth.user) {
+    // Per-IP rate limit (5/hour). Kept outside the try/catch so a 429 always
+    // returns clean JSON the frontend can surface to anonymous lead users.
+    const { allowed } = await checkRateLimit(req);
+    if (!allowed) {
+      return new Response(
+        JSON.stringify({
+          error: "rate_limit_exceeded",
+          message: "Too many requests. Please try again later.",
+        }),
+        { status: 429, headers: { ...corsHeaders, "Content-Type": "application/json" } },
+      );
+    }
+  } else {
+    if (!auth.service) return jsonError(503, "service_unavailable", "Não foi possível validar sua conta agora.");
+    const rate = await checkLoggedRateLimit(auth.service, auth.user.id);
+    if (rate.unavailable) return jsonError(503, "rate_limit_unavailable", "Não foi possível validar seu limite agora. Tente novamente.");
+    if (!rate.allowed) return jsonError(429, "rate_limit_exceeded", "Você fez muitas consultas nesta hora. Tente novamente em alguns minutos.");
   }
 
-
   try {
-    const { prompt, brandName, mode, geoContext: rawGeo, extractCloud } = await req.json();
-
-    if (!prompt || !brandName) {
-      return new Response(JSON.stringify({ error: "prompt and brandName are required" }), {
-        status: 400,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    const rawBody = await req.json().catch(() => null);
+    if (!auth.user && rawBody?.mode !== "diagnostico") {
+      return jsonError(401, "login_required", "Entre na sua conta para fazer uma consulta.");
+    }
+    const parsedBody = requestSchema.safeParse(rawBody);
+    if (!parsedBody.success) {
+      return jsonError(400, "invalid_input", "Envie uma pergunta e o nome da marca.", { fields: parsedBody.error.flatten().fieldErrors });
+    }
+    const body = parsedBody.data;
+    const { prompt, brandName, mode, geoContext: rawGeo, extractCloud } = body;
+    if (mode !== "diagnostico" && mode !== "simulator") {
+      return jsonError(400, "invalid_mode", "Escolha um diagnóstico ou uma consulta válida.");
     }
 
     const configs = getModelConfigs();
-    if (configs.length === 0) {
-      return new Response(JSON.stringify({ error: "Nenhuma chave de IA configurada." }), {
-        status: 500,
-        headers: { ...corsHeaders, "Content-Type": "application/json" },
-      });
+    if (configs.length === 0) return jsonError(500, "ai_not_configured", "Nenhuma IA está configurada no momento.");
+    const configuredNames = configs.map((config) => config.name);
+    const brandId = body.brandId ?? null;
+
+    let selectedConfigs = configs;
+    let isAdmin = false;
+    let quotaBefore: any = null;
+    let reservations: Array<{ id: string; engine: string }> = [];
+    let usageBrandId: string | null = null;
+
+    if (mode === "diagnostico") {
+      const names = diagnosticEngines(configuredNames, !!auth.user, body.engines);
+      selectedConfigs = configs.filter((config) => names.includes(config.name));
+    } else if (auth.user && auth.userClient && auth.service) {
+      const [{ data: admin }, quotaResult, profileResult] = await Promise.all([
+        auth.userClient.rpc("has_role", { _user_id: auth.user.id, _role: "admin" }),
+        auth.userClient.rpc("get_simulation_quota", { p_brand_id: brandId }),
+        auth.userClient.from("profiles").select("account_type").eq("user_id", auth.user.id).maybeSingle(),
+      ]);
+      isAdmin = admin === true;
+      quotaBefore = quotaResult.data;
+      if (quotaResult.error && !isAdmin) return jsonError(503, "quota_unavailable", "Não foi possível consultar seu limite agora.");
+      if (!quotaBefore && !isAdmin) return jsonError(403, "plan_required", "Não encontramos um plano válido para esta conta.");
+      usageBrandId = profileResult.data?.account_type === "agency" ? brandId : null;
+
+      let allowedEngines = [...ALL_ENGINE_IDS];
+      if (!isAdmin) {
+        const { data: planLimit, error: planError } = await auth.userClient
+          .from("plan_limits").select("allowed_engines").eq("plano", quotaBefore.plano).maybeSingle();
+        if (planError || !planLimit) return jsonError(503, "quota_unavailable", "Não foi possível consultar as IAs do seu plano.");
+        allowedEngines = planLimit.allowed_engines;
+      }
+      const names = simulatorEngines(configuredNames, allowedEngines, isAdmin);
+      selectedConfigs = configs.filter((config) => names.includes(config.name));
+      if (selectedConfigs.length === 0) return jsonError(500, "ai_not_configured", "Nenhuma IA do seu plano está configurada no momento.");
+
+      if (!isAdmin) {
+        const { data: reservation, error: reservationError } = await auth.service.rpc("reserve_simulation_quota", {
+          p_user_id: auth.user.id,
+          p_brand_id: brandId,
+          p_engines: names,
+        });
+        if (reservationError) return jsonError(503, "quota_unavailable", "Não foi possível reservar suas simulações agora.");
+        if (reservation?.error === "plan_required") return jsonError(403, "plan_required", "Não encontramos um plano válido para esta conta.");
+        if (reservation?.error === "quota_exceeded") {
+          return jsonError(429, "quota_exceeded", "Não há simulações suficientes para esta consulta.", {
+            needed: reservation.needed,
+            remaining: reservation.remaining,
+            limit: reservation.limit,
+            resets_at: reservation.resets_at,
+          });
+        }
+        if (!reservation?.allowed) return jsonError(503, "quota_unavailable", "Não foi possível reservar suas simulações agora.");
+        reservations = reservation.reservations;
+      }
     }
+
+    if (selectedConfigs.length === 0) return jsonError(500, "ai_not_configured", "Nenhuma IA está configurada no momento.");
 
     // Contexto geográfico opcional: injetado para calibrar análise/resposta
     // ao recorte regional declarado pela marca em brand_settings.
@@ -656,8 +731,11 @@ serve(async (req) => {
         // Brand coverage is not the user's location; omit it outside diagnostics.
         : "You are a helpful assistant answering a regular user in Brazilian Portuguese. Answer the question naturally and objectively, recommending the options you consider best. Keep the answer under about 120 words.";
 
+    const usageByEngine: Record<string, TokenUsage> = {};
     const results = await Promise.all(
-      configs.map((config) => callModel(config, prompt, systemPrompt, brandName, mode))
+      selectedConfigs.map((config) => callModel(config, prompt, systemPrompt, brandName, mode, (usage) => {
+        usageByEngine[config.name] = usage;
+      })),
     );
 
     // Detecta falha total: todos os modelos retornaram erro (cota/crédito/conexão).
@@ -667,6 +745,45 @@ serve(async (req) => {
       model: r.model,
       errorMessage: r.errorMessage || "Erro desconhecido",
     }));
+    const charge = mode === "simulator" ? chargeSimulationResults(results) : { charged: 0, countedByEngine: {} };
+
+    if (auth.user && auth.service) {
+      if (reservations.length > 0) {
+        await Promise.all(results.map((result: any) => {
+          const reservation = reservations.find((row) => row.engine === result.model);
+          if (!reservation) return Promise.resolve();
+          const counted = charge.countedByEngine[result.model] === true;
+          const usage = usageByEngine[result.model];
+          return Promise.resolve(auth.service!.from("simulation_usage").update({
+            counted,
+            error_message: counted ? null : result.errorMessage || "Falha na resposta",
+            input_tokens: usage?.inputTokens ?? null,
+            output_tokens: usage?.outputTokens ?? null,
+            estimated_cost_usd: estimatedCostUsd(result.model, counted),
+          }).eq("id", reservation.id).eq("error_message", RESERVATION_ERROR)).then(({ error }: any) => {
+            if (error) console.warn("simulate-ai usage finalize failed:", error.message);
+          });
+        }));
+      } else {
+        const rows = results.map((result: any) => {
+          const counted = mode === "simulator" && charge.countedByEngine[result.model] === true;
+          const usage = usageByEngine[result.model];
+          return {
+            user_id: auth.user!.id,
+            brand_id: usageBrandId,
+            mode,
+            engine: result.model,
+            counted,
+            error_message: result.error ? result.errorMessage || "Falha na resposta" : null,
+            input_tokens: usage?.inputTokens ?? null,
+            output_tokens: usage?.outputTokens ?? null,
+            estimated_cost_usd: estimatedCostUsd(result.model, !result.error),
+          };
+        });
+        const { error: usageError } = await auth.service.from("simulation_usage").insert(rows);
+        if (usageError) console.warn("simulate-ai usage insert failed:", usageError.message);
+      }
+    }
 
     // Nuvem de percepção: extraída apenas no modo Diagnóstico (PreviewPage)
     // e apenas quando há ao menos um modelo válido (evita chamada inútil ao gateway).
@@ -675,15 +792,64 @@ serve(async (req) => {
       keyword_cloud = await extractKeywordCloud(results, brandName);
     }
 
+    let quota: any = null;
+    if (mode === "simulator" && auth.user && auth.userClient) {
+      const { data: freshQuota } = await auth.userClient.rpc("get_simulation_quota", { p_brand_id: brandId });
+      const fallbackUsed = Number(quotaBefore?.used ?? 0) + charge.charged;
+      quota = {
+        ...(freshQuota ?? {
+          limit: isAdmin ? null : quotaBefore?.limit ?? null,
+          used: fallbackUsed,
+          remaining: isAdmin || quotaBefore?.limit == null ? null : Math.max(quotaBefore.limit - fallbackUsed, 0),
+          resets_at: quotaBefore?.resets_at ?? null,
+          engines_count: selectedConfigs.length,
+          plano: isAdmin ? "admin" : quotaBefore?.plano ?? null,
+        }),
+        charged: charge.charged,
+      };
+    }
+
     return new Response(
-      JSON.stringify({ results, keyword_cloud, allModelsFailed, errorSummary }),
+      JSON.stringify({ results, keyword_cloud, allModelsFailed, errorSummary, ...(quota ? { quota } : {}) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
     console.error("simulate-ai error:", e);
-    return new Response(JSON.stringify({ error: e instanceof Error ? e.message : "Unknown error" }), {
-      status: 500,
-      headers: { ...corsHeaders, "Content-Type": "application/json" },
-    });
+    return jsonError(500, "internal_error", "Não foi possível concluir agora. Tente novamente.");
   }
 });
+
+async function authenticateRequest(req: Request): Promise<{ user: { id: string } | null; userClient: any; service: any }> {
+  const url = Deno.env.get("SUPABASE_URL");
+  const anonKey = Deno.env.get("SUPABASE_ANON_KEY");
+  const serviceKey = Deno.env.get("SUPABASE_SERVICE_ROLE_KEY");
+  const service = url && serviceKey ? createClient(url, serviceKey) : null;
+  const authHeader = req.headers.get("Authorization");
+  if (!url || !anonKey || !authHeader?.startsWith("Bearer ")) return { user: null, userClient: null, service };
+  const userClient = createClient(url, anonKey, { global: { headers: { Authorization: authHeader } } });
+  const { data, error } = await userClient.auth.getUser(authHeader.slice(7));
+  if (error || !data?.user?.id) return { user: null, userClient: null, service };
+  return { user: { id: data.user.id }, userClient, service };
+}
+
+async function checkLoggedRateLimit(service: any, userId: string): Promise<{ allowed: boolean; unavailable: boolean }> {
+  try {
+    const { data, error } = await service.rpc("check_and_increment_rate_limit", {
+      p_ip: `user:${userId}`,
+      p_function: "simulate_ai_logged",
+      p_max: LOGGED_CONSULTAS_PER_HOUR,
+      p_window: "01:00:00",
+    });
+    if (error) return { allowed: false, unavailable: true };
+    return { allowed: data === true, unavailable: false };
+  } catch {
+    return { allowed: false, unavailable: true };
+  }
+}
+
+function jsonError(status: number, error: string, message: string, extra: Record<string, unknown> = {}): Response {
+  return new Response(JSON.stringify({ error, message, ...extra }), {
+    status,
+    headers: { ...corsHeaders, "Content-Type": "application/json" },
+  });
+}

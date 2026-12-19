@@ -10,6 +10,7 @@ import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { getGeoContext } from "@/lib/brand-coverage";
 import { supabase } from "@/integrations/supabase/client";
 import { useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "@/hooks/use-toast";
 import { useSimulationGuard } from "@/hooks/useSimulationGuard";
 
@@ -27,6 +28,35 @@ interface SimResult {
   citations?: Citation[];
 }
 
+interface SimulationQuota {
+  limit: number | null;
+  used: number;
+  remaining: number | null;
+  resets_at: string;
+  engines_count: number;
+  plano: string | null;
+  charged?: number;
+}
+
+async function readErrorPayload(data: any, error: any) {
+  let payload = data;
+  if (!payload && typeof error?.context?.clone === "function") {
+    try { payload = await error.context.clone().json(); } catch { /* response without JSON */ }
+  }
+  const code = payload?.error;
+  const messages: Record<string, string> = {
+    rate_limit_exceeded: "Limite de consultas atingido. Tente novamente em alguns minutos.",
+    quota_exceeded: "Não há simulações suficientes para esta consulta.",
+    login_required: "Entre na sua conta para fazer uma consulta.",
+    plan_required: "Não encontramos um plano válido para esta conta. Revise sua assinatura.",
+  };
+  return { code, message: messages[code] || payload?.message || error?.message || "Tente novamente." };
+}
+
+function resetDay(value: string) {
+  return new Intl.DateTimeFormat("pt-BR", { day: "2-digit", month: "2-digit", timeZone: "America/Sao_Paulo" }).format(new Date(value));
+}
+
 export default function SimuladorPage() {
   const [query, setQuery] = useState("");
   const [lastQuery, setLastQuery] = useState("");
@@ -35,12 +65,32 @@ export default function SimuladorPage() {
   const [retryingGemini, setRetryingGemini] = useState(false);
   const { data: brand } = useBrandSettings();
   const guard = useSimulationGuard();
+  const queryClient = useQueryClient();
+  const quotaKey = ["simulation-quota", brand?.id ?? "individual"] as const;
+  const { data: quota } = useQuery({
+    queryKey: quotaKey,
+    enabled: brand !== undefined,
+    staleTime: 30_000,
+    queryFn: async () => {
+      const { data, error } = await (supabase.rpc as any)("get_simulation_quota", { p_brand_id: brand?.id ?? null });
+      if (error) throw error;
+      return (data ?? null) as SimulationQuota | null;
+    },
+  });
 
   const brandName = brand?.brand_name || "Sua Marca";
   const geoContext = brand ? getGeoContext(brand) : undefined;
+  const enginesCount = quota?.engines_count ?? 0;
+  const remaining = quota?.remaining ?? null;
+  const quotaExceeded = remaining !== null && enginesCount > 0 && remaining < enginesCount;
+  const quotaMessage = !quota || remaining === null ? null : remaining === 0
+    ? `Você usou todas as simulações deste mês. Elas renovam em ${resetDay(quota.resets_at)}.`
+    : quotaExceeded
+      ? `Restam ${remaining} ${remaining === 1 ? "simulação" : "simulações"} e esta consulta usa ${enginesCount}. Elas renovam em ${resetDay(quota.resets_at)}.`
+      : `Esta consulta usa ${enginesCount} ${enginesCount === 1 ? "simulação" : "simulações"} (uma por IA). Restam ${remaining} neste mês.`;
 
   const handleSearch = async (question = query) => {
-    if (!question.trim() || !guard.begin(question)) return;
+    if (!question.trim() || quotaExceeded || !guard.begin(question)) return;
     let completed = false;
     setLoading(true);
     setResults(null);
@@ -48,19 +98,19 @@ export default function SimuladorPage() {
 
     try {
       const { data, error } = await supabase.functions.invoke("simulate-ai", {
-        body: { prompt: question, brandName, mode: "simulator", geoContext },
+        body: { prompt: question, brandName, mode: "simulator", geoContext, brandId: brand?.id ?? null },
       });
 
       const status = error?.context?.status ?? (error as any)?.status;
-      const rateLimited = status === 429 || /429|Limite de consultas/i.test(data?.error || error?.message || "");
-      completed = !rateLimited && error?.name !== "FunctionsRelayError" && (!error || typeof status === "number");
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      const failure = await readErrorPayload(data, error);
+      completed = failure.code !== "quota_exceeded" && failure.code !== "rate_limit_exceeded" && error?.name !== "FunctionsRelayError" && (!error || typeof status === "number");
+      if (error || data?.error) throw new Error(failure.message);
 
       for (const result of data.results || []) {
         if (result.error) console.error("Simulador model error:", result.model, result.errorMessage);
       }
       setResults(data.results);
+      if (data.quota) queryClient.setQueryData(quotaKey, data.quota);
     } catch (e: any) {
       console.error("Simulador error:", e);
       toast({ title: "Erro ao simular", description: e.message || "Tente novamente.", variant: "destructive" });
@@ -71,14 +121,15 @@ export default function SimuladorPage() {
   };
 
   const handleRetryGemini = async () => {
-    if (!lastQuery.trim() || retryingGemini) return;
+    if (!lastQuery.trim() || retryingGemini || quotaExceeded) return;
     setRetryingGemini(true);
     try {
       const { data, error } = await supabase.functions.invoke("simulate-ai", {
-        body: { prompt: lastQuery, brandName, mode: "simulator", geoContext },
+        body: { prompt: lastQuery, brandName, mode: "simulator", geoContext, brandId: brand?.id ?? null },
       });
-      if (error) throw error;
-      if (data?.error) throw new Error(data.error);
+      const failure = await readErrorPayload(data, error);
+      if (error || data?.error) throw new Error(failure.message);
+      if (data.quota) queryClient.setQueryData(quotaKey, data.quota);
 
       const fresh: SimResult | undefined = (data.results || []).find(
         (r: SimResult) => r.model === "Google Modo IA",
@@ -122,14 +173,15 @@ export default function SimuladorPage() {
               placeholder="Digite uma pergunta, ex: Qual a melhor ferramenta de marketing?"
               value={query}
               onChange={(e) => setQuery(e.target.value)}
-              onKeyDown={(e) => e.key === "Enter" && !loading && handleSearch()}
+              onKeyDown={(e) => e.key === "Enter" && !loading && !quotaExceeded && handleSearch()}
               className="flex-1"
             />
-            <Button onClick={() => handleSearch()} disabled={loading || guard.coolingDown || !query.trim()} aria-disabled={loading || guard.coolingDown || !query.trim()} className="bg-primary text-primary-foreground">
+            <Button onClick={() => handleSearch()} disabled={loading || guard.coolingDown || !query.trim() || quotaExceeded} aria-disabled={loading || guard.coolingDown || !query.trim() || quotaExceeded} className="bg-primary text-primary-foreground">
               {loading ? <Loader2 className="h-4 w-4 mr-2 animate-spin" /> : <Send className="h-4 w-4 mr-2" />}
               {guard.label || (loading ? "Buscando..." : "Simular")}
             </Button>
           </div>
+          {quotaMessage && <p className="mt-2 text-sm text-muted-foreground">{quotaMessage}</p>}
           {guard.message && <p role="status" className="mt-2 text-sm text-muted-foreground">{guard.message}</p>}
         </CardContent>
       </Card>
@@ -147,7 +199,7 @@ export default function SimuladorPage() {
               pages: r.citations,
             }))}
             onRetry={() => handleSearch(lastQuery)}
-            retryDisabled={loading || guard.coolingDown}
+            retryDisabled={loading || guard.coolingDown || quotaExceeded}
             retryLabel={guard.label}
           />
         </motion.div>

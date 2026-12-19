@@ -328,7 +328,7 @@ export default function ConfiguracoesPage() {
             </div>
           </div>
           <p className="text-xs text-muted-foreground">
-            Estes são os modelos de IA que a Ivero consulta em paralelo durante cada análise e simulação.
+            Estes são os modelos de IA que a Ivero consulta em paralelo durante cada diagnóstico e consulta.
           </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
             {activeModels.map((name) => {

@@ -65,7 +65,7 @@ export function SimuladorSummary({ brand, rows, onRetry, retryDisabled = false, 
       : scenario === "none" ? `Nenhuma das ${answered} IAs citou a ${brand}. Nesta consulta; as respostas mudam entre perguntas.` : null;
   const tone = scenario === "all" ? success : scenario === "some" ? "bg-amber-100 text-amber-700" : scenario === "none" ? coral : "bg-muted text-foreground border-b border-border";
   return (
-    <section aria-label="Resultado da simulação" className="overflow-hidden rounded-xl border border-border bg-card">
+    <section aria-label="Resultado da consulta" className="overflow-hidden rounded-xl border border-border bg-card">
       <div className={`p-5 ${tone}`}>
         <h2 className="text-xl font-medium leading-snug">{headline}</h2>
         {support && <p className="mt-2 text-[13px] leading-relaxed">{support}</p>}

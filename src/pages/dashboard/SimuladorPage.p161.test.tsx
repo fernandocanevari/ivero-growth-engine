@@ -1,15 +1,21 @@
 import { act, cleanup, fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { afterEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { MemoryRouter } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import SimuladorPage from "./SimuladorPage";
-const { invoke, toast } = vi.hoisted(() => ({ invoke: vi.fn(), toast: vi.fn() }));
-vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke } } }));
-vi.mock("@/hooks/useBrandSettings", () => ({ useBrandSettings: () => ({ data: { brand_name: "Vonder" } }) }));
+const { invoke, rpc, toast } = vi.hoisted(() => ({ invoke: vi.fn(), rpc: vi.fn(), toast: vi.fn() }));
+vi.mock("@/integrations/supabase/client", () => ({ supabase: { functions: { invoke }, rpc } }));
+vi.mock("@/hooks/useBrandSettings", () => ({ useBrandSettings: () => ({ data: { id: "11111111-1111-4111-8111-111111111111", brand_name: "Vonder" } }) }));
 vi.mock("@/lib/brand-coverage", () => ({ getGeoContext: () => undefined }));
 vi.mock("@/hooks/use-toast", () => ({ toast }));
 vi.mock("@/components/InfoTooltip", () => ({ InfoTooltip: () => null }));
-afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); invoke.mockReset(); toast.mockReset(); });
-const mount = () => render(<MemoryRouter><SimuladorPage /></MemoryRouter>);
+const defaultQuota = { limit: 60, used: 2, remaining: 58, resets_at: "2027-01-01T03:00:00.000Z", engines_count: 2, plano: "presenca" };
+beforeEach(() => { rpc.mockResolvedValue({ data: defaultQuota, error: null }); });
+afterEach(() => { cleanup(); vi.useRealTimers(); vi.restoreAllMocks(); invoke.mockReset(); rpc.mockReset(); toast.mockReset(); });
+const mount = () => {
+  const client = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+  return render(<QueryClientProvider client={client}><MemoryRouter><SimuladorPage /></MemoryRouter></QueryClientProvider>);
+};
 const input = () => screen.getByPlaceholderText("Digite uma pergunta, ex: Qual a melhor ferramenta de marketing?");
 
 describe("P161 simulation integration (mocked requests only)", () => {
@@ -69,7 +75,7 @@ describe("P161 simulation integration (mocked requests only)", () => {
     expect(screen.queryByRole("status")).not.toBeInTheDocument();
   });
   it.each([
-    { context: { status: 429 }, message: "Too many requests" },
+    { context: new Response(JSON.stringify({ error: "rate_limit_exceeded", message: "Too many requests" }), { status: 429 }), message: "Too many requests" },
     new Error("Limite de consultas atingido"),
     new TypeError("Failed to fetch"),
     { name: "FunctionsRelayError", context: { status: 502 }, message: "Relay failed" },
@@ -83,7 +89,7 @@ describe("P161 simulation integration (mocked requests only)", () => {
   });
   it("starts cooldown after a function HTTP failure, but not a returned quota error", async () => {
     vi.spyOn(console, "error").mockImplementation(() => {});
-    invoke.mockResolvedValueOnce({ data: { error: "Limite de consultas atingido" }, error: null });
+    invoke.mockResolvedValueOnce({ data: { error: "quota_exceeded", message: "Não há simulações suficientes." }, error: null });
     invoke.mockResolvedValueOnce({ data: null, error: { context: { status: 500 }, message: "Function failed" } });
     mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
@@ -101,5 +107,44 @@ describe("P161 simulation integration (mocked requests only)", () => {
     await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
     expect(screen.getAllByRole("button", { name: "Disponível em 60s" })).toHaveLength(2);
     expect(screen.getByRole("heading", { name: "Nenhuma das 1 IAs respondeu desta vez." })).toBeInTheDocument();
+  });
+  it("shows the per-consulta cost and remaining monthly simulations", async () => {
+    mount();
+    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 58 neste mês.")).toBeInTheDocument();
+    expect(rpc).toHaveBeenCalledWith("get_simulation_quota", { p_brand_id: "11111111-1111-4111-8111-111111111111" });
+  });
+  it("blocks the consulta before invocation when the remaining simulations do not fit", async () => {
+    rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 1 }, error: null });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    expect(await screen.findByText("Restam 1 simulação e esta consulta usa 2. Elas renovam em 01/01.")).toBeInTheDocument();
+    const button = screen.getByRole("button", { name: "Simular" });
+    expect(button).toBeDisabled(); fireEvent.click(button);
+    expect(invoke).not.toHaveBeenCalled();
+  });
+  it("shows the exhausted-month message and blocks the consulta", async () => {
+    rpc.mockResolvedValue({ data: { ...defaultQuota, remaining: 0 }, error: null });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    expect(await screen.findByText("Você usou todas as simulações deste mês. Elas renovam em 01/01.")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Simular" })).toBeDisabled();
+  });
+  it("refreshes the remaining count from the successful response quota", async () => {
+    invoke.mockResolvedValue({ data: {
+      results: [{ model: "ChatGPT", response: "Resposta", mentionsBrand: true }],
+      quota: { ...defaultQuota, used: 4, remaining: 56, charged: 2 },
+    }, error: null });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(await screen.findByText("Esta consulta usa 2 simulações (uma por IA). Restam 56 neste mês.")).toBeInTheDocument();
+  });
+  it.each([
+    ["quota_exceeded", "Não há simulações suficientes para esta consulta."],
+    ["login_required", "Entre na sua conta para fazer uma consulta."],
+    ["plan_required", "Não encontramos um plano válido para esta conta. Revise sua assinatura."],
+  ])("maps the stable error code %s to a human message", async (code, message) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    invoke.mockResolvedValue({ data: null, error: { context: new Response(JSON.stringify({ error: code }), { status: 429 }), message: "HTTP error" } });
+    mount(); fireEvent.change(input(), { target: { value: "Pergunta" } });
+    await act(async () => { fireEvent.click(screen.getByRole("button", { name: "Simular" })); });
+    expect(toast).toHaveBeenCalledWith({ title: "Erro ao simular", description: message, variant: "destructive" });
   });
 });
