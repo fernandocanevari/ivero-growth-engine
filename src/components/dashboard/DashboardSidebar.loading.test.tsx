@@ -69,6 +69,16 @@ describe("P66 sidebar footer loading", () => {
     expect(document.body.textContent).not.toMatch(/Sua Marca/);
   });
 
+  it("P170-b: Simulador aparece desbloqueado para uma conta Presença paga", () => {
+    localStorage.clear();
+    BRAND = { data: { brand_name: "Minha Marca" }, isLoading: false };
+    SUB = { isPaid: true, isTrial: false, plano: "presenca", isLoading: false };
+    renderIt();
+    const simulator = screen.getByRole("link", { name: /^Simulador de Influência$/ });
+    expect(simulator).toHaveAttribute("href", "/dashboard/simulador");
+    expect(within(simulator).queryByLabelText(/Bloqueado/)).not.toBeInTheDocument();
+  });
+
   it("P163: Simulador sem Beta; Visibilidade IA e Vitrine IA mantêm Beta", () => {
     localStorage.clear();
     BRAND = { data: { brand_name: "Minha Marca" }, isLoading: false };

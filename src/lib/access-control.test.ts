@@ -72,7 +72,6 @@ describe("isFeatureAvailable", () => {
 
   it("plano presenca bloqueia features de influencia e autoridade", () => {
     expect(isFeatureAvailable("/dashboard/dominancia", "presenca", true, false, false)).toBe(false);
-    expect(isFeatureAvailable("/dashboard/simulador", "presenca", true, false, false)).toBe(false);
     expect(isFeatureAvailable("/dashboard/relatorios", "presenca", true, false, false)).toBe(false);
     expect(isFeatureAvailable("/dashboard/campanhas", "presenca", true, false, false)).toBe(false);
     expect(isFeatureAvailable("/dashboard/llms-txt", "presenca", true, false, false)).toBe(false);
@@ -80,8 +79,9 @@ describe("isFeatureAvailable", () => {
     expect(isFeatureAvailable("/dashboard/conteudo", "presenca", true, false, false)).toBe(false);
   });
 
-  it("plano presenca libera features de presenca", () => {
+  it("plano presenca libera features de presenca, incluindo o Simulador", () => {
     expect(isFeatureAvailable("/dashboard/score", "presenca", true, false, false)).toBe(true);
+    expect(isFeatureAvailable("/dashboard/simulador", "presenca", true, false, false)).toBe(true);
   });
 
   it("plano influencia libera presenca e influencia, bloqueia autoridade", () => {
@@ -89,7 +89,7 @@ describe("isFeatureAvailable", () => {
     expect(isFeatureAvailable("/dashboard/dominancia", "influencia", true, false, false)).toBe(true);
     expect(isFeatureAvailable("/dashboard/tags-percepcao", "influencia", true, false, false)).toBe(true);
     expect(isFeatureAvailable("/dashboard/conteudo", "influencia", true, false, false)).toBe(true);
-    expect(isFeatureAvailable("/dashboard/simulador", "influencia", true, false, false)).toBe(false);
+    expect(isFeatureAvailable("/dashboard/simulador", "influencia", true, false, false)).toBe(true);
     expect(isFeatureAvailable("/dashboard/llms-txt", "influencia", true, false, false)).toBe(false);
     expect(isFeatureAvailable("/dashboard/campanhas", "influencia", true, false, false)).toBe(false);
   });
@@ -102,13 +102,21 @@ describe("isFeatureAvailable", () => {
     expect(isFeatureAvailable("/dashboard/campanhas", "autoridade", true, false, false)).toBe(true);
   });
 
-  it("trial espelha o plano escolhido", () => {
+  it("trial mantém o comportamento anterior do Simulador", () => {
     expect(isFeatureAvailable("/dashboard/dominancia", "influencia", false, false, true)).toBe(true);
+    expect(isFeatureAvailable("/dashboard/simulador", "presenca", false, false, true)).toBe(false);
     expect(isFeatureAvailable("/dashboard/simulador", "influencia", false, false, true)).toBe(false);
+    expect(isFeatureAvailable("/dashboard/simulador", "autoridade", false, false, true)).toBe(true);
+    expect(isRouteAllowedInTrial("/dashboard/simulador")).toBe(false);
   });
 
   it("trial sem plano bloqueia features gated", () => {
     expect(isFeatureAvailable("/dashboard/score", null, false, false, true)).toBe(false);
+  });
+
+  it("Simulador continua bloqueado sem pagamento ou sem autenticação", () => {
+    expect(isFeatureAvailable("/dashboard/simulador", "presenca", false, false, false)).toBe(false);
+    expect(isFeatureAvailable("/dashboard/simulador", null, false, false, false)).toBe(false);
   });
 
   it("sem plano e sem trial bloqueia", () => {
@@ -132,7 +140,7 @@ describe("getRequiredTier", () => {
   it("retorna tier correto por rota", () => {
     expect(getRequiredTier("/dashboard/score")).toBe("presenca");
     expect(getRequiredTier("/dashboard/dominancia")).toBe("influencia");
-    expect(getRequiredTier("/dashboard/simulador")).toBe("autoridade");
+    expect(getRequiredTier("/dashboard/simulador")).toBe("presenca");
   });
 
   it("retorna null para rotas não mapeadas", () => {

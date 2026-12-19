@@ -191,6 +191,7 @@ export const ROUTE_MIN_TIER: Record<string, PlanoTier> = {
   "/dashboard/score": "presenca",
   "/dashboard/auditorias": "presenca",
   "/dashboard/monitoramento": "presenca",
+  "/dashboard/simulador": "presenca",
   // Influência
   "/dashboard/dominancia": "influencia",
   "/dashboard/sentimento": "influencia",
@@ -199,7 +200,6 @@ export const ROUTE_MIN_TIER: Record<string, PlanoTier> = {
   "/dashboard/tags-percepcao": "influencia",
   "/dashboard/conteudo": "influencia",
   // Autoridade
-  "/dashboard/simulador": "autoridade",
   "/dashboard/prompts": "autoridade",
   "/dashboard/acoes": "autoridade",
   "/dashboard/relatorios": "autoridade",
@@ -250,7 +250,11 @@ export function isFeatureAvailable(
   if (ALWAYS_ALLOWED.includes(path)) return true;
   if (path.startsWith("/dashboard/admin")) return false;
 
-  const required = getRequiredTier(path);
+  // A abertura do Simulador para Presença vale para contas pagas. No trial,
+  // preservamos a exigência anterior de Autoridade e a regra de rota existente.
+  const required = path === "/dashboard/simulador" && isTrial
+    ? "autoridade"
+    : getRequiredTier(path);
   if (!required) return isPaid || isTrial;
 
   if (!plano) return false;

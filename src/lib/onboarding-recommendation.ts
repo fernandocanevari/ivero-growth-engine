@@ -74,6 +74,13 @@ const TOOLS: Record<string, RecommendedTool> = {
     description:
       "Crie artigos, FAQs e resumos otimizados para serem citados pelas IAs.",
   },
+  simulador: {
+    key: "simulador",
+    name: "Simulador de Influência",
+    path: "/dashboard/simulador",
+    description:
+      "Teste perguntas reais e veja como as IAs respondem sobre sua marca.",
+  },
   tags_percepcao: {
     key: "tags_percepcao",
     name: "Tags de Percepção",
@@ -94,7 +101,7 @@ const TOOLS: Record<string, RecommendedTool> = {
 const RULES: Record<string, { baixa?: string; alta: string }> = {
   preco_custo: { baixa: "monitoramento", alta: "comparativo" },
   confianca_reputacao: { baixa: "score", alta: "sentimento" },
-  qualidade_tecnica: { alta: "conteudo" },
+  qualidade_tecnica: { baixa: "simulador", alta: "conteudo" },
   indicacao_social: { baixa: "monitoramento", alta: "tags_percepcao" },
 };
 

@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { getRecommendedTool } from "./onboarding-recommendation";
 
-describe("onboarding recommendation after the feature removal", () => {
-  it("returns no tool for the removed low-maturity technical-quality recommendation", () => {
+describe("onboarding recommendation", () => {
+  it("recommends the Simulador for low-maturity technical-quality responses", () => {
     expect(getRecommendedTool({
       p1: "ainda_nao_aparecemos",
       p2: "qualidade_tecnica",
@@ -10,7 +10,11 @@ describe("onboarding recommendation after the feature removal", () => {
       isPaid: true,
       isAdmin: false,
       isTrial: false,
-    })).toBeNull();
+    })).toMatchObject({
+      key: "simulador",
+      name: "Simulador de Influência",
+      path: "/dashboard/simulador",
+    });
   });
 
   it("keeps the existing high-maturity technical-quality recommendation", () => {
