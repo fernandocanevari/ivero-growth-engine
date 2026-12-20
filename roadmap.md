@@ -2,6 +2,8 @@
 - [x] P176: runner, registros privados, painel admin e Vitest (173 arquivos / 1.179 testes, somente assinatura-routing excluído).
 - [x] P176: Deno completo 893 testes; 33 testes com tipos (incluem 17 neutros existentes); tipos do projeto sem erros.
 - [ ] P176: agenda diária aguarda credencial exclusiva de servidor; chave publicável não autoriza chamadas pagas.
+- [x] P176-b: banco de 20 perguntas, domínios citados, retomada em lotes, botão Rodar agora e comparação de lojas.
+- [ ] P176-b: primeira rodada paga aguarda o clique do Fernando em "Rodar agora".
 - [x] Preservar histórico do trial e impedir checkouts duplicados.
 - [x] P78: protect schedule fields, implement agency paid-cycle scheduling/keep/turnover, test and report preserved individual flows.
 - [x] Corrigir vínculo exato do webhook e fallback único da reconciliação.

@@ -974,8 +974,7 @@ export type Database = {
           created_at: string
           enabled: boolean
           id: boolean
-          max_brands: number
-          max_questions_per_brand: number
+          max_questions: number
           updated_at: string
         }
         ComputedFields: never
@@ -983,37 +982,63 @@ export type Database = {
           created_at?: string
           enabled?: boolean
           id?: boolean
-          max_brands?: number
-          max_questions_per_brand?: number
+          max_questions?: number
           updated_at?: string
         }
         Update: {
           created_at?: string
           enabled?: boolean
           id?: boolean
-          max_brands?: number
-          max_questions_per_brand?: number
+          max_questions?: number
           updated_at?: string
+        }
+        Relationships: []
+      }
+      model_calibration_questions: {
+        Row: {
+          active: boolean
+          category: string
+          created_at: string
+          id: string
+          position: number
+          question_text: string
+        }
+        ComputedFields: never
+        Insert: {
+          active?: boolean
+          category: string
+          created_at?: string
+          id?: string
+          position: number
+          question_text: string
+        }
+        Update: {
+          active?: boolean
+          category?: string
+          created_at?: string
+          id?: string
+          position?: number
+          question_text?: string
         }
         Relationships: []
       }
       model_calibration_runs: {
         Row: {
           answer_text: string
-          brand_id: string
-          brand_mentioned: boolean
+          attempt_count: number
           citations_count: number
+          cited_domains: string[]
+          cited_urls_count: number
           cost_usd: number
           created_at: string
           duration_ms: number
           error: string | null
           id: string
           input_tokens: number
-          mention_position: number | null
           model: string
           output_tokens: number
           path: string
-          query_id: string
+          question_id: string
           question_text: string
           reasoning_tokens: number | null
           run_date: string
@@ -1023,20 +1048,20 @@ export type Database = {
         ComputedFields: never
         Insert: {
           answer_text?: string
-          brand_id: string
-          brand_mentioned?: boolean
+          attempt_count?: number
           citations_count?: number
+          cited_domains?: string[]
+          cited_urls_count?: number
           cost_usd?: number
           created_at?: string
           duration_ms?: number
           error?: string | null
           id?: string
           input_tokens?: number
-          mention_position?: number | null
           model: string
           output_tokens?: number
           path: string
-          query_id: string
+          question_id: string
           question_text: string
           reasoning_tokens?: number | null
           run_date: string
@@ -1045,20 +1070,20 @@ export type Database = {
         }
         Update: {
           answer_text?: string
-          brand_id?: string
-          brand_mentioned?: boolean
+          attempt_count?: number
           citations_count?: number
+          cited_domains?: string[]
+          cited_urls_count?: number
           cost_usd?: number
           created_at?: string
           duration_ms?: number
           error?: string | null
           id?: string
           input_tokens?: number
-          mention_position?: number | null
           model?: string
           output_tokens?: number
           path?: string
-          query_id?: string
+          question_id?: string
           question_text?: string
           reasoning_tokens?: number | null
           run_date?: string
@@ -1067,10 +1092,10 @@ export type Database = {
         }
         Relationships: [
           {
-            foreignKeyName: "model_calibration_runs_brand_id_fkey"
-            columns: ["brand_id"]
+            foreignKeyName: "model_calibration_runs_question_id_fkey"
+            columns: ["question_id"]
             isOneToOne: false
-            referencedRelation: "brand_settings"
+            referencedRelation: "model_calibration_questions"
             referencedColumns: ["id"]
           },
         ]
@@ -1639,6 +1664,16 @@ export type Database = {
       claim_checkout_creation: {
         Args: { _token: string; _user_id: string }
         Returns: boolean
+      }
+      claim_model_calibration_run: {
+        Args: {
+          p_model: string
+          p_path: string
+          p_question_id: string
+          p_question_text: string
+          p_run_date: string
+        }
+        Returns: Json
       }
       claim_subscription_payment: {
         Args: {
