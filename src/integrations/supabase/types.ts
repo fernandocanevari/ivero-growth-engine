@@ -969,6 +969,112 @@ export type Database = {
           },
         ]
       }
+      model_calibration_config: {
+        Row: {
+          created_at: string
+          enabled: boolean
+          id: boolean
+          max_brands: number
+          max_questions_per_brand: number
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          created_at?: string
+          enabled?: boolean
+          id?: boolean
+          max_brands?: number
+          max_questions_per_brand?: number
+          updated_at?: string
+        }
+        Update: {
+          created_at?: string
+          enabled?: boolean
+          id?: boolean
+          max_brands?: number
+          max_questions_per_brand?: number
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      model_calibration_runs: {
+        Row: {
+          answer_text: string
+          brand_id: string
+          brand_mentioned: boolean
+          citations_count: number
+          cost_usd: number
+          created_at: string
+          duration_ms: number
+          error: string | null
+          id: string
+          input_tokens: number
+          mention_position: number | null
+          model: string
+          output_tokens: number
+          path: string
+          query_id: string
+          question_text: string
+          reasoning_tokens: number | null
+          run_date: string
+          status: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_text?: string
+          brand_id: string
+          brand_mentioned?: boolean
+          citations_count?: number
+          cost_usd?: number
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          id?: string
+          input_tokens?: number
+          mention_position?: number | null
+          model: string
+          output_tokens?: number
+          path: string
+          query_id: string
+          question_text: string
+          reasoning_tokens?: number | null
+          run_date: string
+          status: string
+          updated_at?: string
+        }
+        Update: {
+          answer_text?: string
+          brand_id?: string
+          brand_mentioned?: boolean
+          citations_count?: number
+          cost_usd?: number
+          created_at?: string
+          duration_ms?: number
+          error?: string | null
+          id?: string
+          input_tokens?: number
+          mention_position?: number | null
+          model?: string
+          output_tokens?: number
+          path?: string
+          query_id?: string
+          question_text?: string
+          reasoning_tokens?: number | null
+          run_date?: string
+          status?: string
+          updated_at?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "model_calibration_runs_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       onboarding_responses: {
         Row: {
           brand_id: string
