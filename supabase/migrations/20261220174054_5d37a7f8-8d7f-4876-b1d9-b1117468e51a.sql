@@ -1,0 +1,3 @@
+ALTER POLICY calibration_admin_read ON public.model_calibration_runs USING(public.has_role((SELECT auth.uid()),'admin'));
+ALTER POLICY calibration_config_admin_read ON public.model_calibration_config USING(public.has_role((SELECT auth.uid()),'admin'));
+ALTER POLICY calibration_config_admin_update ON public.model_calibration_config USING(public.has_role((SELECT auth.uid()),'admin')) WITH CHECK(public.has_role((SELECT auth.uid()),'admin'));

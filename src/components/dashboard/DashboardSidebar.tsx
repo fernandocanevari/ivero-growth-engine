@@ -101,6 +101,7 @@ const adminGroup: MenuGroup = {
     { title: "Propostas", url: "/dashboard/admin/propostas", icon: FileSignature },
     { title: "Convites", url: "/dashboard/admin/convites", icon: Send },
     { title: "Respostas", url: "/dashboard/admin/respostas", icon: MessageSquare },
+    { title: "Comparação ChatGPT", url: "/dashboard/admin/calibracao", icon: FlaskConical },
   ],
 };
 

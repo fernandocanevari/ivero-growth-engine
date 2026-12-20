@@ -199,7 +199,7 @@ export function buildPrompt(ctx: QueryContext, engine?: VitrineEngine): string {
     .join("\n");
 }
 
-function dedupeCitations(items: VitrineCitation[], pais: string, texto = ""): VitrineCitation[] {
+export function dedupeCitations(items: VitrineCitation[], pais: string, texto = ""): VitrineCitation[] {
   const seen = new Set<string>();
   const out: VitrineCitation[] = [];
   for (const c of items) {
@@ -220,7 +220,7 @@ function dedupeCitations(items: VitrineCitation[], pais: string, texto = ""): Vi
   return out;
 }
 
-function citationFrom(url: string, texto: string, produto: string | null): VitrineCitation | null {
+export function citationFrom(url: string, texto: string, produto: string | null): VitrineCitation | null {
   const dominio = normalizeDomain(url);
   if (!dominio) return null;
   const mascarada = isMaskedUrl(url);
@@ -241,7 +241,7 @@ function citationFrom(url: string, texto: string, produto: string | null): Vitri
 // ---------------------------------------------------------------------
 // Confirmado por chamada real: gpt-4o-mini aceita a ferramenta de busca.
 // Único motor que devolve link direto de página de produto.
-async function runChatGpt(ctx: QueryContext): Promise<EngineResult> {
+export async function runChatGpt(ctx: QueryContext, onResponse?: (data: any) => void): Promise<EngineResult> {
   const started = Date.now();
   const key = Deno.env.get("key_Open_IA");
   const base: EngineResult = {
@@ -287,6 +287,7 @@ async function runChatGpt(ctx: QueryContext): Promise<EngineResult> {
     }
 
     const data = await res.json();
+    onResponse?.(data);
     let texto = "";
     const found: VitrineCitation[] = [];
     for (const item of data.output ?? []) {
