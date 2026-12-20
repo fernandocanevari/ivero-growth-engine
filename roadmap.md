@@ -13,3 +13,5 @@
 - [x] Corrigir e testar decisão de pró-rata nas duas funções, publicar somente agency-manage-brand e manage-subscription.
 - [x] Ajustar aviso único de retomada paga e status de cobrança futura; executar testes do site sem assinatura-routing.
 - [x] Corrigir somente vínculo Asaas por cliente/sessão em webhook, reconciliação ativa e resolveSubId; preservar 409 e executar seis suítes.
+- [x] P172: anonymous diagnostic protection, signup token, atomic daily cap and full tests (Vitest 177 files / 1,195 tests; typed Deno 61; full Deno 931; compilation OK).
+- [ ] P172 publication gate: Fernando must set TURNSTILE_SECRET_KEY; Auth CAPTCHA remains disabled.

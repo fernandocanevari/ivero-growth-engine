@@ -23,3 +23,5 @@
 - Agency brand additions/plan raises are applied only by asaas-webhook/agency-upgrade-payment.ts from agency_brands.upgrade_pendente_* (never plano_pretendido), one pending request per agency, new total computed from the database at payment time — a brand never enters unpaid.
 - list_invoices: agency prorata refs matched strictly, never next/overdue — individual output unchanged.
 - Model calibration lives only in model-calibration and its private tables (own fixed question bank, Vitrine citation helpers, DB claim function caps paid calls per day); keep Luna out of simulate-ai and quota paths — protects customer series while comparing providers internally.
+
+- Anonymous diagnostic protection stays in simulate-ai/anonymous-protection.ts and private service-only reservation RPCs; never apply it to signed-in quotas or the excluded Claude prefetch paths — isolates public cost controls from customer behavior.

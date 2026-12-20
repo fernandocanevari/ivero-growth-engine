@@ -2,6 +2,7 @@ import { useEffect } from "react";
 import { useLocation } from "react-router-dom";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 
 export interface DashboardOnboardingProgress {
   id: string;
@@ -50,7 +51,7 @@ export function useDashboardOnboarding() {
       const { error } = await supabase
         .from("dashboard_onboarding_progress")
         .upsert(
-          { user_id: user.id, [step]: true },
+          { user_id: user.id, [step]: true } as Database["public"]["Tables"]["dashboard_onboarding_progress"]["Insert"],
           { onConflict: "user_id" },
         );
       if (error) throw error;

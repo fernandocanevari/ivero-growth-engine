@@ -1,9 +1,12 @@
+import { TurnstileCheck } from "@/components/TurnstileCheck";
+import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
+import { publicDiagnosticIssue, type PublicDiagnosticIssue } from "@/lib/turnstile";
 import { useState, useEffect, useRef, useCallback } from "react";
 import { createPortal } from "react-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { startBrandPrefetch } from "@/lib/brand-prefetch";
 import { SearchScan } from "@/components/ui/search-scan";
-import { useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { z } from "zod";
 import { toast } from "@/hooks/use-toast";
@@ -1624,7 +1627,7 @@ function normalizeAndValidateUrl(raw: string): { ok: true; url: string } | { ok:
 }
 
 /* ── Pre-scan modal: ask the URL before starting the audit when missing ── */
-function PreScanUrlModal({ open, onSubmit }: { open: boolean; onSubmit: (url: string) => void }) {
+function PreScanUrlModal({ open, onSubmit, check, canSubmit = true }: { open: boolean; onSubmit: (url: string) => void; check?: React.ReactNode; canSubmit?: boolean }) {
   const [value, setValue] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
@@ -1703,7 +1706,8 @@ function PreScanUrlModal({ open, onSubmit }: { open: boolean; onSubmit: (url: st
                 <p role="alert" className="mt-2 text-xs text-destructive">{error}</p>
               )}
             </div>
-            <Button type="submit" variant="hero" size="lg" className="w-full h-12">
+            {check}
+            <Button type="submit" variant="hero" size="lg" className="w-full h-12" disabled={!canSubmit}>
               Iniciar auditoria
               <ArrowRight className="ml-2 w-4 h-4" />
             </Button>
@@ -1719,6 +1723,14 @@ function PreScanUrlModal({ open, onSubmit }: { open: boolean; onSubmit: (url: st
 export default function PreviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const siteUrl = searchParams.get("url") || "";
+  const location = useLocation();
+  const bot = usePublicBotCheck(location.state);
+  const [permit, setPermit] = useState<{ token?: string } | null>(null);
+  const [publicIssue, setPublicIssue] = useState<PublicDiagnosticIssue | null>(null);
+  useEffect(() => {
+    if (bot.isLoggedIn === true && !permit) setPermit({});
+    else if (bot.isLoggedIn === false && !permit && bot.token && location.state?.turnstileToken === bot.token) setPermit({ token: bot.token });
+  }, [bot.isLoggedIn, bot.token, location.state, permit]);
   const [loading, setLoading] = useState(true);
   const [currentStep, setCurrentStep] = useState(0);
   const [progress, setProgress] = useState(0);
@@ -1751,7 +1763,7 @@ export default function PreviewPage() {
   }, []);
 
   useEffect(() => {
-    if (!siteUrl) return; // wait for the modal submission
+    if (!siteUrl || !permit) return; // wait for the URL and anonymous verification
     const totalDuration = 10000; // ~10s teatro de loading; cliente precisa de tempo para ler as frases
     const stepDuration = totalDuration / loadingSteps.length;
 
@@ -1795,9 +1807,12 @@ export default function PreviewPage() {
         prompt: `Avalie a marca "${brandName}" com base nas informações públicas disponíveis sobre seu site e presença digital.`,
         brandName,
         mode: "diagnostico",
+        ...(bot.isLoggedIn ? {} : { turnstileToken: permit.token }),
       };
       const first = await supabase.functions.invoke("simulate-ai", { body });
       // Retry automático 1x apenas para falha de transporte/timeout (sem payload utilizável).
+      // Anonymous tokens are single-use: never automatically replay a paid request.
+      if (!bot.isLoggedIn) return first;
       if (first.error || !first.data?.results) {
         console.warn("simulate-ai transport failure, retrying once in 2s:", first.error);
         await new Promise((r) => setTimeout(r, 2000));
@@ -1809,6 +1824,10 @@ export default function PreviewPage() {
     const fetchAllPillars = async () => {
       try {
         const { data, error } = await callSimulateAi();
+        if (!bot.isLoggedIn) {
+          const issue = await publicDiagnosticIssue(data, error);
+          if (issue) { setPublicIssue(issue); totalFailure = true; return; }
+        }
 
         if (error || !data?.results) {
           console.error("Diagnostico call failed:", error);
@@ -2017,13 +2036,16 @@ export default function PreviewPage() {
       clearInterval(stepInterval);
       clearTimeout(timeout);
     };
-  }, [siteUrl, retryToken]);
+  }, [siteUrl, retryToken, permit]);
 
   if (!siteUrl) {
     return (
       <PreScanUrlModal
         open
+        check={bot.isLoggedIn === false ? <TurnstileCheck onToken={bot.setToken} generation={bot.generation} /> : undefined}
+        canSubmit={bot.isLoggedIn === true || !!bot.token}
         onSubmit={(url) => {
+          setPermit(bot.isLoggedIn ? {} : { token: bot.token });
           const next = new URLSearchParams(searchParams);
           next.set("url", url);
           setSearchParams(next, { replace: true });
@@ -2031,6 +2053,8 @@ export default function PreviewPage() {
       />
     );
   }
+  if (!permit) return <div className="min-h-screen flex items-center justify-center bg-background px-6"><div className="max-w-lg w-full space-y-5 rounded-xl border p-6"><h1 className="font-display text-2xl">Vamos começar seu diagnóstico</h1><p className="text-muted-foreground">Confirme a verificação de segurança para continuar.</p>{bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}<Button disabled={!bot.token} onClick={() => setPermit({ token: bot.token })}>Iniciar diagnóstico</Button></div></div>;
+  if (publicIssue) return <div className="min-h-screen flex items-center justify-center bg-background px-6"><div role="alert" className="max-w-lg w-full space-y-5 rounded-xl border p-6"><h1 className="font-display text-2xl">{publicIssue.code === "daily_cap_reached" ? "A fila de hoje está completa" : "Vamos tentar de novo"}</h1><p className="text-muted-foreground">{publicIssue.message}</p>{publicIssue.code === "daily_cap_reached" ? <Button onClick={() => window.location.assign("/signup")}>Criar minha conta</Button> : <Button onClick={() => window.location.reload()}>Atualizar a página</Button>}</div></div>;
   if (loading) return <LoadingScreen currentStep={currentStep} progress={progress} />;
   if (allModelsFailed) {
     return (
@@ -2058,6 +2082,7 @@ export default function PreviewPage() {
           <div className="flex flex-col sm:flex-row gap-3 justify-center pt-2">
             <Button
               onClick={() => {
+                if (!bot.isLoggedIn) { bot.reset(); setPermit(null); }
                 setAllModelsFailed(false);
                 setFailureSummary([]);
                 setLoading(true);

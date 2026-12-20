@@ -13,6 +13,9 @@ import { render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 
+const bot = vi.hoisted(() => ({ isLoggedIn: false, token: "test-captcha", setToken: vi.fn(), generation: 0, reset: vi.fn() }));
+vi.mock("@/hooks/usePublicBotCheck", () => ({ usePublicBotCheck: () => bot }));
+vi.mock("@/components/TurnstileCheck", () => ({ TurnstileCheck: () => <div>Verificação de segurança</div> }));
 const navigateMock = vi.fn();
 let searchParams = new URLSearchParams();
 vi.mock("react-router-dom", () => ({
@@ -69,6 +72,7 @@ const SESSION = { user: { id: "user-1", email: "novo@teste.com" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  bot.token = "test-captcha";
   authCallback = null;
   handlers = {};
   fromMock.reset();
@@ -305,5 +309,20 @@ describe("Fluxo proposta — plano/ciclo herdados da URL", () => {
     expect(meta.plano_escolhido).toBe("influencia");
     expect(meta.ciclo_escolhido).toBe("anual");
     expect(meta.proposta_slug).toBe("abc-123");
+  });
+});
+
+
+describe("P172 signup token", () => {
+  beforeEach(() => { searchParams = new URLSearchParams("mode=signup"); });
+  it("passes the token to Supabase Auth", async () => {
+    await fillSignup();
+    await waitFor(() => expect(signUpMock).toHaveBeenCalledTimes(1));
+    expect(signUpMock.mock.calls[0][0].options.captchaToken).toBe("test-captcha");
+  });
+  it("does not sign up without verification", async () => {
+    bot.token = "";
+    await fillSignup();
+    expect(signUpMock).not.toHaveBeenCalled();
   });
 });

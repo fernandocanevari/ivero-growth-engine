@@ -1,0 +1,2 @@
+CREATE POLICY anonymous_config_service_only ON public.anonymous_diagnostic_config FOR ALL TO service_role USING (true) WITH CHECK (true);
+CREATE POLICY anonymous_reservations_service_only ON public.anonymous_diagnostic_reservations FOR ALL TO service_role USING (true) WITH CHECK (true);

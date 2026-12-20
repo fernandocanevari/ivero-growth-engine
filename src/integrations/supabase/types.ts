@@ -302,6 +302,53 @@ export type Database = {
           },
         ]
       }
+      anonymous_diagnostic_config: {
+        Row: {
+          daily_limit: number
+          id: boolean
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          daily_limit?: number
+          id?: boolean
+          updated_at?: string
+        }
+        Update: {
+          daily_limit?: number
+          id?: boolean
+          updated_at?: string
+        }
+        Relationships: []
+      }
+      anonymous_diagnostic_reservations: {
+        Row: {
+          completed: boolean
+          created_at: string
+          diagnostic_day: string
+          expires_at: string
+          id: string
+          updated_at: string
+        }
+        ComputedFields: never
+        Insert: {
+          completed?: boolean
+          created_at?: string
+          diagnostic_day: string
+          expires_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Update: {
+          completed?: boolean
+          created_at?: string
+          diagnostic_day?: string
+          expires_at?: string
+          id?: string
+          updated_at?: string
+        }
+        Relationships: []
+      }
       assinaturas: {
         Row: {
           asaas_checkout_created_at: string | null
@@ -1686,6 +1733,10 @@ export type Database = {
         Returns: Json
       }
       create_agency_brand: { Args: Record<PropertyKey, never>; Returns: string }
+      finish_anonymous_diagnostic: {
+        Args: { p_id: string; p_success: boolean }
+        Returns: undefined
+      }
       get_simulation_quota: { Args: { p_brand_id?: string }; Returns: Json }
       has_brand_access: { Args: { _brand_id: string }; Returns: boolean }
       has_role: {
@@ -1723,6 +1774,10 @@ export type Database = {
       release_checkout_creation: {
         Args: { _token: string; _user_id: string }
         Returns: undefined
+      }
+      reserve_anonymous_diagnostic: {
+        Args: Record<PropertyKey, never>
+        Returns: Json
       }
       reserve_simulation_quota: {
         Args: { p_brand_id: string; p_engines: string[]; p_user_id: string }

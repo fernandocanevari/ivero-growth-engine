@@ -3,6 +3,8 @@ import { createClient } from "https://esm.sh/@supabase/supabase-js@2.45.0";
 import { z } from "https://esm.sh/zod@3.23.8";
 import { ALL_ENGINE_IDS, chargeSimulationResults, diagnosticEngines, estimatedCostUsd, extractTokenUsage, simulatorEngines, type TokenUsage } from "./quota.ts";
 
+import { CAPTCHA_MESSAGE, DAILY_CAP_MESSAGE, verifyAnonymousCaptcha, reserveAnonymousDiagnostic, finishAnonymousDiagnostic } from "./anonymous-protection.ts";
+
 const LOGGED_CONSULTAS_PER_HOUR = 10;
 const RESERVATION_ERROR = "__reserved__";
 const requestSchema = z.object({
@@ -624,6 +626,10 @@ serve(async (req) => {
 
   const auth = await authenticateRequest(req);
   if (!auth.user) {
+    const captchaBody = await req.clone().json().catch(() => null);
+    if (!await verifyAnonymousCaptcha(false, captchaBody?.turnstileToken, Deno.env.get("TURNSTILE_SECRET_KEY"))) {
+      return jsonError(403, "captcha_failed", CAPTCHA_MESSAGE);
+    }
     // Per-IP rate limit (5/hour). Kept outside the try/catch so a 429 always
     // returns clean JSON the frontend can surface to anonymous lead users.
     const { allowed } = await checkRateLimit(req);
@@ -643,6 +649,7 @@ serve(async (req) => {
     if (!rate.allowed) return jsonError(429, "rate_limit_exceeded", "Você fez muitas consultas nesta hora. Tente novamente em alguns minutos.");
   }
 
+  let anonymousReservation: string | undefined;
   try {
     const rawBody = await req.json().catch(() => null);
     if (!auth.user && rawBody?.mode !== "diagnostico") {
@@ -731,6 +738,13 @@ serve(async (req) => {
         // Brand coverage is not the user's location; omit it outside diagnostics.
         : "You are a helpful assistant answering a regular user in Brazilian Portuguese. Answer the question naturally and objectively, recommending the options you consider best. Keep the answer under about 120 words.";
 
+    if (!auth.user) {
+      const reservation = await reserveAnonymousDiagnostic(auth.service);
+      if (reservation.error === "daily_cap_reached") return jsonError(429, reservation.error, DAILY_CAP_MESSAGE);
+      if (reservation.error) return jsonError(503, reservation.error, "Não foi possível abrir a fila de diagnóstico agora. Tente novamente em alguns minutos.");
+      anonymousReservation = reservation.id;
+    }
+
     const usageByEngine: Record<string, TokenUsage> = {};
     const results = await Promise.all(
       selectedConfigs.map((config) => callModel(config, prompt, systemPrompt, brandName, mode, (usage) => {
@@ -810,11 +824,19 @@ serve(async (req) => {
       };
     }
 
+    if (anonymousReservation) {
+      await finishAnonymousDiagnostic(auth.service, anonymousReservation, !allModelsFailed);
+      anonymousReservation = undefined;
+    }
     return new Response(
       JSON.stringify({ results, keyword_cloud, allModelsFailed, errorSummary, ...(quota ? { quota } : {}) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
+    if (anonymousReservation) {
+      try { await finishAnonymousDiagnostic(auth.service, anonymousReservation, false); }
+      catch { console.warn("simulate-ai: anonymous reservation release failed; lease will expire."); }
+    }
     console.error("simulate-ai error:", e);
     return jsonError(500, "internal_error", "Não foi possível concluir agora. Tente novamente.");
   }

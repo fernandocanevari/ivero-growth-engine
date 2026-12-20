@@ -1,3 +1,5 @@
+import { TurnstileCheck } from "@/components/TurnstileCheck";
+import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
 import { motion, useScroll, useTransform } from "framer-motion";
 import { ArrowRight, Globe, ScanSearch } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -9,6 +11,7 @@ import { HERO } from "@/content/landing";
 const HeroSection = () => {
   const [siteUrl, setSiteUrl] = useState("");
   const navigate = useNavigate();
+  const bot = usePublicBotCheck();
   const sectionRef = useRef(null);
 
   const { scrollYProgress } = useScroll({
@@ -91,6 +94,7 @@ const HeroSection = () => {
                   variant="hero"
                   size="lg"
                   className="text-sm px-5 sm:px-6 h-12 sm:h-14 w-full sm:w-auto rounded-none rounded-b-2xl sm:rounded-none mx-0 shrink-0"
+                  disabled={bot.isLoggedIn !== true && !bot.token}
                   onClick={() => {
                     const trimmed = siteUrl.trim();
                     track("hero_cta_clicked", {
@@ -98,7 +102,7 @@ const HeroSection = () => {
                       has_site: !!trimmed,
                       site: trimmed || null,
                     });
-                    navigate(`/preview${trimmed ? `?url=${encodeURIComponent(trimmed)}` : ""}`);
+                    navigate(`/preview${trimmed ? `?url=${encodeURIComponent(trimmed)}` : ""}`, bot.isLoggedIn ? undefined : { state: { turnstileToken: bot.token, issuedAt: Date.now() } });
                   }}
                 >
                   {HERO.ctaLabel}
@@ -106,6 +110,7 @@ const HeroSection = () => {
                 </Button>
               </div>
             </div>
+            {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
             <p className="text-foreground text-xs sm:text-sm font-medium text-center">
               {HERO.note}
             </p>

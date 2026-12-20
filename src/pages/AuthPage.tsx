@@ -1,3 +1,6 @@
+import { TurnstileCheck } from "@/components/TurnstileCheck";
+import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
+import { CAPTCHA_MESSAGE } from "@/lib/turnstile";
 import { useState, useEffect } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
@@ -12,6 +15,7 @@ import { adoptPreviewSnapshot } from "@/lib/existing-diagnostic";
 
 export default function AuthPage() {
   const navigate = useNavigate();
+  const bot = usePublicBotCheck();
   const [searchParams] = useSearchParams();
 
   // Read prefilled values from query string (lead capture → signup handoff)
@@ -295,6 +299,10 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!isLogin && bot.isLoggedIn !== true && !bot.token) {
+      toast({ title: "Verificação de segurança", description: CAPTCHA_MESSAGE, variant: "destructive" });
+      return;
+    }
     setLoading(true);
 
     if (isLogin) {
@@ -366,6 +374,7 @@ export default function AuthPage() {
         email,
         password,
         options: {
+          ...(bot.isLoggedIn ? {} : { captchaToken: bot.token }),
           emailRedirectTo: window.location.origin + (isAgencySignup ? "/dashboard/marcas" : "/onboarding/perguntas"),
           data: {
             display_name: extras.nome_completo || prefName || email.split("@")[0],
@@ -383,6 +392,7 @@ export default function AuthPage() {
       });
       if (error) {
         (window as any).__iveroPendingSignupClear?.();
+        bot.reset();
         toast({ title: "Erro ao cadastrar", description: error.message, variant: "destructive" });
       } else {
         const userId = data.user?.id;
@@ -674,6 +684,7 @@ export default function AuthPage() {
                   </div>
                 </div>
 
+                {!isLogin && bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
                 <Button type="submit" variant="hero" className="w-full h-11 text-base" disabled={loading}>
                   {loading ? "Aguarde..." : (
                     <>

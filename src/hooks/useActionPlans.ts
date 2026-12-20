@@ -1,6 +1,7 @@
 import { getBrandScope, applyBrandFilter, brandWriteFields } from "@/lib/brand-scope";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
+import type { Database } from "@/integrations/supabase/types";
 import {
   type ActionCategory,
   type ActionOrigin,
@@ -85,7 +86,7 @@ export function useUpdateActionPlan() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: async ({ id, ...rest }: UpdateActionPlanInput) => {
-      const patch: Record<string, unknown> = {};
+      const patch: Database["public"]["Tables"]["action_plans"]["Update"] = {};
       if (rest.titulo !== undefined) patch.titulo = rest.titulo.trim();
       if (rest.descricao !== undefined) patch.descricao = rest.descricao?.trim() || null;
       if (rest.categoria !== undefined) patch.categoria = rest.categoria;

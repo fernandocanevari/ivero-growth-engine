@@ -1,0 +1,17 @@
+CREATE TABLE public.anonymous_diagnostic_config (id boolean PRIMARY KEY DEFAULT true, daily_limit integer NOT NULL DEFAULT 300, updated_at timestamptz NOT NULL DEFAULT now());
+REVOKE ALL ON public.anonymous_diagnostic_config FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.anonymous_diagnostic_config TO service_role;
+ALTER TABLE public.anonymous_diagnostic_config ENABLE ROW LEVEL SECURITY;
+INSERT INTO public.anonymous_diagnostic_config (id,daily_limit) VALUES (true,300);
+CREATE TABLE public.anonymous_diagnostic_reservations (id uuid PRIMARY KEY DEFAULT gen_random_uuid(), diagnostic_day date NOT NULL, completed boolean NOT NULL DEFAULT false, expires_at timestamptz NOT NULL DEFAULT now()+interval '15 minutes', created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now());
+REVOKE ALL ON public.anonymous_diagnostic_reservations FROM PUBLIC, anon, authenticated;
+GRANT ALL ON public.anonymous_diagnostic_reservations TO service_role;
+ALTER TABLE public.anonymous_diagnostic_reservations ENABLE ROW LEVEL SECURITY;
+CREATE INDEX anonymous_diagnostic_day_idx ON public.anonymous_diagnostic_reservations(diagnostic_day);
+CREATE FUNCTION public.validate_anonymous_diagnostic_config() RETURNS trigger LANGUAGE plpgsql SET search_path=public AS $$ BEGIN IF NEW.id IS DISTINCT FROM true OR NEW.daily_limit < 1 THEN RAISE EXCEPTION 'Invalid diagnostic configuration'; END IF; NEW.updated_at=now(); RETURN NEW; END $$;
+CREATE TRIGGER validate_anonymous_diagnostic_config BEFORE INSERT OR UPDATE ON public.anonymous_diagnostic_config FOR EACH ROW EXECUTE FUNCTION public.validate_anonymous_diagnostic_config();
+CREATE TRIGGER anonymous_diagnostic_touch BEFORE UPDATE ON public.anonymous_diagnostic_reservations FOR EACH ROW EXECUTE FUNCTION public.update_updated_at_column();
+CREATE FUNCTION public.reserve_anonymous_diagnostic() RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ DECLARE d date := (now() AT TIME ZONE 'America/Sao_Paulo')::date; cap integer; used integer; token uuid; BEGIN PERFORM pg_advisory_xact_lock(hashtext('anonymous_diagnostic'),d - date '2000-01-01'); SELECT daily_limit INTO cap FROM public.anonymous_diagnostic_config WHERE id=true; IF cap IS NULL THEN RAISE EXCEPTION 'Diagnostic configuration missing'; END IF; SELECT count(*) INTO used FROM public.anonymous_diagnostic_reservations WHERE diagnostic_day=d AND (completed OR expires_at>now()); IF used>=cap THEN RETURN jsonb_build_object('allowed',false,'day',d,'limit',cap); END IF; INSERT INTO public.anonymous_diagnostic_reservations(diagnostic_day) VALUES(d) RETURNING id INTO token; RETURN jsonb_build_object('allowed',true,'id',token,'day',d,'limit',cap); END $$;
+CREATE FUNCTION public.finish_anonymous_diagnostic(p_id uuid,p_success boolean) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path=public AS $$ BEGIN IF p_success THEN UPDATE public.anonymous_diagnostic_reservations SET completed=true WHERE id=p_id; ELSE DELETE FROM public.anonymous_diagnostic_reservations WHERE id=p_id AND NOT completed; END IF; END $$;
+REVOKE ALL ON FUNCTION public.validate_anonymous_diagnostic_config(), public.reserve_anonymous_diagnostic(), public.finish_anonymous_diagnostic(uuid,boolean) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION public.reserve_anonymous_diagnostic(), public.finish_anonymous_diagnostic(uuid,boolean) TO service_role;

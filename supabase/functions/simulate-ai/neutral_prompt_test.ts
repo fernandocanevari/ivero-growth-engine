@@ -1,3 +1,4 @@
+import { CAPTCHA_MESSAGE, DAILY_CAP_MESSAGE, verifyAnonymousCaptcha, reserveAnonymousDiagnostic, finishAnonymousDiagnostic } from "./anonymous-protection.ts";
 import ts from 'npm:typescript@5.8.3';
 import { z } from 'https://esm.sh/zod@3.23.8';
 import { ALL_ENGINE_IDS, chargeSimulationResults, diagnosticEngines, estimatedCostUsd, extractTokenUsage, simulatorEngines } from './quota.ts';
@@ -5,19 +6,22 @@ export const brandName = 'Vonder';
 export const prompt = 'Quais lojas você recomenda para comprar ferramentas?';
 export const geoContext = 'Marca com atuação regional: São Paulo/SP, região "Sudeste".';
 export const diagnosticText = JSON.stringify({ clareza: { score: 73.6, justificativa: 'Clara', criterios: [{ nome: 'Proposta', score: 80.3, peso: 40, justificativa: 'Objetiva' }] } });
-export interface RunOptions { anonymous?: boolean; plano?: string | null; admin?: boolean; remaining?: number; engines?: string[]; }
+export interface RunOptions { anonymous?: boolean; plano?: string | null; admin?: boolean; remaining?: number; engines?: string[]; captchaSecret?: boolean; captchaToken?: string; captchaValid?: boolean; dailyAllowed?: boolean; ipAllowed?: boolean; providerFails?: boolean; }
 export async function run(source: string, mode: string, geo = geoContext, text = 'A vOnDeR é uma opção.', extractCloud = false, options: RunOptions = {}) {
   const requests: string[] = [];
   const urls: string[] = [];
   const rpcCalls: Array<{ name: string; args: any }> = [];
   const usageInserts: any[] = [];
   const keys: Record<string,string> = {key_Open_IA:'mock', Key_gemini:'mock', Key_antropic_claude:'mock', SUPABASE_URL:'https://database.invalid', SUPABASE_ANON_KEY:'mock', SUPABASE_SERVICE_ROLE_KEY:'mock', LOVABLE_API_KEY:'mock'};
+  if (options.captchaSecret) keys.TURNSTILE_SECRET_KEY = "test-only";
   const plano = options.plano === undefined ? 'autoridade' : options.plano;
   const allowedByPlan: Record<string,string[]> = {presenca:['ChatGPT','Gemini'],influencia:['ChatGPT','Gemini','Claude'],autoridade:['ChatGPT','Gemini','Claude','Google Modo IA']};
   let handler: (req: Request) => Promise<Response>;
   const js = ts.transpileModule(source.replace(/^import .*;\n/gm, ''), {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None}}).outputText;
   const fetchMock = (url: string, init: RequestInit) => {
+    if (url.includes("siteverify")) { rpcCalls.push({ name: "siteverify", args: {} }); return Promise.resolve(Response.json({success:options.captchaValid === true})); }
     urls.push(url); requests.push(String(init.body));
+    if (options.providerFails) return Promise.resolve(Response.json({error:{message:"mock provider failure"}}, {status:500}));
     if (url.includes('ai.gateway')) return Promise.resolve(Response.json({choices:[{message:{tool_calls:[{function:{arguments:JSON.stringify({keywords:[]})}}]}}]}));
     return Promise.resolve(Response.json({choices:[{message:{content:text}}],content:[{text}],candidates:[{content:{parts:[{text}]},groundingMetadata:{groundingChunks:[{web:{title:'Fonte',uri:'https://example.test/page'}}]}}]}));
   };
@@ -25,7 +29,9 @@ export async function run(source: string, mode: string, geo = geoContext, text =
     const signedIn = clientOptions?.global?.headers?.Authorization === 'Bearer user-token';
     const rpc = (name:string, args:any) => {
       rpcCalls.push({ name, args });
-      if (name === 'check_and_increment_rate_limit') return Promise.resolve({data:true,error:null});
+      if (name === 'check_and_increment_rate_limit') return Promise.resolve({data:options.ipAllowed !== false,error:null});
+      if (name === 'reserve_anonymous_diagnostic') return Promise.resolve({data:options.dailyAllowed === false ? {allowed:false} : {allowed:true,id:'test-reservation'},error:null});
+      if (name === 'finish_anonymous_diagnostic') return Promise.resolve({data:null,error:null});
       if (name === 'has_role') return Promise.resolve({data:options.admin === true,error:null});
       if (name === 'get_simulation_quota') {
         const quota = plano ? {
@@ -59,11 +65,12 @@ export async function run(source: string, mode: string, geo = geoContext, text =
     };
     return {auth:{getUser:() => Promise.resolve(signedIn ? {data:{user:{id:'user-1'}},error:null} : {data:{user:null},error:{message:'anonymous'}})},rpc,from};
   };
-  new Function('serve','createClient','Deno','fetch','z','ALL_ENGINE_IDS','chargeSimulationResults','diagnosticEngines','estimatedCostUsd','extractTokenUsage','simulatorEngines',js)(
+  new Function('serve','createClient','Deno','fetch','z','ALL_ENGINE_IDS','chargeSimulationResults','diagnosticEngines','estimatedCostUsd','extractTokenUsage','simulatorEngines','CAPTCHA_MESSAGE','DAILY_CAP_MESSAGE','verifyAnonymousCaptcha','reserveAnonymousDiagnostic','finishAnonymousDiagnostic',js)(
     (h: typeof handler)=>{handler=h;},createClientMock,{env:{get:(key:string)=>keys[key]}},fetchMock,z,
     ALL_ENGINE_IDS,chargeSimulationResults,diagnosticEngines,estimatedCostUsd,extractTokenUsage,simulatorEngines,
+    CAPTCHA_MESSAGE,DAILY_CAP_MESSAGE,(logged:boolean,token:unknown,secret:string|undefined)=>verifyAnonymousCaptcha(logged,token,secret,fetchMock as typeof fetch,()=>{}),reserveAnonymousDiagnostic,finishAnonymousDiagnostic,
   );
-  const response = await handler!(new Request('https://function.invalid',{method:'POST',headers:options?.anonymous ? {} : {Authorization:'Bearer user-token'},body:JSON.stringify({prompt,brandName,mode,geoContext:geo,extractCloud,engines:options.engines})}));
+  const response = await handler!(new Request('https://function.invalid',{method:'POST',headers:options?.anonymous ? {} : {Authorization:'Bearer user-token'},body:JSON.stringify({prompt,brandName,mode,geoContext:geo,extractCloud,engines:options.engines,turnstileToken:options.captchaToken})}));
   return {requests,urls,rpcCalls,usageInserts,status:response.status,data:await response.json()};
 }
 export async function hash(value:string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join(''); }
