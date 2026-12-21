@@ -8,14 +8,15 @@
  * `options.data.plano_escolhido` e NENHUMA chamada de checkout pode
  * acontecer no cadastro (o trial é gratuito por 7 dias).
  */
-import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
+import { render, screen, waitFor, act, fireEvent } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import React from "react";
 
 const bot = vi.hoisted(() => ({ isLoggedIn: false, token: "test-captcha", setToken: vi.fn(), generation: 0, reset: vi.fn() }));
 vi.mock("@/hooks/usePublicBotCheck", () => ({ usePublicBotCheck: () => bot }));
-vi.mock("@/components/TurnstileCheck", () => ({ TurnstileCheck: () => <div>Verificação de segurança</div> }));
+let widgetProps: { quietErrors?: boolean; onInteractiveChange?: (value: boolean) => void } = {};
+vi.mock("@/components/TurnstileCheck", () => ({ TurnstileCheck: (props: typeof widgetProps) => { widgetProps = props; return <div>Verificação de segurança</div>; } }));
 const navigateMock = vi.fn();
 let searchParams = new URLSearchParams();
 vi.mock("react-router-dom", () => ({
@@ -70,6 +71,8 @@ vi.mock("@/integrations/supabase/client", () => ({
 import AuthPage from "./AuthPage";
 import { toast } from "@/hooks/use-toast";
 import { CAPTCHA_MESSAGE } from "@/lib/turnstile";
+
+afterEach(() => vi.useRealTimers());
 
 const SESSION = { user: { id: "user-1", email: "novo@teste.com" } };
 
@@ -338,7 +341,13 @@ describe("P172-b login and recovery token", () => {
     render(<AuthPage />);
     await user.type(screen.getByPlaceholderText("seu@email.com"), "novo@teste.com");
     await user.type(screen.getByPlaceholderText("••••••••"), "senha123");
-    await user.click(screen.getByRole("button", { name: /^Entrar$/ }));
+    if (!bot.token && !bot.isLoggedIn) {
+      vi.useFakeTimers();
+      fireEvent.submit(screen.getByRole("button", { name: /^Entrar$/ }).closest("form")!);
+      expect(signInMock).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(4000));
+      vi.useRealTimers();
+    } else await user.click(screen.getByRole("button", { name: /^Entrar$/ }));
     return user;
   };
   const fillRecovery = async () => {
@@ -346,7 +355,13 @@ describe("P172-b login and recovery token", () => {
     render(<AuthPage />);
     await user.click(screen.getByRole("button", { name: /^Esqueceu a senha\?$/ }));
     await user.type(screen.getByPlaceholderText("seu@email.com"), "novo@teste.com");
-    await user.click(screen.getByRole("button", { name: /^Enviar link de recuperação$/ }));
+    if (!bot.token && !bot.isLoggedIn) {
+      vi.useFakeTimers();
+      fireEvent.submit(screen.getByRole("button", { name: /^Enviar link de recuperação$/ }).closest("form")!);
+      expect(resetPasswordMock).not.toHaveBeenCalled();
+      await act(async () => vi.advanceTimersByTime(4000));
+      vi.useRealTimers();
+    } else await user.click(screen.getByRole("button", { name: /^Enviar link de recuperação$/ }));
   };
   it("sends the token with password login and renders the check", async () => {
     await fillLogin();
@@ -405,5 +420,95 @@ describe("P172-b login and recovery token", () => {
     expect(resetPasswordMock).toHaveBeenCalledExactlyOnceWith("novo@teste.com", { redirectTo: `${window.location.origin}/reset-password` });
     expect(bot.reset).not.toHaveBeenCalled();
     expect(screen.queryByText("Verificação de segurança", { exact: true })).not.toBeInTheDocument();
+  });
+});
+
+describe("P172-d brief auth token wait", () => {
+  async function setup(mode: string, token = "") {
+    bot.token = token;
+    const view = render(<AuthPage />);
+    await act(async () => { await Promise.resolve(); });
+    if (mode === "recovery") fireEvent.click(screen.getByRole("button", { name: /^Esqueceu a senha\?$/ }));
+    fireEvent.change(screen.getByPlaceholderText("seu@email.com"), { target: { value: "novo@teste.com" } });
+    if (mode === "login") fireEvent.change(screen.getByPlaceholderText("••••••••"), { target: { value: "senha123" } });
+    const button = screen.getByRole("button", { name: mode === "login" ? /^Entrar$/ : /^Enviar link de recuperação$/ });
+    vi.useFakeTimers();
+    return { view, button, form: button.closest("form")!, call: mode === "login" ? signInMock : resetPasswordMock };
+  }
+  function assertArgs(mode: string, token?: string) {
+    if (mode === "login") expect(signInMock).toHaveBeenCalledExactlyOnceWith({ email: "novo@teste.com", password: "senha123", ...(token ? { options: { captchaToken: token } } : {}) });
+    else expect(resetPasswordMock).toHaveBeenCalledExactlyOnceWith("novo@teste.com", { redirectTo: `${window.location.origin}/reset-password`, ...(token ? { captchaToken: token } : {}) });
+  }
+  it.each(["login", "recovery"])("%s waits for a token arriving at one second and rejects duplicate submits", async mode => {
+    const { view, button, form, call } = await setup(mode);
+    fireEvent.submit(form);
+    expect(button).toBeDisabled(); expect(button).toHaveTextContent("Verificando…");
+    fireEvent.click(button); fireEvent.submit(form);
+    expect(call).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTime(1000));
+    bot.token = "arrived";
+    view.rerender(<AuthPage />);
+    await act(async () => { await Promise.resolve(); });
+    assertArgs(mode, "arrived"); expect(button).toBeEnabled();
+    expect(button).toHaveTextContent(mode === "login" ? "Entrar" : "Enviar link de recuperação");
+    expect(vi.getTimerCount()).toBe(0);
+    view.unmount();
+  });
+  it.each(["login", "recovery"])("%s falls back only after four seconds", async mode => {
+    const { view, button, form, call } = await setup(mode);
+    fireEvent.submit(form); fireEvent.submit(form);
+    await act(async () => vi.advanceTimersByTime(3999)); expect(call).not.toHaveBeenCalled();
+    await act(async () => vi.advanceTimersByTime(1));
+    assertArgs(mode); expect(button).toBeEnabled();
+    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
+    expect(vi.getTimerCount()).toBe(0); view.unmount();
+  });
+  it.each(["login", "recovery"])("%s sends an existing token immediately", async mode => {
+    const { view, button, form } = await setup(mode, "present");
+    await act(async () => fireEvent.submit(form));
+    assertArgs(mode, "present"); expect(button).toBeEnabled();
+    expect(vi.getTimerCount()).toBe(0); view.unmount();
+  });
+  it.each(["login", "recovery"])("%s stays disabled until the auth response completes", async mode => {
+    const { view, button, form, call } = await setup(mode, "present");
+    let release!: (result: { error: null }) => void;
+    call.mockReturnValue(new Promise(resolve => { release = resolve; }));
+    fireEvent.submit(form);
+    expect(button).toBeDisabled(); expect(button).not.toHaveTextContent("Verificando…");
+    fireEvent.submit(form); expect(call).toHaveBeenCalledTimes(1);
+    await act(async () => release({ error: null }));
+    expect(button).toBeEnabled(); expect(vi.getTimerCount()).toBe(0); view.unmount();
+  });
+  it.each(["login", "recovery"])("%s cancels its wait on unmount", async mode => {
+    const { view, form, call } = await setup(mode);
+    fireEvent.submit(form); expect(vi.getTimerCount()).toBe(1);
+    view.unmount();
+    await act(async () => vi.advanceTimersByTime(5000));
+    expect(call).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0);
+  });
+  it.each(["login", "recovery"])("%s waits for visible interaction and requires a new submit", async mode => {
+    const { view, button, form, call } = await setup(mode);
+    expect(widgetProps.quietErrors).toBe(true);
+    act(() => widgetProps.onInteractiveChange?.(true));
+    await act(async () => fireEvent.submit(form));
+    expect(call).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0); expect(button).toBeEnabled();
+    act(() => widgetProps.onInteractiveChange?.(false));
+    bot.token = "solved"; view.rerender(<AuthPage />);
+    expect(call).not.toHaveBeenCalled();
+    await act(async () => fireEvent.submit(form)); assertArgs(mode, "solved"); view.unmount();
+  });
+  it.each(["login", "recovery"])("%s cancels the automatic call if interaction starts during the wait", async mode => {
+    const { view, button, form, call } = await setup(mode);
+    fireEvent.submit(form);
+    await act(async () => widgetProps.onInteractiveChange?.(true));
+    await act(async () => vi.advanceTimersByTime(4000));
+    expect(call).not.toHaveBeenCalled(); expect(vi.getTimerCount()).toBe(0); expect(button).toBeEnabled(); view.unmount();
+  });
+  it("signup keeps normal widget errors and still rejects a missing token immediately", async () => {
+    searchParams = new URLSearchParams("mode=signup"); bot.token = "";
+    await fillSignup();
+    expect(widgetProps.quietErrors).toBe(false); expect(widgetProps.onInteractiveChange).toBeUndefined();
+    expect(signUpMock).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
   });
 });

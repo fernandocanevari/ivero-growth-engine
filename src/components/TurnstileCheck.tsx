@@ -14,9 +14,10 @@ function loadTurnstile(): Promise<TurnstileAPI> {
   });
   return scriptPromise;
 }
-export function TurnstileCheck({ onToken, generation = 0 }: { onToken: (token: string) => void; generation?: number }) {
+export function TurnstileCheck({ onToken, generation = 0, quietErrors = false, onInteractiveChange }: { onToken: (token: string) => void; generation?: number; quietErrors?: boolean; onInteractiveChange?: (interactive: boolean) => void }) {
   const container = useRef<HTMLDivElement>(null);
   const callback = useRef(onToken); callback.current = onToken;
+  const interactionCallback = useRef(onInteractiveChange); interactionCallback.current = onInteractiveChange;
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [interactive, setInteractive] = useState(false);
   const [slow, setSlow] = useState(false);
@@ -32,24 +33,24 @@ export function TurnstileCheck({ onToken, generation = 0 }: { onToken: (token: s
         if (active && !hasToken && !inChallenge && !hasError) setSlow(true);
       }, 10_000);
     };
-    setStatus("loading"); setInteractive(false); callback.current(""); scheduleNotice();
+    setStatus("loading"); setInteractive(false); interactionCallback.current?.(false); callback.current(""); scheduleNotice();
     loadTurnstile().then(client => {
       if (!active || !container.current) return;
       api = client;
       widget = client.render(container.current, {
         sitekey: TURNSTILE_SITE_KEY, language: "pt-br", theme: "auto", appearance: "interaction-only",
-        "before-interactive-callback": () => { if (active) { inChallenge = true; clearNoticeTimer(); setSlow(false); setInteractive(true); } },
-        "after-interactive-callback": () => { if (active) { inChallenge = false; setInteractive(false); scheduleNotice(); } },
-        callback: (token: string) => { if (active) { hasToken = true; inChallenge = false; clearNoticeTimer(); setSlow(false); callback.current(token); setStatus("ready"); setInteractive(false); } },
-        "expired-callback": () => { if (active) { hasToken = false; inChallenge = false; callback.current(""); setStatus("loading"); setInteractive(false); scheduleNotice(); if (widget) client.reset(widget); } },
-        "error-callback": () => { if (active) { hasError = true; clearNoticeTimer(); setSlow(false); callback.current(""); setStatus("error"); setInteractive(false); } return true; },
+        "before-interactive-callback": () => { if (active) { inChallenge = true; clearNoticeTimer(); setSlow(false); setInteractive(true); interactionCallback.current?.(true); } },
+        "after-interactive-callback": () => { if (active) { inChallenge = false; setInteractive(false); interactionCallback.current?.(false); scheduleNotice(); } },
+        callback: (token: string) => { if (active) { hasToken = true; inChallenge = false; clearNoticeTimer(); setSlow(false); callback.current(token); setStatus("ready"); setInteractive(false); interactionCallback.current?.(false); } },
+        "expired-callback": () => { if (active) { hasToken = false; inChallenge = false; callback.current(""); setStatus("loading"); setInteractive(false); interactionCallback.current?.(false); scheduleNotice(); if (widget) client.reset(widget); } },
+        "error-callback": () => { if (active) { hasError = true; clearNoticeTimer(); setSlow(false); callback.current(""); setStatus("error"); setInteractive(false); interactionCallback.current?.(false); } return true; },
       });
-    }).catch(() => { if (active) { hasError = true; clearNoticeTimer(); setSlow(false); callback.current(""); setStatus("error"); setInteractive(false); } });
+    }).catch(() => { if (active) { hasError = true; clearNoticeTimer(); setSlow(false); callback.current(""); setStatus("error"); setInteractive(false); interactionCallback.current?.(false); } });
     return () => { active = false; clearNoticeTimer(); if (widget && api) api.remove(widget); };
   }, [generation]);
   // Out of flow while hidden: flex gaps and space-y margins must not reserve a slot.
   // Keep the widget mounted so Cloudflare can request an interactive challenge.
-  const expanded = interactive || status === "error" || slow;
+  const expanded = interactive || (!quietErrors && (status === "error" || slow));
   return <div
     data-testid="turnstile-check"
     style={expanded ? { position: "relative" } : { position: "absolute", height: 0, overflow: "hidden", margin: 0 }}
@@ -57,7 +58,7 @@ export function TurnstileCheck({ onToken, generation = 0 }: { onToken: (token: s
     {interactive && <p role="status" className="mb-2 text-sm text-muted-foreground">Só mais uma conferência rápida, para confirmar que você é uma pessoa.</p>}
     <div ref={container} aria-label="Verificação de segurança" />
     {status === "loading" && !interactive && !slow && <p role="status" className="sr-only">Preparando a verificação de segurança…</p>}
-    {slow && <p role="status" className="text-sm text-muted-foreground">Não conseguimos carregar a verificação. Atualize a página ou desative o bloqueador de anúncios.</p>}
-    {status === "error" && <p role="alert" className="text-sm text-destructive">{CAPTCHA_MESSAGE}</p>}
+    {slow && !quietErrors && <p role="status" className="text-sm text-muted-foreground">Não conseguimos carregar a verificação. Atualize a página ou desative o bloqueador de anúncios.</p>}
+    {status === "error" && !quietErrors && <p role="alert" className="text-sm text-destructive">{CAPTCHA_MESSAGE}</p>}
   </div>;
 }

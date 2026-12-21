@@ -18,3 +18,5 @@
 
 - [x] P172-b: interaction-only widget, login/recovery tokens and mocked layout checks; Vitest 177 files / 1,207 tests and compilation OK; no server changes.
 - [x] P172-c: login/recovery proceed without token, captcha_failed shown kindly, and 10-second verification notice; frontend only.
+
+- [x] P172-d: brief login/recovery token wait, quiet widget errors; 177 files / 1,234 tests passed, preservation and compilation OK.

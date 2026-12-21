@@ -1,7 +1,7 @@
 import { TurnstileCheck } from "@/components/TurnstileCheck";
 import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
 import { CAPTCHA_MESSAGE } from "@/lib/turnstile";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -55,6 +55,37 @@ export default function AuthPage() {
   const isAgencySignup = tipoConta === "agency";
 
   const [loading, setLoading] = useState(false);
+  const [verifying, setVerifying] = useState(false);
+  const authSubmitting = useRef(false);
+  const authMounted = useRef(true);
+  const interactiveCheck = useRef(false);
+  const currentToken = useRef(bot.token); currentToken.current = bot.token;
+  const tokenWait = useRef<{ timer: ReturnType<typeof setTimeout>; resolve: (token: string | null) => void } | null>(null);
+  const finishTokenWait = (token: string | null) => {
+    const pending = tokenWait.current;
+    if (!pending) return;
+    clearTimeout(pending.timer); tokenWait.current = null; pending.resolve(token);
+  };
+  useEffect(() => { if (bot.token) finishTokenWait(bot.token); }, [bot.token]);
+  useEffect(() => {
+    authMounted.current = true;
+    return () => { authMounted.current = false; finishTokenWait(null); };
+  }, []);
+  const handleInteractiveChange = (interactive: boolean) => {
+    interactiveCheck.current = interactive;
+    if (interactive) finishTokenWait(null);
+  };
+  const tokenForAuth = async (): Promise<string | null> => {
+    if (bot.isLoggedIn === true) return "";
+    if (currentToken.current) return currentToken.current;
+    if (interactiveCheck.current) return null;
+    setVerifying(true);
+    const token = await new Promise<string | null>(resolve => {
+      tokenWait.current = { resolve, timer: setTimeout(() => finishTokenWait(currentToken.current || (interactiveCheck.current ? null : "")), 4000) };
+    });
+    if (authMounted.current) setVerifying(false);
+    return token;
+  };
   const [showPassword, setShowPassword] = useState(false);
   const [staleSessionCleared, setStaleSessionCleared] = useState(false);
 
@@ -301,16 +332,24 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (isLogin && bot.isLoggedIn !== true && authSubmitting.current) return;
     if (!isLogin && bot.isLoggedIn !== true && !bot.token) {
       toast({ title: "Verificação de segurança", description: CAPTCHA_MESSAGE, variant: "destructive" });
       return;
     }
+    if (isLogin && bot.isLoggedIn !== true) authSubmitting.current = true;
     setLoading(true);
 
     if (isLogin) {
+      const captchaToken = bot.isLoggedIn === true ? "" : currentToken.current || await tokenForAuth();
+      if (!authMounted.current || captchaToken === null) {
+        authSubmitting.current = false;
+        if (authMounted.current) setLoading(false);
+        return;
+      }
       const { error } = await supabase.auth.signInWithPassword({
         email, password,
-        ...(bot.isLoggedIn === true || !bot.token ? {} : { options: { captchaToken: bot.token } }),
+        ...(captchaToken ? { options: { captchaToken } } : {}),
       });
       if (error) {
         if (bot.isLoggedIn !== true) bot.reset();
@@ -452,15 +491,24 @@ export default function AuthPage() {
         }
       }
     }
+    authSubmitting.current = false;
     setLoading(false);
   };
 
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (bot.isLoggedIn !== true && authSubmitting.current) return;
+    if (bot.isLoggedIn !== true) authSubmitting.current = true;
     setLoading(true);
+    const captchaToken = bot.isLoggedIn === true ? "" : currentToken.current || await tokenForAuth();
+    if (!authMounted.current || captchaToken === null) {
+      authSubmitting.current = false;
+      if (authMounted.current) setLoading(false);
+      return;
+    }
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      ...(bot.isLoggedIn === true || !bot.token ? {} : { captchaToken: bot.token }),
+      ...(captchaToken ? { captchaToken } : {}),
       redirectTo: `${window.location.origin}/reset-password`,
     });
     if (bot.isLoggedIn !== true) bot.reset();
@@ -469,6 +517,7 @@ export default function AuthPage() {
     } else {
       toast({ title: "Email enviado!", description: "Verifique sua caixa de entrada para redefinir a senha." });
     }
+    authSubmitting.current = false;
     setLoading(false);
   };
 
@@ -538,9 +587,9 @@ export default function AuthPage() {
                     className="h-11 bg-secondary/50 border-border focus:border-primary"
                   />
                 </div>
-                {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
+                {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} quietErrors onInteractiveChange={handleInteractiveChange} />}
                 <Button type="submit" variant="hero" className="w-full h-11 text-base" disabled={loading}>
-                  {loading ? "Enviando..." : "Enviar link de recuperação"}
+                  {verifying ? "Verificando…" : loading ? "Enviando..." : "Enviar link de recuperação"}
                 </Button>
               </form>
             </>
@@ -693,9 +742,9 @@ export default function AuthPage() {
                   </div>
                 </div>
 
-                {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
+                {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} quietErrors={isLogin} onInteractiveChange={isLogin ? handleInteractiveChange : undefined} />}
                 <Button type="submit" variant="hero" className="w-full h-11 text-base" disabled={loading}>
-                  {loading ? "Aguarde..." : (
+                  {verifying ? "Verificando…" : loading ? "Aguarde..." : (
                     <>
                       {isLogin ? "Entrar" : "Criar conta"}
                       <ArrowRight className="w-4 h-4 ml-1" />

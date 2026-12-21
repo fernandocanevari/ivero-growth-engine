@@ -112,3 +112,32 @@ describe("P172-c slow verification notice", () => {
     document.querySelector('script[src*="challenges.cloudflare.com"]')?.remove();
   });
 });
+
+describe("P172-d quiet auth widget", () => {
+  afterEach(() => { vi.useRealTimers(); delete window.turnstile; });
+  it.each([true, false])("quietErrors=%s controls errors and slow notices without changing collection", async quietErrors => {
+    vi.useFakeTimers();
+    let options: Record<string, any> = {};
+    const token = vi.fn(), interaction = vi.fn();
+    window.turnstile = { render: vi.fn((_node, o) => { options = o; return "widget"; }), reset: vi.fn(), remove: vi.fn() };
+    const view = render(<TurnstileCheck onToken={token} quietErrors={quietErrors} onInteractiveChange={interaction} />);
+    await act(async () => { await Promise.resolve(); });
+    const root = screen.getByTestId("turnstile-check");
+    act(() => vi.advanceTimersByTime(10000));
+    const notice = screen.queryByText("Não conseguimos carregar a verificação. Atualize a página ou desative o bloqueador de anúncios.");
+    if (quietErrors) { expect(notice).not.toBeInTheDocument(); expect(root).toHaveStyle({ position: "absolute", height: "0px" }); }
+    else { expect(notice).toBeInTheDocument(); expect(root).toHaveStyle({ position: "relative" }); }
+    act(() => options["error-callback"]());
+    if (quietErrors) { expect(screen.queryByRole("alert")).not.toBeInTheDocument(); expect(root).toHaveStyle({ position: "absolute", height: "0px" }); }
+    else expect(screen.getByRole("alert")).toHaveTextContent(CAPTCHA_MESSAGE);
+    act(() => options["before-interactive-callback"]());
+    expect(root).toHaveStyle({ position: "relative" });
+    expect(screen.getByText("Só mais uma conferência rápida, para confirmar que você é uma pessoa.")).toBeInTheDocument();
+    expect(interaction).toHaveBeenLastCalledWith(true);
+    act(() => options.callback("valid"));
+    expect(token).toHaveBeenLastCalledWith("valid"); expect(interaction).toHaveBeenLastCalledWith(false);
+    expect(root).toHaveStyle({ position: "absolute", height: "0px" });
+    expect(root.style.display).not.toBe("none");
+    view.unmount(); expect(vi.getTimerCount()).toBe(0);
+  });
+});
