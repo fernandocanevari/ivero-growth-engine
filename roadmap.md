@@ -17,3 +17,4 @@
 - [ ] P172 publication gate: Fernando must set TURNSTILE_SECRET_KEY; Auth CAPTCHA remains disabled.
 
 - [x] P172-b: interaction-only widget, login/recovery tokens and mocked layout checks; Vitest 177 files / 1,207 tests and compilation OK; no server changes.
+- [x] P172-c: login/recovery proceed without token, captcha_failed shown kindly, and 10-second verification notice; frontend only.

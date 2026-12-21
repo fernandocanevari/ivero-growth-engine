@@ -13,6 +13,8 @@ import { identifyUser, track } from "@/lib/analytics";
 import { formatPhoneBR } from "@/lib/format-phone";
 import { adoptPreviewSnapshot } from "@/lib/existing-diagnostic";
 
+const AUTH_CAPTCHA_MESSAGE = "Não conseguimos confirmar a verificação de segurança. Atualize a página e tente de novo; se usar bloqueador de anúncios, desative-o para este site.";
+
 export default function AuthPage() {
   const navigate = useNavigate();
   const bot = usePublicBotCheck();
@@ -299,7 +301,7 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (bot.isLoggedIn !== true && !bot.token) {
+    if (!isLogin && bot.isLoggedIn !== true && !bot.token) {
       toast({ title: "Verificação de segurança", description: CAPTCHA_MESSAGE, variant: "destructive" });
       return;
     }
@@ -308,11 +310,11 @@ export default function AuthPage() {
     if (isLogin) {
       const { error } = await supabase.auth.signInWithPassword({
         email, password,
-        ...(bot.isLoggedIn === true ? {} : { options: { captchaToken: bot.token } }),
+        ...(bot.isLoggedIn === true || !bot.token ? {} : { options: { captchaToken: bot.token } }),
       });
       if (error) {
         if (bot.isLoggedIn !== true) bot.reset();
-        toast({ title: "Erro ao entrar", description: error.message, variant: "destructive" });
+        toast({ title: "Erro ao entrar", description: bot.isLoggedIn !== true && error.code === "captcha_failed" ? AUTH_CAPTCHA_MESSAGE : error.message, variant: "destructive" });
       }
     } else {
       const celularDigits = celular.replace(/\D/g, "");
@@ -456,18 +458,14 @@ export default function AuthPage() {
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (bot.isLoggedIn !== true && !bot.token) {
-      toast({ title: "Verificação de segurança", description: CAPTCHA_MESSAGE, variant: "destructive" });
-      return;
-    }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
-      ...(bot.isLoggedIn === true ? {} : { captchaToken: bot.token }),
+      ...(bot.isLoggedIn === true || !bot.token ? {} : { captchaToken: bot.token }),
       redirectTo: `${window.location.origin}/reset-password`,
     });
     if (bot.isLoggedIn !== true) bot.reset();
     if (error) {
-      toast({ title: "Erro", description: error.message, variant: "destructive" });
+      toast({ title: "Erro", description: bot.isLoggedIn !== true && error.code === "captcha_failed" ? AUTH_CAPTCHA_MESSAGE : error.message, variant: "destructive" });
     } else {
       toast({ title: "Email enviado!", description: "Verifique sua caixa de entrada para redefinir a senha." });
     }

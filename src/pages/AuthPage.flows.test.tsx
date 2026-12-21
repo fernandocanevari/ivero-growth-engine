@@ -360,17 +360,32 @@ describe("P172-b login and recovery token", () => {
     expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Email enviado!" }));
     expect(bot.reset).toHaveBeenCalledTimes(1);
   });
-  it.each(["missing", "expired"])("blocks login with a %s token", async () => {
+  it.each(["missing", "expired"])("allows login with a %s token", async () => {
     bot.token = ""; // expiry callback clears the token, covered by the widget lifecycle test
     await fillLogin();
-    expect(signInMock).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
+    expect(signInMock).toHaveBeenCalledExactlyOnceWith({ email: "novo@teste.com", password: "senha123" });
+    expect(toast).not.toHaveBeenCalled();
   });
-  it.each(["missing", "expired"])("blocks recovery with a %s token", async () => {
+  it.each(["missing", "expired"])("allows recovery with a %s token", async () => {
     bot.token = "";
     await fillRecovery();
-    expect(resetPasswordMock).not.toHaveBeenCalled();
-    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
+    expect(resetPasswordMock).toHaveBeenCalledExactlyOnceWith("novo@teste.com", { redirectTo: `${window.location.origin}/reset-password` });
+    expect(toast).not.toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
+    expect(bot.reset).toHaveBeenCalledTimes(1);
+  });
+  it.each(["login", "recovery"])("translates server captcha_failed for %s without a token", async mode => {
+    bot.token = "";
+    const error = { name: "AuthApiError", status: 400, code: "captcha_failed", message: "provider detail" };
+    signInMock.mockResolvedValue({ error }); resetPasswordMock.mockResolvedValue({ error });
+    if (mode === "login") await fillLogin(); else await fillRecovery();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: "Não conseguimos confirmar a verificação de segurança. Atualize a página e tente de novo; se usar bloqueador de anúncios, desative-o para este site." }));
+    expect(bot.reset).toHaveBeenCalledTimes(1);
+  });
+  it.each(["login", "recovery"])("preserves other server errors for %s", async mode => {
+    const error = { code: "invalid_credentials", message: "Credenciais inválidas" };
+    signInMock.mockResolvedValue({ error }); resetPasswordMock.mockResolvedValue({ error });
+    if (mode === "login") await fillLogin(); else await fillRecovery();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: error.message }));
   });
   it("gets a fresh token after a rejected password login", async () => {
     signInMock.mockResolvedValue({ error: { message: "Credenciais inválidas" } });

@@ -1,5 +1,5 @@
 import { render, screen, waitFor, act } from "@testing-library/react";
-import { describe, it, expect, vi } from "vitest";
+import { describe, it, expect, vi, afterEach } from "vitest";
 import { TurnstileCheck } from "./TurnstileCheck";
 import { TURNSTILE_SITE_KEY, CAPTCHA_MESSAGE } from "@/lib/turnstile";
 describe("P172 widget lifecycle", () => {
@@ -58,4 +58,57 @@ describe("P172 widget lifecycle", () => {
     expect(token).not.toHaveBeenCalled(); delete window.turnstile;
   });
 
+});
+
+
+describe("P172-c slow verification notice", () => {
+  const notice = "Não conseguimos carregar a verificação. Atualize a página ou desative o bloqueador de anúncios.";
+  afterEach(() => { vi.useRealTimers(); delete window.turnstile; });
+  async function setup() {
+    vi.useFakeTimers();
+    let options: Record<string, any> = {};
+    window.turnstile = { render: vi.fn((_node, o) => { options = o; return "widget"; }), reset: vi.fn(), remove: vi.fn() };
+    const view = render(<TurnstileCheck onToken={vi.fn()} />);
+    await act(async () => { await Promise.resolve(); });
+    return { view, options };
+  }
+  it("shows a normal-space notice after 10 seconds and removes it on late success", async () => {
+    const { view, options } = await setup();
+    act(() => vi.advanceTimersByTime(9999)); expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(1)); expect(screen.getByRole("status")).toHaveTextContent(notice);
+    expect(screen.getByTestId("turnstile-check")).toHaveStyle({ position: "relative" });
+    expect(screen.getByRole("status")).not.toHaveClass("sr-only");
+    expect(notice).not.toMatch(/bordo|multa|voo/i);
+    act(() => options.callback("late")); expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(0); view.unmount();
+  });
+  it.each(["interactive", "token", "error"])("never shows the notice during %s", async state => {
+    const { view, options } = await setup();
+    act(() => {
+      if (state === "interactive") options["before-interactive-callback"]();
+      if (state === "token") options.callback("token");
+      if (state === "error") options["error-callback"]();
+      vi.advanceTimersByTime(20000);
+    });
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(0); view.unmount();
+  });
+  it("restarts the timer on expiry and regeneration and cleans it on unmount", async () => {
+    const { view, options } = await setup();
+    act(() => options.callback("token")); expect(vi.getTimerCount()).toBe(0);
+    act(() => options["expired-callback"]()); act(() => vi.advanceTimersByTime(10000));
+    expect(screen.getByText(notice)).toBeInTheDocument();
+    view.rerender(<TurnstileCheck onToken={vi.fn()} generation={1} />);
+    await act(async () => { await Promise.resolve(); });
+    expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    act(() => vi.advanceTimersByTime(9999)); expect(screen.queryByText(notice)).not.toBeInTheDocument();
+    expect(vi.getTimerCount()).toBe(1); view.unmount(); expect(vi.getTimerCount()).toBe(0);
+  });
+  it("explains a script that never resolves without changing the loader", async () => {
+    vi.useFakeTimers(); delete window.turnstile;
+    const view = render(<TurnstileCheck onToken={vi.fn()} />);
+    act(() => vi.advanceTimersByTime(10000)); expect(screen.getByText(notice)).toBeInTheDocument();
+    view.unmount(); expect(vi.getTimerCount()).toBe(0);
+    document.querySelector('script[src*="challenges.cloudflare.com"]')?.remove();
+  });
 });
