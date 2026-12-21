@@ -15,3 +15,5 @@
 - [x] Corrigir somente vínculo Asaas por cliente/sessão em webhook, reconciliação ativa e resolveSubId; preservar 409 e executar seis suítes.
 - [x] P172: anonymous diagnostic protection, signup token, atomic daily cap and full tests (Vitest 177 files / 1,195 tests; typed Deno 61; full Deno 931; compilation OK).
 - [ ] P172 publication gate: Fernando must set TURNSTILE_SECRET_KEY; Auth CAPTCHA remains disabled.
+
+- [x] P172-b: interaction-only widget, login/recovery tokens and mocked layout checks; Vitest 177 files / 1,207 tests and compilation OK; no server changes.

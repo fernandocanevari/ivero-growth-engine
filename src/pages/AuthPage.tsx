@@ -299,15 +299,19 @@ export default function AuthPage() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (!isLogin && bot.isLoggedIn !== true && !bot.token) {
+    if (bot.isLoggedIn !== true && !bot.token) {
       toast({ title: "Verificação de segurança", description: CAPTCHA_MESSAGE, variant: "destructive" });
       return;
     }
     setLoading(true);
 
     if (isLogin) {
-      const { error } = await supabase.auth.signInWithPassword({ email, password });
+      const { error } = await supabase.auth.signInWithPassword({
+        email, password,
+        ...(bot.isLoggedIn === true ? {} : { options: { captchaToken: bot.token } }),
+      });
       if (error) {
+        if (bot.isLoggedIn !== true) bot.reset();
         toast({ title: "Erro ao entrar", description: error.message, variant: "destructive" });
       }
     } else {
@@ -452,10 +456,16 @@ export default function AuthPage() {
 
   const handleForgotPassword = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (bot.isLoggedIn !== true && !bot.token) {
+      toast({ title: "Verificação de segurança", description: CAPTCHA_MESSAGE, variant: "destructive" });
+      return;
+    }
     setLoading(true);
     const { error } = await supabase.auth.resetPasswordForEmail(email, {
+      ...(bot.isLoggedIn === true ? {} : { captchaToken: bot.token }),
       redirectTo: `${window.location.origin}/reset-password`,
     });
+    if (bot.isLoggedIn !== true) bot.reset();
     if (error) {
       toast({ title: "Erro", description: error.message, variant: "destructive" });
     } else {
@@ -530,6 +540,7 @@ export default function AuthPage() {
                     className="h-11 bg-secondary/50 border-border focus:border-primary"
                   />
                 </div>
+                {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
                 <Button type="submit" variant="hero" className="w-full h-11 text-base" disabled={loading}>
                   {loading ? "Enviando..." : "Enviar link de recuperação"}
                 </Button>
@@ -684,7 +695,7 @@ export default function AuthPage() {
                   </div>
                 </div>
 
-                {!isLogin && bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
+                {bot.isLoggedIn === false && <TurnstileCheck onToken={bot.setToken} generation={bot.generation} />}
                 <Button type="submit" variant="hero" className="w-full h-11 text-base" disabled={loading}>
                   {loading ? "Aguarde..." : (
                     <>

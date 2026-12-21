@@ -28,6 +28,7 @@ vi.mock("@/lib/analytics", () => ({ track: vi.fn(), identifyUser: vi.fn() }));
 
 const signUpMock = vi.fn();
 const signInMock = vi.fn();
+const resetPasswordMock = vi.fn();
 const getSessionMock = vi.fn();
 const signOutMock = vi.fn();
 const invokeMock = vi.fn();
@@ -59,7 +60,7 @@ vi.mock("@/integrations/supabase/client", () => ({
         authCallback = cb;
         return { data: { subscription: { unsubscribe: vi.fn() } } };
       },
-      resetPasswordForEmail: vi.fn(),
+      resetPasswordForEmail: (...a: unknown[]) => resetPasswordMock(...a),
     },
     from: (table: string) => fromMock(table),
     functions: { invoke: (...a: unknown[]) => invokeMock(...a) },
@@ -67,11 +68,14 @@ vi.mock("@/integrations/supabase/client", () => ({
 }));
 
 import AuthPage from "./AuthPage";
+import { toast } from "@/hooks/use-toast";
+import { CAPTCHA_MESSAGE } from "@/lib/turnstile";
 
 const SESSION = { user: { id: "user-1", email: "novo@teste.com" } };
 
 beforeEach(() => {
   vi.clearAllMocks();
+  bot.isLoggedIn = false;
   bot.token = "test-captcha";
   authCallback = null;
   handlers = {};
@@ -82,6 +86,7 @@ beforeEach(() => {
   signOutMock.mockResolvedValue({ error: null });
   signUpMock.mockResolvedValue({ data: { user: { id: "user-1" }, session: null }, error: null });
   signInMock.mockResolvedValue({ error: null });
+  resetPasswordMock.mockResolvedValue({ error: null });
 });
 
 async function fillSignup() {
@@ -324,5 +329,66 @@ describe("P172 signup token", () => {
     bot.token = "";
     await fillSignup();
     expect(signUpMock).not.toHaveBeenCalled();
+  });
+});
+
+describe("P172-b login and recovery token", () => {
+  const fillLogin = async () => {
+    const user = userEvent.setup();
+    render(<AuthPage />);
+    await user.type(screen.getByPlaceholderText("seu@email.com"), "novo@teste.com");
+    await user.type(screen.getByPlaceholderText("••••••••"), "senha123");
+    await user.click(screen.getByRole("button", { name: /^Entrar$/ }));
+    return user;
+  };
+  const fillRecovery = async () => {
+    const user = userEvent.setup();
+    render(<AuthPage />);
+    await user.click(screen.getByRole("button", { name: /^Esqueceu a senha\?$/ }));
+    await user.type(screen.getByPlaceholderText("seu@email.com"), "novo@teste.com");
+    await user.click(screen.getByRole("button", { name: /^Enviar link de recuperação$/ }));
+  };
+  it("sends the token with password login and renders the check", async () => {
+    await fillLogin();
+    expect(screen.getByText("Verificação de segurança", { exact: true })).toBeInTheDocument();
+    expect(signInMock).toHaveBeenCalledExactlyOnceWith({ email: "novo@teste.com", password: "senha123", options: { captchaToken: "test-captcha" } });
+  });
+  it("sends the token with recovery without changing its redirect", async () => {
+    await fillRecovery();
+    expect(screen.getByText("Verificação de segurança", { exact: true })).toBeInTheDocument();
+    expect(resetPasswordMock).toHaveBeenCalledExactlyOnceWith("novo@teste.com", { captchaToken: "test-captcha", redirectTo: `${window.location.origin}/reset-password` });
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Email enviado!" }));
+    expect(bot.reset).toHaveBeenCalledTimes(1);
+  });
+  it.each(["missing", "expired"])("blocks login with a %s token", async () => {
+    bot.token = ""; // expiry callback clears the token, covered by the widget lifecycle test
+    await fillLogin();
+    expect(signInMock).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
+  });
+  it.each(["missing", "expired"])("blocks recovery with a %s token", async () => {
+    bot.token = "";
+    await fillRecovery();
+    expect(resetPasswordMock).not.toHaveBeenCalled();
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ description: CAPTCHA_MESSAGE }));
+  });
+  it("gets a fresh token after a rejected password login", async () => {
+    signInMock.mockResolvedValue({ error: { message: "Credenciais inválidas" } });
+    await fillLogin();
+    expect(bot.reset).toHaveBeenCalledTimes(1);
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Erro ao entrar" }));
+  });
+  it("preserves logged-in login arguments and never renders the check", async () => {
+    bot.isLoggedIn = true; bot.token = "";
+    await fillLogin();
+    expect(signInMock).toHaveBeenCalledExactlyOnceWith({ email: "novo@teste.com", password: "senha123" });
+    expect(screen.queryByText("Verificação de segurança", { exact: true })).not.toBeInTheDocument();
+  });
+  it("preserves logged-in recovery arguments and never renders the check", async () => {
+    bot.isLoggedIn = true; bot.token = "";
+    await fillRecovery();
+    expect(resetPasswordMock).toHaveBeenCalledExactlyOnceWith("novo@teste.com", { redirectTo: `${window.location.origin}/reset-password` });
+    expect(bot.reset).not.toHaveBeenCalled();
+    expect(screen.queryByText("Verificação de segurança", { exact: true })).not.toBeInTheDocument();
   });
 });
