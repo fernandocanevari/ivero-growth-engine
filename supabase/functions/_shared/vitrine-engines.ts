@@ -29,6 +29,7 @@ export interface EngineResult {
   resposta_texto: string;
   citations: VitrineCitation[];
   custo_usd: number;
+  model_version?: string;
   duracao_ms: number;
   erro_msg: string | null;
 }
@@ -239,10 +240,19 @@ export function citationFrom(url: string, texto: string, produto: string | null)
 // ---------------------------------------------------------------------
 // ChatGPT — Responses API com a ferramenta web_search
 // ---------------------------------------------------------------------
-// Confirmado por chamada real: gpt-4o-mini aceita a ferramenta de busca.
-// Único motor que devolve link direto de página de produto.
-export async function runChatGpt(ctx: QueryContext, onResponse?: (data: any) => void): Promise<EngineResult> {
+// gpt-6-luna é o padrão, com raciocínio low e orçamento maior para preservar
+// a resposta visível. A opção legada mantém o request gpt-4o-mini original.
+const LUNA_INPUT_USD_PER_MILLION = 0.10;
+const LUNA_OUTPUT_USD_PER_MILLION = 0.50;
+const LUNA_WEB_SEARCH_USD_PER_CALL = 0.01;
+
+export async function runChatGpt(
+  ctx: QueryContext,
+  onResponse?: (data: any) => void,
+  options: { model?: "gpt-4o-mini" | "gpt-6-luna" } = {},
+): Promise<EngineResult> {
   const started = Date.now();
+  const model = options.model ?? "gpt-6-luna";
   const key = Deno.env.get("key_Open_IA");
   const base: EngineResult = {
     engine: "chatgpt",
@@ -250,6 +260,7 @@ export async function runChatGpt(ctx: QueryContext, onResponse?: (data: any) => 
     resposta_texto: "",
     citations: [],
     custo_usd: 0,
+    model_version: model,
     duracao_ms: 0,
     erro_msg: null,
   };
@@ -260,7 +271,7 @@ export async function runChatGpt(ctx: QueryContext, onResponse?: (data: any) => 
       method: "POST",
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
-        model: "gpt-4o-mini",
+        model,
         input: buildPrompt(ctx, "chatgpt"),
         tools: [
           {
@@ -273,7 +284,8 @@ export async function runChatGpt(ctx: QueryContext, onResponse?: (data: any) => 
             },
           },
         ],
-        max_output_tokens: 1500,
+        max_output_tokens: model === "gpt-6-luna" ? 2500 : 1500,
+        ...(model === "gpt-6-luna" ? { reasoning: { effort: "low" } } : {}),
       }),
     });
 
@@ -305,17 +317,24 @@ export async function runChatGpt(ctx: QueryContext, onResponse?: (data: any) => 
 
     const inTok = data.usage?.input_tokens ?? 0;
     const outTok = data.usage?.output_tokens ?? 0;
-    // gpt-4o-mini: US$0,15/M entrada e US$0,60/M saída + taxa de busca.
-    const custo = (inTok / 1e6) * 0.15 + (outTok / 1e6) * 0.6 + 0.01;
+    const buscas = (data.output ?? []).filter((item: any) => item.type === "web_search_call").length;
+    // Luna: US$0,10/M entrada, US$0,50/M saída e US$0,01 por busca (mínimo 1).
+    // Legado: US$0,15/M entrada e US$0,60/M saída + taxa única de busca.
+    const custo = model === "gpt-6-luna"
+      ? inTok * LUNA_INPUT_USD_PER_MILLION / 1e6
+        + outTok * LUNA_OUTPUT_USD_PER_MILLION / 1e6
+        + Math.max(1, buscas) * LUNA_WEB_SEARCH_USD_PER_CALL
+      : (inTok / 1e6) * 0.15 + (outTok / 1e6) * 0.6 + 0.01;
 
     return {
       engine: "chatgpt",
-      status: "ok",
+      status: texto ? "ok" : "erro",
       resposta_texto: texto,
       citations: dedupeCitations(found, ctx.pais, texto),
       custo_usd: Number(custo.toFixed(5)),
+      model_version: model,
       duracao_ms: Date.now() - started,
-      erro_msg: null,
+      erro_msg: texto ? null : "resposta vazia",
     };
   } catch (e) {
     return {

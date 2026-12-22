@@ -64,6 +64,7 @@ export async function executeVitrineQuery(admin: Admin, query: VitrineQueryRow) 
         dominios: r.citations.map((c) => c.dominio),
         marca_citada: marcaCitada(r, ctx),
         custo_usd: r.custo_usd,
+        model_version: r.model_version ?? null,
         duracao_ms: r.duracao_ms,
         erro_msg: r.erro_msg,
       })

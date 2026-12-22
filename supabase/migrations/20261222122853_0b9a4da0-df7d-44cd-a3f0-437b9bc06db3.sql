@@ -1,0 +1,1 @@
+ALTER TABLE public.vitrine_runs ADD COLUMN model_version text;

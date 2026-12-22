@@ -5,7 +5,7 @@ type: feature
 ---
 
 ## Ativos no MVP (3 modelos reais, chamados em paralelo pela edge `simulate-ai`)
-- **ChatGPT** — OpenAI `gpt-4o-mini` via secret `key_Open_IA`
+- **ChatGPT** — a Vitrine com busca usa OpenAI `gpt-6-luna` via secret `key_Open_IA`; Simulador/Diagnóstico (`simulate-ai`) continuam em `gpt-4o-mini` até um prompt separado. A OpenAI descontinua `gpt-4o-mini` em 14/01/2027.
 - **Gemini** — Google `gemini-2.5-flash-lite` via secret `Key_gemini`
 - **Gemini +Google** — nome visível do Google `gemini-2.5-flash-lite` com `googleSearch`, mesma chave `Key_gemini`; "Google Modo IA" e `google_ai` são somente identificadores internos
 

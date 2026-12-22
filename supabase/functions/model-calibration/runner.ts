@@ -48,7 +48,7 @@ export async function answer(task: Task) {
   let result: EngineResult;
   const start = Date.now();
   if (task.model === "gpt-4o-mini" && task.path === "search") {
-    result = await runChatGpt(ctx, (data) => { raw = data; });
+    result = await runChatGpt(ctx, (data) => { raw = data; }, { model: "gpt-4o-mini" });
   } else {
     const request = task.path === "plain" ? (task.model === "gpt-4o-mini" ? buildLegacyPlainBody(ctx.pergunta) : buildLunaPlainBody(ctx.pergunta))
       : buildLunaSearchBody(buildPrompt(ctx, "chatgpt"), "BR");

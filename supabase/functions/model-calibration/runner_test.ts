@@ -26,16 +26,16 @@ Deno.test("batches never run more than 4 calls at once and stop when told", asyn
   assertEquals(started, 4);
 });
 
-Deno.test("exporting ChatGPT with observer leaves its provider request and customer result identical", async () => {
+Deno.test("legacy ChatGPT option keeps its exact request and observer behavior", async () => {
   const original = globalThis.fetch;
   const requests: any[] = [];
   globalThis.fetch = ((_url: any, init: any) => { requests.push(JSON.parse(init.body)); return Promise.resolve(Response.json({ usage: { input_tokens: 100, output_tokens: 50 }, output: [{ content: [{ text: "Uma resposta", annotations: [] }] }] })); }) as typeof fetch;
   Deno.env.set("key_Open_IA", "unit-test-only");
   try {
     const ctx = { pergunta: "Onde comprar um lápis?", pais: "BR", idioma: "pt-BR", regiao: "São Paulo" };
-    const old = await runChatGpt(ctx);
+    const old = await runChatGpt(ctx, undefined, { model: "gpt-4o-mini" });
     let observed = false;
-    const next = await runChatGpt(ctx, () => { observed = true; });
+    const next = await runChatGpt(ctx, () => { observed = true; }, { model: "gpt-4o-mini" });
     assertEquals(requests[0], { model: "gpt-4o-mini", input: buildPrompt(ctx, "chatgpt"), tools: [{ type: "web_search", user_location: { type: "approximate", country: "BR", city: "São Paulo" } }], max_output_tokens: 1500 });
     assertEquals(requests[1], requests[0]);
     assertEquals({ ...next, duracao_ms: 0 }, { ...old, duracao_ms: 0 });

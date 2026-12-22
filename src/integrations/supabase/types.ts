@@ -1648,6 +1648,7 @@ export type Database = {
           executado_em: string
           id: string
           marca_citada: boolean
+          model_version: string | null
           query_id: string
           resposta_texto: string
           status: Database["public"]["Enums"]["vitrine_run_status"]
@@ -1664,6 +1665,7 @@ export type Database = {
           executado_em?: string
           id?: string
           marca_citada?: boolean
+          model_version?: string | null
           query_id: string
           resposta_texto?: string
           status?: Database["public"]["Enums"]["vitrine_run_status"]
@@ -1679,6 +1681,7 @@ export type Database = {
           executado_em?: string
           id?: string
           marca_citada?: boolean
+          model_version?: string | null
           query_id?: string
           resposta_texto?: string
           status?: Database["public"]["Enums"]["vitrine_run_status"]
