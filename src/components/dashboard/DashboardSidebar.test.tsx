@@ -4,14 +4,15 @@ import { MemoryRouter, Routes, Route, useLocation } from "react-router-dom";
 import { SidebarProvider } from "@/components/ui/sidebar";
 
 // --- Mocks dos hooks consumidos pela sidebar ---
+let IS_ADMIN = false;
 vi.mock("@/hooks/useUserRole", () => ({
-  useUserRole: () => ({ isAdmin: false, isLoading: false }),
+  useUserRole: () => ({ isAdmin: IS_ADMIN, isLoading: false }),
 }));
 vi.mock("@/hooks/useBrandSettings", () => ({
   useBrandSettings: () => ({ data: { brand_name: "Minha Marca" } }),
 }));
 vi.mock("@/hooks/useSubscriptionStatus", () => ({
-  useSubscriptionStatus: () => ({ isPaid: true, isTrial: false, isAdmin: false, isLoading: false }),
+  useSubscriptionStatus: () => ({ isPaid: true, isTrial: false, isAdmin: IS_ADMIN, isLoading: false }),
 }));
 vi.mock("@/hooks/usePerceptionAlerts", () => ({
   usePerceptionAlerts: () => ({ unreadCount: 0 }),
@@ -45,6 +46,7 @@ function Harness({ initialPath = "/dashboard/visibilidade-ia" }: { initialPath?:
 describe("DashboardSidebar — persistência após navegação", () => {
   beforeEach(() => {
     document.cookie = "";
+    IS_ADMIN = false;
   });
 
   it("renderiza o item Painel com link para /dashboard", () => {
@@ -102,5 +104,17 @@ describe("DashboardSidebar — persistência após navegação", () => {
     render(<Harness initialPath="/dashboard/visibilidade-ia" />);
     const link = screen.getByRole("link", { name: /^Painel$/i });
     expect(link).not.toHaveAttribute("aria-current", "page");
+  });
+
+  it("não mostra o teste do Diagnóstico para quem não é admin", () => {
+    render(<Harness />);
+    expect(screen.queryByRole("link", { name: "Teste do Diagnóstico" })).not.toBeInTheDocument();
+  });
+
+  it("mostra o teste do Diagnóstico ao admin ao lado da calibração", () => {
+    IS_ADMIN = true;
+    render(<Harness />);
+    expect(screen.getByRole("link", { name: "Teste do Diagnóstico" })).toHaveAttribute("href", "/dashboard/admin/teste-diagnostico");
+    expect(screen.getByRole("link", { name: "Comparação ChatGPT" })).toBeInTheDocument();
   });
 });

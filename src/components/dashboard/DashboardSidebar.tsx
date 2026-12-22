@@ -102,6 +102,7 @@ const adminGroup: MenuGroup = {
     { title: "Convites", url: "/dashboard/admin/convites", icon: Send },
     { title: "Respostas", url: "/dashboard/admin/respostas", icon: MessageSquare },
     { title: "Comparação ChatGPT", url: "/dashboard/admin/calibracao", icon: FlaskConical },
+    { title: "Teste do Diagnóstico", url: "/dashboard/admin/teste-diagnostico", icon: FlaskConical },
   ],
 };
 

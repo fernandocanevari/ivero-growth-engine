@@ -36,6 +36,7 @@ import AgencyBillingPage from "./pages/dashboard/AgencyBillingPage";
 import AssinaturaPage from "./pages/dashboard/AssinaturaPage";
 import AdminRespostasPage from "./pages/dashboard/AdminRespostasPage";
 import AdminCalibracaoPage from "./pages/dashboard/AdminCalibracaoPage";
+import AdminTesteDiagnosticoPage from "./pages/dashboard/AdminTesteDiagnosticoPage";
 import AdminDashboardPage from "./pages/dashboard/AdminDashboardPage";
 import AdminClientesPage from "./pages/dashboard/AdminClientesPage";
 
@@ -153,6 +154,7 @@ const App = () => (
             <Route path="ajuda" element={<AjudaPage />} />
             <Route path="admin/respostas" element={<AdminRespostasPage />} />
             <Route path="admin/calibracao" element={<AdminCalibracaoPage />} />
+            <Route path="admin/teste-diagnostico" element={<AdminTesteDiagnosticoPage />} />
             <Route path="admin" element={<AdminDashboardPage />} />
             <Route path="admin/clientes" element={<AdminClientesPage />} />
             {/* Leads agora vivem dentro de Clientes (toggle "Leads (sem conta)") */}

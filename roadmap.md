@@ -20,3 +20,5 @@
 - [x] P172-c: login/recovery proceed without token, captcha_failed shown kindly, and 10-second verification notice; frontend only.
 
 - [x] P172-d: brief login/recovery token wait, quiet widget errors; 177 files / 1,234 tests passed, preservation and compilation OK.
+- [x] P177-t: temporary admin-only Diagnostico model harness, private daily cap, admin table/sidebar and mocked regression tests; no real OpenAI invocation.
+- [ ] P177-t: Fernando runs the confirmed comparison; delete the temporary harness after the P177-b decision.

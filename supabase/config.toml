@@ -41,3 +41,6 @@ verify_jwt = false
 
 [functions.fetch-brand-logo]
 verify_jwt = false
+
+[functions.diagnostic-model-test]
+verify_jwt = false

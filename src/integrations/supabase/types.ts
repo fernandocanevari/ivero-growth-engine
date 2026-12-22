@@ -833,6 +833,85 @@ export type Database = {
         }
         Relationships: []
       }
+      diagnostic_model_test_runs: {
+        Row: {
+          autoridade_score: number | null
+          brand_name: string
+          clareza_score: number | null
+          conversao_score: number | null
+          cost_usd: number
+          created_at: string
+          duration_ms: number
+          error_message: string | null
+          finish_reason: string | null
+          id: string
+          input_tokens: number | null
+          json_parsed: boolean
+          model: string
+          output_tokens: number | null
+          overall_score: number | null
+          pillars_complete: boolean
+          posicionamento_score: number | null
+          raw_content: string
+          reasoning_tokens: number | null
+          relevancia_score: number | null
+          run_date: string
+          run_index: number
+          status: string
+        }
+        ComputedFields: never
+        Insert: {
+          autoridade_score?: number | null
+          brand_name: string
+          clareza_score?: number | null
+          conversao_score?: number | null
+          cost_usd?: number
+          created_at?: string
+          duration_ms?: number
+          error_message?: string | null
+          finish_reason?: string | null
+          id?: string
+          input_tokens?: number | null
+          json_parsed?: boolean
+          model: string
+          output_tokens?: number | null
+          overall_score?: number | null
+          pillars_complete?: boolean
+          posicionamento_score?: number | null
+          raw_content?: string
+          reasoning_tokens?: number | null
+          relevancia_score?: number | null
+          run_date: string
+          run_index: number
+          status: string
+        }
+        Update: {
+          autoridade_score?: number | null
+          brand_name?: string
+          clareza_score?: number | null
+          conversao_score?: number | null
+          cost_usd?: number
+          created_at?: string
+          duration_ms?: number
+          error_message?: string | null
+          finish_reason?: string | null
+          id?: string
+          input_tokens?: number | null
+          json_parsed?: boolean
+          model?: string
+          output_tokens?: number | null
+          overall_score?: number | null
+          pillars_complete?: boolean
+          posicionamento_score?: number | null
+          raw_content?: string
+          reasoning_tokens?: number | null
+          relevancia_score?: number | null
+          run_date?: string
+          run_index?: number
+          status?: string
+        }
+        Relationships: []
+      }
       generated_content: {
         Row: {
           article_md: string
