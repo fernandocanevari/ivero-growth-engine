@@ -1567,6 +1567,49 @@ export type Database = {
           },
         ]
       }
+      site_reads: {
+        Row: {
+          content_hash: string
+          credits_estimated: number
+          home_words: number
+          id: string
+          normalized_origin: string
+          pages: NonNullable<Json>
+          read_at: string
+          rule: string
+          rule_version: string
+          status: string
+          total_words: number
+        }
+        ComputedFields: never
+        Insert: {
+          content_hash: string
+          credits_estimated?: number
+          home_words?: number
+          id?: string
+          normalized_origin: string
+          pages?: NonNullable<Json>
+          read_at?: string
+          rule: string
+          rule_version: string
+          status: string
+          total_words?: number
+        }
+        Update: {
+          content_hash?: string
+          credits_estimated?: number
+          home_words?: number
+          id?: string
+          normalized_origin?: string
+          pages?: NonNullable<Json>
+          read_at?: string
+          rule?: string
+          rule_version?: string
+          status?: string
+          total_words?: number
+        }
+        Relationships: []
+      }
       user_roles: {
         Row: {
           created_at: string
