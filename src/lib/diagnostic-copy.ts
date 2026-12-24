@@ -25,7 +25,50 @@ export function pillarSignals(pillars: Array<{ name: string; score: number | nul
   };
 }
 // Each screen keeps its existing band boundaries; the box derives from its badge.
-export function scoreLevel(band: { label: string; color: string }) {
+export type ScoreBandColor = "red" | "orange" | "amber" | "blue" | "emerald";
+
+export function scoreBandTone(color: ScoreBandColor) {
+  const tones = {
+    red: {
+      badge: "bg-red-50 text-red-700 border-red-200/60 dark:bg-red-950/50 dark:text-red-300 dark:border-red-800/60",
+      box: "bg-red-50/80 border-red-200/60 dark:bg-red-950/30 dark:border-red-800/60",
+      title: "text-red-700 dark:text-red-300",
+      message: "text-red-600/80 dark:text-red-300/80",
+      icon: "🔴",
+    },
+    orange: {
+      badge: "bg-orange-50 text-orange-700 border-orange-200/60 dark:bg-orange-950/50 dark:text-orange-300 dark:border-orange-800/60",
+      box: "bg-orange-50/80 border-orange-200/60 dark:bg-orange-950/30 dark:border-orange-800/60",
+      title: "text-orange-700 dark:text-orange-300",
+      message: "text-orange-600/80 dark:text-orange-300/80",
+      icon: "🟡",
+    },
+    amber: {
+      badge: "bg-amber-50 text-amber-700 border-amber-200/60 dark:bg-amber-950/50 dark:text-amber-300 dark:border-amber-800/60",
+      box: "bg-amber-50/80 border-amber-200/60 dark:bg-amber-950/30 dark:border-amber-800/60",
+      title: "text-amber-700 dark:text-amber-300",
+      message: "text-amber-600/80 dark:text-amber-300/80",
+      icon: "🟡",
+    },
+    blue: {
+      badge: "bg-sky-50 text-sky-700 border-sky-200/60 dark:bg-sky-950/50 dark:text-sky-300 dark:border-sky-800/60",
+      box: "bg-sky-50/80 border-sky-200/60 dark:bg-sky-950/30 dark:border-sky-800/60",
+      title: "text-sky-700 dark:text-sky-300",
+      message: "text-sky-600/80 dark:text-sky-300/80",
+      icon: "🔵",
+    },
+    emerald: {
+      badge: "bg-emerald-50 text-emerald-700 border-emerald-200/60 dark:bg-emerald-950/50 dark:text-emerald-300 dark:border-emerald-800/60",
+      box: "bg-emerald-50/80 border-emerald-200/60 dark:bg-emerald-950/30 dark:border-emerald-800/60",
+      title: "text-emerald-700 dark:text-emerald-300",
+      message: "text-emerald-600/80 dark:text-emerald-300/80",
+      icon: "🟢",
+    },
+  } as const;
+  return { key: color, ...tones[color] };
+}
+
+export function scoreLevel(band: { label: string; color: ScoreBandColor }) {
   const messages: Record<string, string> = {
     Crítico: "O texto do seu site ainda deixa pouco claro o que você faz e para quem. Comece pelas informações básicas do seu negócio.",
     Insuficiente: "Seu site explica parte do seu negócio, mas faltam informações importantes para as IAs entenderem o que você oferece.",
@@ -33,7 +76,8 @@ export function scoreLevel(band: { label: string; color: string }) {
     Sólido: "Seu site explica o básico, mas ainda deixa de fora provas e detalhes que ajudam as IAs a entender o seu negócio.",
     Referência: "O texto do seu site explica com clareza o que você faz e para quem, com detalhes e provas que ajudam as IAs a entender o seu negócio.",
   };
-  return { ...band, emoji: band.color === "red" ? "🔴" : ["amber", "orange"].includes(band.color) ? "🟡" : band.color === "blue" ? "🔵" : "🟢", message: messages[band.label] };
+  const tone = scoreBandTone(band.color);
+  return { ...band, emoji: tone.icon, tone, message: messages[band.label] };
 }
 export function evaluatedEngines(engines: AIEngineResult[]) {
   return engines.filter(e => e.name !== "Google Modo IA");

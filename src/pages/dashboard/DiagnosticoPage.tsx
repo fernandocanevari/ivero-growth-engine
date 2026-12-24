@@ -15,7 +15,7 @@ import { runDiagnostic, persistDiagnostic, extractBrandFromUrl, siteUnreadableMe
 import { useAuditReports } from "@/hooks/useAuditReports";
 import { readSessionSnapshot } from "@/lib/existing-diagnostic";
 import type { DiagnosticSiteRead } from "@/lib/diagnostic-engine";
-import { AUTHORITY_EXPLANATION, mainEvidence, friendlyEvidence, scoreLevel, finalDiagnostic, weakestPillarPhrase, firstSiteMethodIndex, METHOD_MARKER, METHOD_NOTE } from "@/lib/diagnostic-copy";
+import { AUTHORITY_EXPLANATION, mainEvidence, friendlyEvidence, scoreLevel, scoreBandTone, finalDiagnostic, weakestPillarPhrase, firstSiteMethodIndex, METHOD_MARKER, METHOD_NOTE } from "@/lib/diagnostic-copy";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { EmptyStatePage } from "@/components/dashboard/EmptyStatePage";
 import { DiagnosticoSkeleton } from "@/components/dashboard/LoadingStates";
@@ -276,7 +276,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
 
   const level = getScoreLevel(overallScore);
   const overallBand = getScoreBand(overallScore);
-  const overallBandClass = getBandClass(overallBand.color);
+  const overallBandClass = scoreBandTone(overallBand.color).badge;
 
   // Build evolution chart data from history
   const methodIndex = firstSiteMethodIndex(history as Array<typeof history[number] & { method?: string | null }>);
@@ -398,7 +398,11 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
               Preparo do seu site para as IAs
-              <span className={`ml-1 inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border uppercase tracking-wider ${overallBandClass}`}>
+              <span
+                data-testid="dashboard-score-band-badge"
+                data-score-band={overallBand.color}
+                className={`ml-1 inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border uppercase tracking-wider ${overallBandClass}`}
+              >
                 {overallBand.label}
               </span>
             </h2>
@@ -424,22 +428,16 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
             </div>
 
             {/* Score interpretation */}
-            <div className={`rounded-xl p-4 border ${
-              level.color === "red" ? "bg-red-50/80 border-red-200/60" :
-              level.color === "amber" ? "bg-amber-50/80 border-amber-200/60" :
-              "bg-emerald-50/80 border-emerald-200/60"
-            }`}>
+            <div
+              data-testid="dashboard-score-level-box"
+              data-score-band={level.color}
+              className={`rounded-xl p-4 border ${level.tone.box}`}
+            >
               <div className="flex items-start gap-3">
-                <span className="text-lg">{level.emoji}</span>
+                <span className="text-lg" aria-hidden="true">{level.emoji}</span>
                 <div>
-                  <p className={`text-sm font-display font-bold ${
-                    level.color === "red" ? "text-red-700" :
-                    level.color === "amber" ? "text-amber-700" : "text-emerald-700"
-                  }`}>{level.label}</p>
-                  <p className={`text-sm mt-1 ${
-                    level.color === "red" ? "text-red-600/80" :
-                    level.color === "amber" ? "text-amber-600/80" : "text-emerald-600/80"
-                  }`}>{level.message}</p>
+                  <p className={`text-sm font-display font-bold ${level.tone.title}`}>{level.label}</p>
+                  <p className={`text-sm mt-1 ${level.tone.message}`}>{level.message}</p>
                 </div>
               </div>
             </div>

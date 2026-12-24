@@ -1,5 +1,5 @@
 import { siteUnreadableMessage, buildPillarDetails, defaultAiEngines, type DiagnosticSiteRead } from "@/lib/diagnostic-engine";
-import { AUTHORITY_EXPLANATION, scoreLevel, pillarSignals, diagnosticIntro, evaluatedEngines, siteReadLine, finalDiagnostic, mainEvidence, actionDescription, weakestPillarPhrase } from "@/lib/diagnostic-copy";
+import { AUTHORITY_EXPLANATION, scoreLevel, scoreBandTone, pillarSignals, diagnosticIntro, evaluatedEngines, siteReadLine, finalDiagnostic, mainEvidence, actionDescription, weakestPillarPhrase } from "@/lib/diagnostic-copy";
 import { TurnstileCheck } from "@/components/TurnstileCheck";
 import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
 import { publicDiagnosticIssue, type PublicDiagnosticIssue } from "@/lib/turnstile";
@@ -267,10 +267,12 @@ function LoadingScreen({ currentStep, progress }: { currentStep: number; progres
 
 
 /* ── Animated Score Circle ── */
-function ScoreCircle({ score }: { score: number }) {
+export function ScoreCircle({ score }: { score: number }) {
   const circumference = 2 * Math.PI * 45;
   const [animatedScore, setAnimatedScore] = useState(0);
+  const band = getScoreBand(score);
   const level = getScoreLevel(score);
+  const badgeTone = scoreBandTone(band.color);
 
   useEffect(() => {
     let frame: number;
@@ -316,22 +318,13 @@ function ScoreCircle({ score }: { score: number }) {
           <div>
             <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
               <p className="text-base font-display font-semibold text-foreground">Preparo do seu site para as IAs</p>
-              {(() => {
-                const band = getScoreBand(score);
-                const bandClass =
-                  band.color === "red"
-                    ? "bg-red-50 text-red-700 border-red-200/60"
-                    : band.color === "amber"
-                    ? "bg-amber-50 text-amber-700 border-amber-200/60"
-                    : band.color === "blue"
-                    ? "bg-sky-50 text-sky-700 border-sky-200/60"
-                    : "bg-emerald-50 text-emerald-700 border-emerald-200/60";
-                return (
-                  <span className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border uppercase tracking-wider ${bandClass}`}>
-                    {band.label}
-                  </span>
-                );
-              })()}
+              <span
+                data-testid="score-band-badge"
+                data-score-band={band.color}
+                className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border uppercase tracking-wider ${badgeTone.badge}`}
+              >
+                {band.label}
+              </span>
             </div>
             <p className="text-xs text-muted-foreground mt-1">Como o texto do seu site explica o seu negócio para as IAs</p>
           </div>
@@ -356,26 +349,18 @@ function ScoreCircle({ score }: { score: number }) {
       </div>
 
       {/* Score level interpretation — always show consequence */}
-      <div className={`rounded-xl p-4 border ${
-        level.color === "red" ? "bg-red-50/80 border-red-200/60" :
-        level.color === "amber" ? "bg-amber-50/80 border-amber-200/60" :
-        "bg-emerald-50/80 border-emerald-200/60"
-      }`}>
+      <div
+        data-testid="score-level-box"
+        data-score-band={level.color}
+        className={`rounded-xl p-4 border ${level.tone.box}`}
+      >
         <div className="flex items-start gap-3">
-          <span className="text-lg">{level.emoji}</span>
+          <span className="text-lg" aria-hidden="true">{level.emoji}</span>
           <div>
-            <p className={`text-sm font-display font-bold ${
-              level.color === "red" ? "text-red-700" :
-              level.color === "amber" ? "text-amber-700" :
-              "text-emerald-700"
-            }`}>
+            <p className={`text-sm font-display font-bold ${level.tone.title}`}>
               {level.label}
             </p>
-            <p className={`text-sm mt-1 leading-relaxed ${
-              level.color === "red" ? "text-red-600/80" :
-              level.color === "amber" ? "text-amber-600/80" :
-              "text-emerald-600/80"
-            }`}>
+            <p className={`text-sm mt-1 leading-relaxed ${level.tone.message}`}>
               {level.message}
             </p>
           </div>
@@ -689,17 +674,21 @@ export function DiagnosticReport({ siteUrl, aiEngines, geoScore, siteRead, score
                 return (
                   <div className="pt-5 border-t border-border/60 space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Leitura dos pilares</p>
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-sm">
-                        <CheckCircle2 className="w-3.5 h-3.5" />
-                        {strong} {strong === 1 ? "ponto forte" : "pontos fortes"}
-                      </span>
-                      <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200/60 shadow-sm">
-                        <AlertTriangle className="w-3.5 h-3.5" />
-                        {critical} {critical === 1 ? "ponto crítico" : "pontos críticos"}
-                      </span>
-                      <span className="text-xs text-muted-foreground">identificados em {scored.length} pilares</span>
-                    </div>
+                    {strong === 0 && critical === 0 ? (
+                      <p className="text-sm text-muted-foreground">Todos os {scored.length} pilares estão em nível intermediário.</p>
+                    ) : (
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-emerald-50 text-emerald-700 border border-emerald-200/60 shadow-sm">
+                          <CheckCircle2 className="w-3.5 h-3.5" />
+                          {strong} {strong === 1 ? "ponto forte" : "pontos fortes"}
+                        </span>
+                        <span className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-semibold bg-red-50 text-red-700 border border-red-200/60 shadow-sm">
+                          <AlertTriangle className="w-3.5 h-3.5" />
+                          {critical} {critical === 1 ? "ponto crítico" : "pontos críticos"}
+                        </span>
+                        <span className="text-xs text-muted-foreground">identificados em {scored.length} pilares</span>
+                      </div>
+                    )}
                   </div>
                 );
               })()}
@@ -717,7 +706,6 @@ export function DiagnosticReport({ siteUrl, aiEngines, geoScore, siteRead, score
           <PremiumCard>
             <div className="space-y-5">
               <SectionHeader icon={Target} title="Radar Estratégico" subtitle="Os 5 pilares do preparo do texto do seu site para as IAs" />
-              {!leadSubmitted && <p className="text-xs text-muted-foreground">{AUTHORITY_EXPLANATION}</p>}
 
               {(() => {
                 // Quando bloqueado: o pentágono aparece nítido, mas apenas os nomes dos 2
@@ -1555,6 +1543,8 @@ function PreScanUrlModal({ open, onSubmit, check, canSubmit = true }: { open: bo
 
 
 /* ── Main Page ── */
+export const PREVIEW_DOCUMENT_TITLE = "Ivero — Veja como o seu site está preparado para as IAs";
+
 export default function PreviewPage() {
   const [searchParams, setSearchParams] = useSearchParams();
   const siteUrl = searchParams.get("url") || "";
@@ -1586,6 +1576,12 @@ export default function PreviewPage() {
   const [partialFailures, setPartialFailures] = useState(0);
   const [totalModels, setTotalModels] = useState(0);
   const [retryToken, setRetryToken] = useState(0);
+
+  useEffect(() => {
+    const previousTitle = document.title;
+    document.title = PREVIEW_DOCUMENT_TITLE;
+    return () => { document.title = previousTitle; };
+  }, []);
 
 
   // Funnel step 1.5: preview page viewed. Tracks landing on /preview with or
