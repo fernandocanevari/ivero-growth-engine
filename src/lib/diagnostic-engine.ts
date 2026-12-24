@@ -48,8 +48,29 @@ export interface RadarPoint {
   fullMark: number;
 }
 
+export interface DiagnosticSiteRead {
+  status: string;
+  rule: string;
+  rule_version: string;
+  pages: Array<{ url: string; kind: string; words: number }>;
+  home_words: number;
+  total_words: number;
+  content_hash: string;
+  read_at: string;
+  credits_estimated: number;
+  cached: boolean;
+}
+
+export function siteUnreadableMessage(status?: string): string {
+  if (status === "busy") return "O leitor de sites está ocupado agora. Tente de novo em alguns minutos.";
+  if (status === "insufficient") return "Abri o seu site, mas encontrei pouco texto para ler. Se o conteúdo carrega só depois de um clique ou de um login, me conte e a gente resolve junto.";
+  return "Não consegui abrir o endereço do seu site. Confira se ele está certinho em Perfil da marca e tente de novo.";
+}
+
 export interface DiagnosticSuccess {
   ok: true;
+  method?: string | null;
+  siteRead?: DiagnosticSiteRead | null;
   overallScore: number;
   radar: RadarPoint[];
   pillarDetails: ReturnType<typeof buildPillarDetails>;
@@ -62,6 +83,8 @@ export interface DiagnosticSuccess {
 
 export interface DiagnosticFailure {
   ok: false;
+  reason?: "site_unreadable";
+  siteStatus?: string;
   failureSummary: Array<{ model: string; errorMessage: string }>;
 }
 
@@ -192,10 +215,11 @@ export function buildPillarDetails(pillarResults: PillarAnalysis[]) {
  * "diagnostico") e agrega os resultados. Nenhum score é fabricado: sem
  * resposta utilizável retorna `ok: false`.
  */
-export async function runDiagnostic(brandName: string): Promise<DiagnosticResult> {
+export async function runDiagnostic(brandName: string, siteUrl: string): Promise<DiagnosticResult> {
   const body = {
     prompt: `Avalie a marca "${brandName}" com base nas informações públicas disponíveis sobre seu site e presença digital.`,
     brandName,
+    siteUrl,
     mode: "diagnostico",
   };
 
@@ -221,6 +245,10 @@ export async function runDiagnostic(brandName: string): Promise<DiagnosticResult
           { model: "simulate-ai", errorMessage: error?.message || "Sem resposta da análise (timeout ou indisponibilidade)." },
         ],
       };
+    }
+
+    if (data.siteUnreadable === true) {
+      return { ok: false, reason: "site_unreadable", siteStatus: data.siteRead?.status, failureSummary: [] };
     }
 
     if (data.allModelsFailed) {
@@ -316,6 +344,8 @@ export async function runDiagnostic(brandName: string): Promise<DiagnosticResult
 
     return {
       ok: true,
+      method: data.method ?? null,
+      siteRead: data.siteRead ?? null,
       overallScore,
       radar,
       pillarDetails,
@@ -363,6 +393,8 @@ export async function persistDiagnostic(opts: {
       JSON.stringify({
         ownerUserId: userId,
         siteUrl,
+        method: result.method ?? null,
+        site_read: result.siteRead ?? null,
         geoScore: result.overallScore,
         radar: result.radar,
         pillarDetails: result.pillarDetails,
@@ -382,6 +414,8 @@ export async function persistDiagnostic(opts: {
     ...brandWriteFields(scope),
     source,
     site_url: siteUrl,
+    method: result.method ?? null,
+    site_read: result.siteRead ?? null,
     overall_score: result.overallScore,
     status_label: "",
     radar_data: result.radar as never,
@@ -403,6 +437,7 @@ export async function persistDiagnostic(opts: {
           radar: result.radar,
           keywordCloud: result.keywordCloud,
           modelsOk: result.modelsOk,
+          method: result.method ?? null,
         }),
         ...brandWriteFields(scope),
       } as never);
@@ -424,6 +459,7 @@ export function buildAnalysisHistoryRow(opts: {
   radar: Array<{ subject: string; value: number }>;
   keywordCloud?: unknown;
   modelsOk?: string[];
+  method?: string | null;
 }) {
   const radar = (opts.radar ?? []) as RadarPoint[];
   const clarity = pillarScore(radar, "Clareza") ?? 0;
@@ -435,6 +471,7 @@ export function buildAnalysisHistoryRow(opts: {
   return {
     user_id: opts.userId,
     source: opts.source,
+    method: opts.method ?? null,
     overall_score: opts.overallScore,
     clarity_score: clarity,
     authority_score: authority,

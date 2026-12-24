@@ -2,7 +2,7 @@ import { getBrandScope } from "@/lib/brand-scope";
 import { useEffect, useRef, useState } from "react";
 import { motion, AnimatePresence } from "framer-motion";
 import { Loader2, ArrowRight, AlertTriangle } from "lucide-react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import { Button } from "@/components/ui/button";
 import { SearchScan } from "@/components/ui/search-scan";
 import { useOnboardingResponses } from "@/hooks/useOnboardingResponses";
@@ -14,6 +14,7 @@ import {
   runDiagnostic,
   persistDiagnostic,
   extractBrandFromUrl,
+  siteUnreadableMessage,
 } from "@/lib/diagnostic-engine";
 
 const LOADING_MESSAGES = [
@@ -49,6 +50,8 @@ export default function OnboardingDiagnosticoPlaceholderPage() {
   const { data: responses, isLoading } = useOnboardingResponses();
 
   const [phase, setPhase] = useState<"loading" | "done" | "error">("loading");
+  const [siteError, setSiteError] = useState<string | null>(null);
+  const [retry, setRetry] = useState(0);
   const [msgIndex, setMsgIndex] = useState(0);
   // Só o que a tela mostra — permite adotar snapshots já salvos sem
   // reconstruir o objeto completo do motor de diagnóstico.
@@ -110,17 +113,19 @@ export default function OnboardingDiagnosticoPlaceholderPage() {
 
 
       if (!brandName) {
+        setSiteError(siteUnreadableMessage("no_url"));
         setPhase("error");
         return;
       }
 
       const started = Date.now();
-      const diag = await runDiagnostic(brandName);
+      const diag = await runDiagnostic(brandName, siteUrl);
       // Gate mínimo de loading para a leitura das frases não ser atropelada.
       const elapsed = Date.now() - started;
       if (elapsed < 4500) await new Promise((r) => setTimeout(r, 4500 - elapsed));
 
-      if (!diag.ok) {
+      if (diag.ok === false) {
+        if (diag.reason === "site_unreadable") setSiteError(siteUnreadableMessage(diag.siteStatus));
         setPhase("error");
         return;
       }
@@ -136,7 +141,7 @@ export default function OnboardingDiagnosticoPlaceholderPage() {
       setResult(diag);
       setPhase("done");
     })();
-  }, [isLoading, responses]);
+  }, [isLoading, responses, retry]);
 
   if (isLoading || !responses) {
     return (
@@ -186,9 +191,10 @@ export default function OnboardingDiagnosticoPlaceholderPage() {
             Não foi possível concluir a análise agora
           </p>
           <p className="text-muted-foreground">
-            Os modelos de IA estão com instabilidade temporária. Você já pode entrar no
-            seu painel — o diagnóstico pode ser rodado novamente a qualquer momento.
+            {siteError ?? "Os modelos de IA estão com instabilidade temporária. Você já pode entrar no seu painel — o diagnóstico pode ser rodado novamente a qualquer momento."}
           </p>
+          {siteError && <><Link to="/dashboard/configuracoes" className="block text-primary underline">Corrigir endereço do site</Link>
+            <Button onClick={() => { didRun.current = false; setSiteError(null); setPhase("loading"); setMsgIndex(0); setRetry((value) => value + 1); }}>Tentar novamente</Button></>}
           <Button
             size="lg"
             onClick={() => navigate(homeRef.current)}

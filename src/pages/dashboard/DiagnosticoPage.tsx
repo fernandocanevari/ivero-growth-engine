@@ -11,7 +11,7 @@ import { Badge } from "@/components/ui/badge";
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from "@/components/ui/tooltip";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
-import { runDiagnostic, persistDiagnostic, extractBrandFromUrl } from "@/lib/diagnostic-engine";
+import { runDiagnostic, persistDiagnostic, extractBrandFromUrl, siteUnreadableMessage } from "@/lib/diagnostic-engine";
 import { useAuditReports } from "@/hooks/useAuditReports";
 import { readSessionSnapshot } from "@/lib/existing-diagnostic";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
@@ -228,9 +228,9 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
         return;
       }
 
-      const diag = await runDiagnostic(brandName);
-      if (!diag.ok) {
-        toast.error("As IAs não responderam agora. Tente novamente em alguns minutos.");
+      const diag = await runDiagnostic(brandName, siteUrl);
+      if (diag.ok === false) {
+        toast.error(diag.reason === "site_unreadable" ? siteUnreadableMessage(diag.siteStatus) : "As IAs não responderam agora. Tente novamente em alguns minutos.");
         return;
       }
 

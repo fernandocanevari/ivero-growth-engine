@@ -10,12 +10,12 @@ for (const token of [undefined, "", "invalid"]) Deno.test(`P172 missing/invalid 
 Deno.test("P172 valid token precedes IP, ceiling and AI", async () => {
   const r = await run(source,"diagnostico","",diagnosticText,false,{anonymous:true,captchaSecret:true,captchaToken:"valid",captchaValid:true});
   assertEquals(r.status,200); assertEquals(r.rpcCalls.map(v=>v.name),["siteverify","check_and_increment_rate_limit","reserve_anonymous_diagnostic","finish_anonymous_diagnostic"]);
-  assertEquals(r.requests.length,3); assertEquals(r.rpcCalls.at(-1)?.args.p_success,true);
+  assertEquals(r.requests.length,2); assertEquals(r.rpcCalls.at(-1)?.args.p_success,true);
   assert(source.indexOf("const reservation = await reserveAnonymousDiagnostic") < source.indexOf("const usageByEngine: Record"));
 });
 Deno.test("P172 secret absent skips siteverify, preserving provider payloads", async () => {
   const r=await run(source,"diagnostico","",diagnosticText,false,{anonymous:true});
-  assertEquals(r.status,200); assertEquals(r.requests.length,3); assert(!r.rpcCalls.some(v=>v.name==="siteverify"));
+  assertEquals(r.status,200); assertEquals(r.requests.length,2); assert(!r.rpcCalls.some(v=>v.name==="siteverify"));
 });
 Deno.test("P172 logged users skip every public check even with secret", async () => {
   const a=await run(source,"diagnostico","",diagnosticText,false,{captchaSecret:true});

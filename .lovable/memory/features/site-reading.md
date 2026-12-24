@@ -2,8 +2,16 @@
 
 - Product decision (2026-12-22): the Diagnostico will evaluate the text of the
   brand's own site instead of asking models about a brand name alone.
-- P186-a adds only the unused shared reader. P186-b will wire it into the
-  Diagnostico; onboarding keeps its own private scraper until then.
+- P186-b2 wires the shared reader into production Diagnostico only; the private
+  onboarding scraper remains unchanged. Unreadable sites produce no scores or history.
+- Diagnostico uses site-text-v1, ChatGPT gpt-6-luna, Gemini without search and
+  configured Claude; Google Modo IA is excluded. The candidate prompt is copied
+  from the protected temporary harness with a drift test.
+- Diagnostico deadlines: 40 seconds for reading and 45 seconds per parallel model;
+  85 seconds plus authentication/database time. Simulator remains unchanged.
+- Diagnostico ignores extractCloud and always returns keyword_cloud: [].
+- New diagnostics persist method and the site-read summary; old/legacy snapshots
+  retain null metadata, including signup adoption.
 - Reading rule `home-first-v1`: always read the home page. Read internal pages
   only when the home has fewer than `HOME_THIN_WORDS = 300` useful words. Then
   read at most `MAX_INTERNAL_PAGES = 2`, prioritized as about/institutional,

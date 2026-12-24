@@ -2,23 +2,28 @@ import { CAPTCHA_MESSAGE, DAILY_CAP_MESSAGE, verifyAnonymousCaptcha, reserveAnon
 import ts from 'npm:typescript@5.8.3';
 import { z } from 'https://esm.sh/zod@3.23.8';
 import { ALL_ENGINE_IDS, chargeSimulationResults, diagnosticEngines, estimatedCostUsd, extractTokenUsage, simulatorEngines } from './quota.ts';
+import { SITE_EVALUATION_SYSTEM_PROMPT, buildSiteUserMessage } from "../_shared/site-evaluation.ts";
+import type { SiteReadResult, readSite } from "../_shared/site-reader.ts";
 export const brandName = 'Vonder';
 export const prompt = 'Quais lojas você recomenda para comprar ferramentas?';
 export const geoContext = 'Marca com atuação regional: São Paulo/SP, região "Sudeste".';
-export const diagnosticText = JSON.stringify({ clareza: { score: 73.6, justificativa: 'Clara', criterios: [{ nome: 'Proposta', score: 80.3, peso: 40, justificativa: 'Objetiva' }] } });
-export interface RunOptions { anonymous?: boolean; plano?: string | null; admin?: boolean; remaining?: number; engines?: string[]; captchaSecret?: boolean; captchaToken?: string; captchaValid?: boolean; dailyAllowed?: boolean; ipAllowed?: boolean; providerFails?: boolean; }
+export const diagnosticText = JSON.stringify(Object.fromEntries(['clareza','autoridade','posicionamento','conversao','relevancia'].map(key => [key, { score:73.6, justificativa:'Clara', criterios:Array.from({length:3},()=>({nome:'Proposta',score:80.3,peso:40,justificativa:'Objetiva'})) }])));
+export interface RunOptions { anonymous?: boolean; plano?: string | null; admin?: boolean; remaining?: number; engines?: string[]; captchaSecret?: boolean; captchaToken?: string; captchaValid?: boolean; dailyAllowed?: boolean; ipAllowed?: boolean; providerFails?: boolean; siteStatus?: string; siteUrl?: string; missingReaderKey?: boolean; readSiteImpl?: typeof readSite; fetchImpl?: typeof fetch; }
 export async function run(source: string, mode: string, geo = geoContext, text = 'A vOnDeR é uma opção.', extractCloud = false, options: RunOptions = {}) {
+  let siteCalls = 0;
   const requests: string[] = [];
   const urls: string[] = [];
   const rpcCalls: Array<{ name: string; args: any }> = [];
   const usageInserts: any[] = [];
-  const keys: Record<string,string> = {key_Open_IA:'mock', Key_gemini:'mock', Key_antropic_claude:'mock', SUPABASE_URL:'https://database.invalid', SUPABASE_ANON_KEY:'mock', SUPABASE_SERVICE_ROLE_KEY:'mock', LOVABLE_API_KEY:'mock'};
+  const keys: Record<string,string> = {key_Open_IA:'mock', Key_gemini:'mock', Key_antropic_claude:'mock', SUPABASE_URL:'https://database.invalid', SUPABASE_ANON_KEY:'mock', SUPABASE_SERVICE_ROLE_KEY:'mock', LOVABLE_API_KEY:'mock', FIRECRAWL_API_KEY:'mock'};
+  if (options.missingReaderKey) delete keys.FIRECRAWL_API_KEY;
   if (options.captchaSecret) keys.TURNSTILE_SECRET_KEY = "test-only";
   const plano = options.plano === undefined ? 'autoridade' : options.plano;
   const allowedByPlan: Record<string,string[]> = {presenca:['ChatGPT','Gemini'],influencia:['ChatGPT','Gemini','Claude'],autoridade:['ChatGPT','Gemini','Claude','Google Modo IA']};
   let handler: (req: Request) => Promise<Response>;
   const js = ts.transpileModule(source.replace(/^import .*;\n/gm, ''), {compilerOptions: {target: ts.ScriptTarget.ES2022, module: ts.ModuleKind.None}}).outputText;
   const fetchMock = (url: string, init: RequestInit) => {
+    if (options.fetchImpl && !url.includes('siteverify')) return options.fetchImpl(url,init);
     if (url.includes("siteverify")) { rpcCalls.push({ name: "siteverify", args: {} }); return Promise.resolve(Response.json({success:options.captchaValid === true})); }
     urls.push(url); requests.push(String(init.body));
     if (options.providerFails) return Promise.resolve(Response.json({error:{message:"mock provider failure"}}, {status:500}));
@@ -65,13 +70,21 @@ export async function run(source: string, mode: string, geo = geoContext, text =
     };
     return {auth:{getUser:() => Promise.resolve(signedIn ? {data:{user:{id:'user-1'}},error:null} : {data:{user:null},error:{message:'anonymous'}})},rpc,from};
   };
-  new Function('serve','createClient','Deno','fetch','z','ALL_ENGINE_IDS','chargeSimulationResults','diagnosticEngines','estimatedCostUsd','extractTokenUsage','simulatorEngines','CAPTCHA_MESSAGE','DAILY_CAP_MESSAGE','verifyAnonymousCaptcha','reserveAnonymousDiagnostic','finishAnonymousDiagnostic',js)(
-    (h: typeof handler)=>{handler=h;},createClientMock,{env:{get:(key:string)=>keys[key]}},fetchMock,z,
+  const readSiteMock: typeof readSite = async (url, opts) => {
+    siteCalls++;
+    if (options.readSiteImpl) return options.readSiteImpl(url, opts);
+    return {status:options.siteStatus ?? 'ok',rule:'home_plus_internal',rule_version:'home-first-v1',
+      pages:[{url:'https://example.test/',kind:'home',words:300,markdown:'Home page text without a brand name.'},
+        {url:'https://example.test/about',kind:'internal',words:20,markdown:'Internal page evidence.'}],
+      home_words:300,total_words:320,content_hash:'fixture',read_at:'2026-12-24T00:00:00Z',credits_estimated:2,cached:false} as SiteReadResult;
+  };
+  new Function('readSite','SITE_EVALUATION_SYSTEM_PROMPT','buildSiteUserMessage','serve','createClient','Deno','fetch','z','ALL_ENGINE_IDS','chargeSimulationResults','diagnosticEngines','estimatedCostUsd','extractTokenUsage','simulatorEngines','CAPTCHA_MESSAGE','DAILY_CAP_MESSAGE','verifyAnonymousCaptcha','reserveAnonymousDiagnostic','finishAnonymousDiagnostic',js)(
+    readSiteMock,SITE_EVALUATION_SYSTEM_PROMPT,buildSiteUserMessage,(h: typeof handler)=>{handler=h;},createClientMock,{env:{get:(key:string)=>keys[key]}},fetchMock,z,
     ALL_ENGINE_IDS,chargeSimulationResults,diagnosticEngines,estimatedCostUsd,extractTokenUsage,simulatorEngines,
     CAPTCHA_MESSAGE,DAILY_CAP_MESSAGE,(logged:boolean,token:unknown,secret:string|undefined)=>verifyAnonymousCaptcha(logged,token,secret,fetchMock as typeof fetch,()=>{}),reserveAnonymousDiagnostic,finishAnonymousDiagnostic,
   );
-  const response = await handler!(new Request('https://function.invalid',{method:'POST',headers:options?.anonymous ? {} : {Authorization:'Bearer user-token'},body:JSON.stringify({prompt,brandName,mode,geoContext:geo,extractCloud,engines:options.engines,turnstileToken:options.captchaToken})}));
-  return {requests,urls,rpcCalls,usageInserts,status:response.status,data:await response.json()};
+  const response = await handler!(new Request('https://function.invalid',{method:'POST',headers:options?.anonymous ? {} : {Authorization:'Bearer user-token'},body:JSON.stringify({prompt,brandName,siteUrl:options.siteUrl ?? 'https://example.test/',mode,geoContext:geo,extractCloud,engines:options.engines,turnstileToken:options.captchaToken})}));
+  return {requests,urls,rpcCalls,usageInserts,siteCalls,status:response.status,data:await response.json()};
 }
 export async function hash(value:string) { return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(value)))).map(v=>v.toString(16).padStart(2,'0')).join(''); }
 
@@ -131,38 +144,33 @@ for (const mode of ["simulator"]) {
     }
   });
 }
-// SHA-256 fingerprints captured BEFORE editing, using the same mocked requests.
-const diagnosticHashes = {
-  noGeo: ["571e5260a53bd61eaecc382b9097a3987a23147746a68dda43840cdb3b50e866","01d679d1fba2968667979bd24fafed5dadc4e303de3c2dab734f54a87e91a1db","55d4a088d2013ade8afff7985d66dbb9e749f0fc54d388ac537f723dbc14ab73","6d1da4d31e74d97052d844588a4144981adc6dcbfc38258f092067c3e598e405","971c4f9b29f4f21617193d4c7e18bd90cc67c6b0c07ecda8f5891f2b76dc7426"],
-  geo: ["62fa6382364877ec23244b30c29815acd114cc50d5d1f359ebf47af9105c918a","e680370328df40710f46244f0d0f7183114687b5c536c9aacfcb2337de79dcd0","54edce20d89572c318db7015ef6efd509742041c6897c169f59c0f12c913e2aa","327bb4d36a3745ec8fc25b35c9d2b8a04e6dd324134af6c6d391f98ab38245b7","971c4f9b29f4f21617193d4c7e18bd90cc67c6b0c07ecda8f5891f2b76dc7426"],
-};
 for (const geo of ["", geoContext]) {
-  Deno.test(`P164 diagnostico: byte-identical provider and keyword-cloud requests (${geo ? "geo" : "no geo"})`, async () => {
+  Deno.test(`P186-b2 diagnostico: site messages, no search/cloud (${geo ? "geo" : "no geo"})`, async () => {
     const r = await run(source, "diagnostico", geo, diagnosticText, true);
-    assertEquals(await Promise.all(r.requests.map(hash)), geo ? diagnosticHashes.geo : diagnosticHashes.noGeo);
-    assertEquals(r.urls.length, 5);
-    assert(r.urls[4].includes("ai.gateway"));
-    for (const row of r.data.results) {
-      assertEquals(row.pillars.clareza, {score:74,justificativa:"Clara",criterios:[{nome:"Proposta",score:80,peso:40,justificativa:"Objetiva"}]});
-      for (const key of ["autoridade","posicionamento","conversao","relevancia"]) assertEquals(row.pillars[key], {score:0,justificativa:"",criterios:[]});
-    }
+    assertEquals(r.requests.length, 3);
+    assertEquals(r.siteCalls, 1);
+    assertEquals(r.data.method, "site-text-v1");
     assertEquals(r.data.keyword_cloud, []);
+    assert(!r.urls.some(url => url.includes("ai.gateway")));
+    for (const request of r.requests) {
+      assert(!request.includes(brandName));
+      assert(request.includes("Home page text without a brand name."));
+      assert(request.includes("Internal page evidence."));
+    }
+    assertEquals(r.data.results.map((row: any) => row.modelVersion), ["gpt-6-luna", "gemini-2.5-flash-lite", "claude-haiku-4-5-20251001"]);
   });
 }
-Deno.test("P164 diagnostic prompt, normalization, keyword extraction and rate-limit source bytes unchanged", async () => {
+Deno.test("P186-b2 keyword helper and rate-limit bytes remain unchanged", async () => {
   for (const [start,end,expected] of [
-    ["const DIAGNOSTICO_SYSTEM_PROMPT","async function callModel","3b1bff2c362b8a4a67b905ab45f1123fb4e45df2725e961684862d8820d090b5"],
-    ["    if (isDiagnostico) {\n      const parsed","    const mentionsBrand","8a6221aaa8482b7d3a5a76e31c5e651f2f621ffd9b63832c7f9e97fc8faed91d"],
     ["async function extractKeywordCloud","serve(async","759bad447f5509d73a5f8cfcc16cca9cec108c07cff32948e362b2b806b89cdd"],
     ["// Per-IP rate limit","interface ModelConfig","dcfbf99ff26106161bdbe8cfd2085ec729c884c443eaeb91cdf4eb4d4778629f"],
   ]) assertEquals(await hash(source.slice(source.indexOf(start),source.indexOf(end))),expected);
 });
-
-Deno.test("P170 anonymous diagnostico: three engines and Claude is never called", async () => {
+Deno.test("P186-b2 anonymous diagnostic: only ChatGPT and Gemini", async () => {
   const r = await run(source, "diagnostico", geoContext, diagnosticText, false, {anonymous:true,engines:["Claude"]});
   assertEquals(r.status, 200);
-  assertEquals(r.requests.length, 3);
-  assertEquals(r.data.results.map((v:any) => v.model), ["ChatGPT","Gemini","Google Modo IA"]);
+  assertEquals(r.requests.length, 2);
+  assertEquals(r.data.results.map((v:any) => v.model), ["ChatGPT","Gemini"]);
   assertEquals(r.data.quota, undefined);
 });
 
@@ -234,6 +242,6 @@ Deno.test("P170-e trial simulator: null plan blocks before reservation and provi
 Deno.test("P170-e trial diagnostico: null simulator plan does not block logged diagnostics", async () => {
   const r = await run(source, "diagnostico", geoContext, diagnosticText, false, {plano:null});
   assertEquals(r.status, 200);
-  assertEquals(r.requests.length, 4);
+  assertEquals(r.requests.length, 3);
   assertEquals(r.rpcCalls.filter((call) => call.name === "get_simulation_quota" || call.name === "reserve_simulation_quota").length, 0);
 });

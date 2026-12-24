@@ -53,8 +53,8 @@ Deno.test("P170 engines: admin bypasses the plan list but not configured keys", 
 });
 
 Deno.test("P170 engines: anonymous diagnostics never include Claude, even when requested", () => {
-  assertEquals(diagnosticEngines(configured, false, ["Claude"]), ["ChatGPT", "Gemini", "Google Modo IA"]);
-  assertEquals(diagnosticEngines(configured, false), ["ChatGPT", "Gemini", "Google Modo IA"]);
+  assertEquals(diagnosticEngines(configured, false, ["Claude"]), ["ChatGPT", "Gemini"]);
+  assertEquals(diagnosticEngines(configured, false), ["ChatGPT", "Gemini"]);
 });
 
 Deno.test("P170 engines: each plan uses its exact engine list", () => {
@@ -100,4 +100,10 @@ Deno.test("P170 usage: provider token shapes and rough costs are extracted", () 
   assertEquals(extractTokenUsage("Claude", { usage: { input_tokens: 6, output_tokens: 2 } }), { inputTokens: 6, outputTokens: 2 });
   assertEquals(estimatedCostUsd("ChatGPT", true), 0.0004);
   assertEquals(estimatedCostUsd("ChatGPT", false), null);
+});
+
+Deno.test("P186-b2 logged/requested diagnostic drops search but preserves configured engines", () => {
+  assertEquals(diagnosticEngines(configured,true),["ChatGPT","Gemini","Claude"]);
+  assertEquals(diagnosticEngines(configured,true,["Google Modo IA","Gemini"]),["Gemini"]);
+  assertEquals(diagnosticEngines(["ChatGPT"],true),["ChatGPT"]);
 });

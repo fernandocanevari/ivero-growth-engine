@@ -252,6 +252,7 @@ export type Database = {
           experience_score: number
           id: string
           keyword_cloud: NonNullable<Json>
+          method: string | null
           models_ok: NonNullable<Json>
           overall_score: number
           perception_snapshot: NonNullable<Json>
@@ -269,6 +270,7 @@ export type Database = {
           experience_score?: number
           id?: string
           keyword_cloud?: NonNullable<Json>
+          method?: string | null
           models_ok?: NonNullable<Json>
           overall_score?: number
           perception_snapshot?: NonNullable<Json>
@@ -285,6 +287,7 @@ export type Database = {
           experience_score?: number
           id?: string
           keyword_cloud?: NonNullable<Json>
+          method?: string | null
           models_ok?: NonNullable<Json>
           overall_score?: number
           perception_snapshot?: NonNullable<Json>
@@ -489,9 +492,11 @@ export type Database = {
           created_at: string
           id: string
           keyword_cloud: NonNullable<Json>
+          method: string | null
           overall_score: number
           pillar_details: NonNullable<Json>
           radar_data: NonNullable<Json>
+          site_read: Json | null
           site_url: string
           source: string
           status_label: string
@@ -504,9 +509,11 @@ export type Database = {
           created_at?: string
           id?: string
           keyword_cloud?: NonNullable<Json>
+          method?: string | null
           overall_score?: number
           pillar_details?: NonNullable<Json>
           radar_data?: NonNullable<Json>
+          site_read?: Json | null
           site_url?: string
           source?: string
           status_label?: string
@@ -518,9 +525,11 @@ export type Database = {
           created_at?: string
           id?: string
           keyword_cloud?: NonNullable<Json>
+          method?: string | null
           overall_score?: number
           pillar_details?: NonNullable<Json>
           radar_data?: NonNullable<Json>
+          site_read?: Json | null
           site_url?: string
           source?: string
           status_label?: string

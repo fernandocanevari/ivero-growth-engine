@@ -24,3 +24,5 @@
 - [ ] P177-t: Fernando runs the confirmed comparison; delete the temporary harness after the P177-b decision.
 
 - [x] P186-b1: temporary admin comparison now evaluates fixed-site text; additive migration, typed/mocked tests, regression and preservation checks. Paid comparison not run; cleanup still waits for the owner’s P177-b decision.
+
+- [x] P186-b2: production diagnostic site text, isolated 40s/45s deadlines/Luna, empty cloud, metadata/signup adoption; 1,010 Deno + 1 ignored live test, 1,261 Vitest, protected diff and mocked browser checks; only simulate-ai deployed, no real provider call.

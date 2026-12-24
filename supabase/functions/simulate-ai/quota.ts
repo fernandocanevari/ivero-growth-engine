@@ -39,9 +39,10 @@ export function diagnosticEngines(
   logged: boolean,
   requested?: unknown,
 ): string[] {
-  if (!logged) return intersectEngines(configured, ANONYMOUS_ENGINE_IDS);
-  if (!Array.isArray(requested)) return [...configured];
-  return intersectEngines(configured, requested.filter((value): value is string => typeof value === "string"));
+  const diagnosticConfigured = configured.filter((engine) => engine !== "Google Modo IA");
+  if (!logged) return intersectEngines(diagnosticConfigured, ANONYMOUS_ENGINE_IDS);
+  if (!Array.isArray(requested)) return [...diagnosticConfigured];
+  return intersectEngines(diagnosticConfigured, requested.filter((value): value is string => typeof value === "string"));
 }
 
 export function simulatorEngines(

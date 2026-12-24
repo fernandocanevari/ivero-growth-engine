@@ -1,3 +1,4 @@
+import { siteUnreadableMessage } from "@/lib/diagnostic-engine";
 import { TurnstileCheck } from "@/components/TurnstileCheck";
 import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
 import { publicDiagnosticIssue, type PublicDiagnosticIssue } from "@/lib/turnstile";
@@ -6,7 +7,7 @@ import { createPortal } from "react-dom";
 import { supabase } from "@/integrations/supabase/client";
 import { startBrandPrefetch } from "@/lib/brand-prefetch";
 import { SearchScan } from "@/components/ui/search-scan";
-import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 import { motion, AnimatePresence, useInView } from "framer-motion";
 import { z } from "zod";
 import { toast } from "@/hooks/use-toast";
@@ -1744,6 +1745,7 @@ export default function PreviewPage() {
     { subject: "Relevância", value: 0, fullMark: 100 },
   ]);
   const [dynamicPillarDetails, setDynamicPillarDetails] = useState<any[]>([]);
+  const [siteError, setSiteError] = useState<string | null>(null);
   const [allModelsFailed, setAllModelsFailed] = useState(false);
   const [failureSummary, setFailureSummary] = useState<Array<{ model: string; errorMessage: string }>>([]);
   const [partialFailures, setPartialFailures] = useState(0);
@@ -1806,6 +1808,7 @@ export default function PreviewPage() {
       const body = {
         prompt: `Avalie a marca "${brandName}" com base nas informações públicas disponíveis sobre seu site e presença digital.`,
         brandName,
+        siteUrl,
         mode: "diagnostico",
         ...(bot.isLoggedIn ? {} : { turnstileToken: permit.token }),
       };
@@ -1835,6 +1838,13 @@ export default function PreviewPage() {
           setFailureSummary([
             { model: "simulate-ai", errorMessage: error?.message || "Sem resposta da análise (timeout ou indisponibilidade)." },
           ]);
+          return;
+        }
+
+        if (data.siteUnreadable === true) {
+          totalFailure = true;
+          setSiteError(siteUnreadableMessage(data.siteRead?.status));
+          setFailureSummary([]);
           return;
         }
 
@@ -1953,6 +1963,8 @@ export default function PreviewPage() {
             "ivero:lastDiagnostic",
             JSON.stringify({
               siteUrl,
+              method: data.method ?? null,
+              site_read: data.siteRead ?? null,
               geoScore: totalScore,
               radar,
               pillarDetails: details,
@@ -1974,6 +1986,8 @@ export default function PreviewPage() {
               user_id: user.id,
               source: "preview",
               site_url: siteUrl,
+              method: data.method ?? null,
+              site_read: data.siteRead ?? null,
               overall_score: totalScore,
               status_label: "",
               radar_data: radar,
@@ -2067,8 +2081,9 @@ export default function PreviewPage() {
             Não foi possível concluir a análise agora
           </h1>
           <p className="text-base text-gray-600 leading-relaxed">
-            Estamos com instabilidade temporária nos provedores de IA. Nenhum modelo conseguiu responder no momento. Tente novamente em alguns minutos.
+            {siteError ?? "Estamos com instabilidade temporária nos provedores de IA. Nenhum modelo conseguiu responder no momento. Tente novamente em alguns minutos."}
           </p>
+          {siteError && <Link to="/dashboard/configuracoes" className="block text-primary underline">Corrigir endereço do site</Link>}
           {failureSummary.length > 0 && (
             <details className="text-left text-xs text-gray-500 bg-gray-50 border border-gray-200 rounded-lg p-3">
               <summary className="cursor-pointer font-medium text-gray-700">Detalhes técnicos ({failureSummary.length} modelos)</summary>
@@ -2083,6 +2098,7 @@ export default function PreviewPage() {
             <Button
               onClick={() => {
                 if (!bot.isLoggedIn) { bot.reset(); setPermit(null); }
+                setSiteError(null);
                 setAllModelsFailed(false);
                 setFailureSummary([]);
                 setLoading(true);

@@ -94,6 +94,8 @@ export async function adoptPreviewSnapshot(userId: string): Promise<AdoptResult>
     ...brandWriteFields(scope),
     source: "preview",
     site_url: (payload.siteUrl as string) ?? "",
+    method: (payload.method as string | null) ?? null,
+    site_read: payload.site_read ?? null,
     overall_score: payload.geoScore as number,
     status_label: "",
     radar_data: payload.radar ?? [],
@@ -145,6 +147,7 @@ async function mirrorAdoptedSnapshotToHistory(
         ...buildAnalysisHistoryRow({
         userId,
         source: "preview",
+        method: (payload.method as string | null) ?? null,
         overallScore: payload.geoScore as number,
         radar,
         keywordCloud: payload.keyword_cloud,

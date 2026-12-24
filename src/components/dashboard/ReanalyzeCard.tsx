@@ -8,7 +8,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/integrations/supabase/client";
 import { useBrandSettings } from "@/hooks/useBrandSettings";
 import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
-import { runDiagnostic, persistDiagnostic, extractBrandFromUrl } from "@/lib/diagnostic-engine";
+import { runDiagnostic, persistDiagnostic, extractBrandFromUrl, siteUnreadableMessage } from "@/lib/diagnostic-engine";
 
 /**
  * Cartão de re-análise ("Realizar nova análise").
@@ -41,9 +41,9 @@ export function ReanalyzeCard() {
         return;
       }
 
-      const diag = await runDiagnostic(brandName);
-      if (!diag.ok) {
-        toast.error("As IAs não responderam agora. Tente novamente em alguns minutos.");
+      const diag = await runDiagnostic(brandName, siteUrl);
+      if (diag.ok === false) {
+        toast.error(diag.reason === "site_unreadable" ? siteUnreadableMessage(diag.siteStatus) : "As IAs não responderam agora. Tente novamente em alguns minutos.");
         return;
       }
 

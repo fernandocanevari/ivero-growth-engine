@@ -5,11 +5,15 @@ import { ALL_ENGINE_IDS, chargeSimulationResults, diagnosticEngines, estimatedCo
 
 import { CAPTCHA_MESSAGE, DAILY_CAP_MESSAGE, verifyAnonymousCaptcha, reserveAnonymousDiagnostic, finishAnonymousDiagnostic } from "./anonymous-protection.ts";
 
+import { readSite, type SiteReadResult } from "../_shared/site-reader.ts";
+import { SITE_EVALUATION_SYSTEM_PROMPT, buildSiteUserMessage } from "../_shared/site-evaluation.ts";
+
 const LOGGED_CONSULTAS_PER_HOUR = 10;
 const RESERVATION_ERROR = "__reserved__";
 const requestSchema = z.object({
   prompt: z.string().min(1),
   brandName: z.string().min(1),
+  siteUrl: z.string().max(300).optional(),
   mode: z.string(),
   geoContext: z.string().optional(),
   extractCloud: z.boolean().optional(),
@@ -233,13 +237,67 @@ function emptyPillars() {
   };
 }
 
+const SITE_READ_DEADLINE_MS = 40_000;
+const DIAGNOSTIC_MODEL_DEADLINE_MS = 45_000;
+
+async function withDiagnosticDeadline<T>(milliseconds: number, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const controller = new AbortController();
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const expired = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      controller.abort();
+      reject(new Error("diagnostic_deadline"));
+    }, milliseconds);
+  });
+  try { return await Promise.race([work(controller.signal), expired]); }
+  finally { clearTimeout(timer); }
+}
+
+function unreadSite(status: string) {
+  return { status, rule: "home_only", rule_version: "home-first-v1", pages: [], home_words: 0,
+    total_words: 0, content_hash: "", read_at: new Date().toISOString(), credits_estimated: 0, cached: false };
+}
+
+function siteSummary(site: SiteReadResult | ReturnType<typeof unreadSite>) {
+  return { ...site, pages: site.pages.map(({ url, kind, words }) => ({ url, kind, words })) };
+}
+
+async function diagnosticSiteRead(url: string, firecrawlKey: string, database: any) {
+  try {
+    return await withDiagnosticDeadline(SITE_READ_DEADLINE_MS, (signal) => readSite(url, {
+      firecrawlKey, database,
+      fetch: (input, init) => {
+        if (signal.aborted) return Promise.reject(new Error("diagnostic_deadline"));
+        return fetch(input, { ...init, signal: init?.signal ? AbortSignal.any([signal, init.signal]) : signal });
+      },
+    }));
+  } catch { return unreadSite("busy"); }
+}
+
 async function callModel(
+  config: ModelConfig, userPrompt: string, systemPrompt: string, brandName: string, mode: string,
+  onUsage?: (usage: TokenUsage) => void,
+): Promise<any> {
+  if (mode !== "diagnostico") return callModelRequest(config, userPrompt, systemPrompt, brandName, mode, onUsage);
+  const diagnosticConfig = config.name === "ChatGPT" ? { ...config, model: "gpt-6-luna" } : config;
+  try {
+    const result = await withDiagnosticDeadline(DIAGNOSTIC_MODEL_DEADLINE_MS, (signal) =>
+      callModelRequest(diagnosticConfig, userPrompt, systemPrompt, brandName, mode, onUsage, signal));
+    return { ...result, modelVersion: diagnosticConfig.model };
+  } catch {
+    return { model: config.name, modelVersion: diagnosticConfig.model, error: true,
+      errorMessage: "Esta IA demorou para responder. Tente novamente em alguns minutos.", pillars: emptyPillars() };
+  }
+}
+
+async function callModelRequest(
   config: ModelConfig,
   userPrompt: string,
   systemPrompt: string,
   brandName: string,
   mode: string,
   onUsage?: (usage: TokenUsage) => void,
+  signal?: AbortSignal,
 ): Promise<any> {
   const isDiagnostico = mode === "diagnostico";
   const maxTokens = isDiagnostico ? 2500 : 600;
@@ -272,9 +330,9 @@ async function callModel(
           { role: "system", content: systemPrompt },
           { role: "user", content: userPrompt },
         ],
-        max_tokens: isDiagnostico ? 2000 : 600,
-        temperature: 0,
-        seed: 42,
+        ...(isDiagnostico
+          ? { max_completion_tokens: 4000, reasoning_effort: "low" }
+          : { max_tokens: 600, temperature: 0, seed: 42 }),
       };
 
     } else if (config.name === "Claude") {
@@ -305,6 +363,7 @@ async function callModel(
       method: "POST",
       headers: config.getHeaders(),
       body: JSON.stringify(body),
+      ...(isDiagnostico ? { signal } : {}),
     });
 
     if (!response.ok) {
@@ -348,12 +407,14 @@ async function callModel(
 
     if (isDiagnostico) {
       const parsed = extractJsonFromContent(content);
-      if (!parsed) {
+      if (!parsed || !["clareza", "autoridade", "posicionamento", "conversao", "relevancia"].every((key) =>
+        typeof parsed[key]?.score === "number" && Number.isFinite(parsed[key].score) &&
+        Array.isArray(parsed[key]?.criterios) && parsed[key].criterios.length === 3)) {
         console.error(`${config.name} JSON parse failed. Content:`, content?.slice(0, 500));
         return {
           model: config.name,
           error: true,
-          errorMessage: "Resposta inválida",
+          errorMessage: "Esta IA não trouxe uma avaliação completa do texto lido. Tente novamente.",
           pillars: emptyPillars(),
         };
       }
@@ -732,9 +793,9 @@ serve(async (req) => {
       ? `\n\nContexto da marca: ${geoContext} Avalie/responda considerando esse recorte de atuação — relevância, exemplos e cobertura semântica devem ser ponderados para esse público.`
       : "";
 
-    const systemPrompt =
+    let systemPrompt =
       mode === "diagnostico"
-        ? `${DIAGNOSTICO_SYSTEM_PROMPT}\n\nMarca a ser avaliada: "${brandName}".${geoBlock}`
+        ? `${SITE_EVALUATION_SYSTEM_PROMPT}${geoBlock}`
         // Brand coverage is not the user's location; omit it outside diagnostics.
         : "You are a helpful assistant answering a regular user in Brazilian Portuguese. Answer the question naturally and objectively, recommending the options you consider best. Keep the answer under about 120 words.";
 
@@ -745,9 +806,36 @@ serve(async (req) => {
       anonymousReservation = reservation.id;
     }
 
+    let evaluationPrompt = prompt;
+    let siteRead: ReturnType<typeof siteSummary> | undefined;
+    if (mode === "diagnostico") {
+      const siteUrl = body.siteUrl?.trim() ?? "";
+      const firecrawlKey = Deno.env.get("FIRECRAWL_API_KEY");
+      if (siteUrl && !firecrawlKey) {
+        if (anonymousReservation) {
+          await finishAnonymousDiagnostic(auth.service, anonymousReservation, false);
+          anonymousReservation = undefined;
+        }
+        return jsonError(503, "reader_not_configured", "Não consegui iniciar a leitura do site agora. Tente novamente mais tarde.");
+      }
+      const site = siteUrl ? await diagnosticSiteRead(siteUrl, firecrawlKey!, auth.service) : unreadSite("no_url");
+      siteRead = siteSummary(site);
+      if (site.status !== "ok") {
+        if (anonymousReservation) {
+          await finishAnonymousDiagnostic(auth.service, anonymousReservation, false);
+          anonymousReservation = undefined;
+        }
+        return new Response(JSON.stringify({ results: [], keyword_cloud: [], allModelsFailed: false,
+          errorSummary: [], siteUnreadable: true, siteRead }),
+          { headers: { ...corsHeaders, "Content-Type": "application/json" } });
+      }
+      const normalized = new URL(/^https?:\/\//i.test(siteUrl) ? siteUrl : `https://${siteUrl}`);
+      evaluationPrompt = buildSiteUserMessage(normalized.origin, site as SiteReadResult);
+    }
+
     const usageByEngine: Record<string, TokenUsage> = {};
     const results = await Promise.all(
-      selectedConfigs.map((config) => callModel(config, prompt, systemPrompt, brandName, mode, (usage) => {
+      selectedConfigs.map((config) => callModel(config, evaluationPrompt, systemPrompt, brandName, mode, (usage) => {
         usageByEngine[config.name] = usage;
       })),
     );
@@ -799,12 +887,9 @@ serve(async (req) => {
       }
     }
 
-    // Nuvem de percepção: extraída apenas no modo Diagnóstico (PreviewPage)
-    // e apenas quando há ao menos um modelo válido (evita chamada inútil ao gateway).
-    let keyword_cloud: any[] = [];
-    if (mode === "diagnostico" && !allModelsFailed && extractCloud === true) {
-      keyword_cloud = await extractKeywordCloud(results, brandName);
-    }
+    // Diagnostico ignores extractCloud: no additional provider request or time.
+    // Simulator already returned an empty cloud; its behavior stays unchanged.
+    const keyword_cloud: any[] = [];
 
     let quota: any = null;
     if (mode === "simulator" && auth.user && auth.userClient) {
@@ -829,7 +914,7 @@ serve(async (req) => {
       anonymousReservation = undefined;
     }
     return new Response(
-      JSON.stringify({ results, keyword_cloud, allModelsFailed, errorSummary, ...(quota ? { quota } : {}) }),
+      JSON.stringify({ results, keyword_cloud, allModelsFailed, errorSummary, ...(mode === "diagnostico" ? { siteRead, method: "site-text-v1" } : {}), ...(quota ? { quota } : {}) }),
       { headers: { ...corsHeaders, "Content-Type": "application/json" } },
     );
   } catch (e) {
