@@ -48,7 +48,7 @@ export const HERO = {
     p4: "para melhorar.",
   },
   inputPlaceholder: "www.suamarca.com.br",
-  ctaLabel: "Ver se meu site está pronto",
+  ctaLabel: "Mostrar meu site para as IAs",
   note: "Em cerca de 1 minuto. Sem cadastro para ver a sua nota.",
 } as const;
 

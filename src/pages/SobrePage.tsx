@@ -3,6 +3,7 @@ import { ArrowRight, Lightbulb, Target, Zap, TrendingUp, Users } from "lucide-re
 import { Button } from "@/components/ui/button";
 import Navbar from "@/components/landing/Navbar";
 import Footer from "@/components/landing/Footer";
+import { NAV_COPY } from "@/content/landing";
 
 /* ── Timeline data ── */
 const milestones = [
@@ -211,7 +212,7 @@ export default function SobrePage() {
             </p>
             <Button variant="hero" size="lg" className="px-8 gap-2" asChild>
               <a href="/preview">
-                Ver como apareço nas IAs
+                {NAV_COPY.ctaLabel}
                 <ArrowRight className="w-4 h-4" />
               </a>
             </Button>

@@ -10,7 +10,7 @@
 
 A Ivero lê o texto do seu site e mostra se ele está preparado para as IAs entenderem o seu negócio, o que falta e entrega um 💡 plano de ação para melhorar.
 
-Chamada para ação: **Ver se meu site está pronto** (informe o site da sua empresa — www.suamarca.com.br).
+Chamada para ação: **Mostrar meu site para as IAs** (informe o site da sua empresa — www.suamarca.com.br).
 
 Em cerca de 1 minuto. Sem cadastro para ver a sua nota.
 

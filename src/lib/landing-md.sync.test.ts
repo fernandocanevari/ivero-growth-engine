@@ -44,6 +44,7 @@ describe("landing.md", () => {
         expect(content, `${file} ainda contém: ${text}`).not.toContain(text);
       }
     }
+    expect(readProjectFile("src/pages/SobrePage.tsx")).not.toContain("Ver como apareço");
   });
 
   it("mantém title e meta description iguais à fonte da landing", () => {
@@ -56,7 +57,7 @@ describe("landing.md", () => {
 
   it("gera o novo headline e CTA no Markdown", () => {
     expect(generated).toContain("## Seu site está pronto para as IAs?");
-    expect(generated).toContain("Chamada para ação: **Ver se meu site está pronto**");
+    expect(generated).toContain("Chamada para ação: **Mostrar meu site para as IAs**");
   });
 
   it("não contém HTML nem classes de CSS", () => {
