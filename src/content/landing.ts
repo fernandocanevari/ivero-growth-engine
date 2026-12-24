@@ -11,9 +11,9 @@
 
 export const LANDING_META = {
   siteUrl: "https://ivero.com.br",
-  title: "Ivero — Descubra se sua marca está invisível para as IAs",
+  title: "Ivero — Seu site está pronto para as IAs?",
   description:
-    "A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini, Gemini +Google e Claude. Diagnóstico instantâneo de visibilidade em IA.",
+    "A Ivero lê o texto do seu site e mostra, pilar por pilar, o que ajustar para as IAs entenderem o seu negócio. Diagnóstico em cerca de 1 minuto.",
 } as const;
 
 export const NAV_COPY = {
@@ -27,29 +27,29 @@ export const NAV_COPY = {
     { key: "blog", label: "Blog", subtitle: "Conversas sobre ser citado pelas IAs", href: "/blog" },
   ],
   loginLabel: "Entrar",
-  ctaLabel: "Ver como apareço nas IAs",
+  ctaLabel: "Preparar minha marca para as IAs",
 } as const;
 
 /* ── Hero ── */
 
 export const HERO = {
   headline: {
-    before: "Sua marca pode estar ",
-    highlight: "invisível agora",
-    after: " para o seu cliente e você não sabe.",
+    before: "Seu site está ",
+    highlight: "pronto",
+    after: " para as IAs?",
   },
   subheadline: {
-    p1: "A Ivero mostra como sua marca",
-    pill1: "aparece",
-    p2: "nas respostas das IAs, se é",
-    pill2: "🏆 recomendada",
-    p3: "antes do concorrente, e qual é o seu",
+    p1: "A Ivero lê o texto do seu site e mostra se ele está",
+    pill1: "preparado",
+    p2: "para as IAs entenderem o seu negócio,",
+    pill2: "o que falta",
+    p3: "e entrega um",
     pill3: "💡 plano de ação",
-    p4: "pra virar referência.",
+    p4: "para melhorar.",
   },
   inputPlaceholder: "www.suamarca.com.br",
-  ctaLabel: "Descobrir minha visibilidade agora",
-  note: "Diagnóstico instantâneo. Sem cadastro, sem enrolação.",
+  ctaLabel: "Ver se meu site está pronto",
+  note: "Em cerca de 1 minuto. Sem cadastro para ver a sua nota.",
 } as const;
 
 /* ── Problema ── */
@@ -58,7 +58,7 @@ export const PROBLEM = {
   headline: { before: "As IAs reconhecem ", highlight: "sua marca?" },
   subheadline:
     "Quando a IA não cita sua marca, a escolha do seu cliente vai para outro lugar.",
-  ctaLabel: "Descubra como sua marca aparece na IA",
+  ctaLabel: "Quero ver meu site agora",
   items: [
     {
       key: "invisibilidade",

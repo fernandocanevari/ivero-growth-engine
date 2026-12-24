@@ -1,18 +1,18 @@
-# Ivero — Descubra se sua marca está invisível para as IAs
+# Ivero — Seu site está pronto para as IAs?
 
-> A Ivero audita como sua marca aparece (ou não) no ChatGPT, Gemini, Gemini +Google e Claude. Diagnóstico instantâneo de visibilidade em IA.
+> A Ivero lê o texto do seu site e mostra, pilar por pilar, o que ajustar para as IAs entenderem o seu negócio. Diagnóstico em cerca de 1 minuto.
 
 - URL canônica: https://ivero.com.br/
 - Versão Markdown desta página: https://ivero.com.br/landing.md
 - Esta é a versão em Markdown da página inicial da Ivero, publicada para leitura por agentes de IA. O conteúdo é gerado a partir da mesma fonte que a página em HTML.
 
-## Sua marca pode estar invisível agora para o seu cliente e você não sabe.
+## Seu site está pronto para as IAs?
 
-A Ivero mostra como sua marca aparece nas respostas das IAs, se é 🏆 recomendada antes do concorrente, e qual é o seu 💡 plano de ação pra virar referência.
+A Ivero lê o texto do seu site e mostra se ele está preparado para as IAs entenderem o seu negócio, o que falta e entrega um 💡 plano de ação para melhorar.
 
-Chamada para ação: **Descobrir minha visibilidade agora** (informe o site da sua empresa — www.suamarca.com.br).
+Chamada para ação: **Ver se meu site está pronto** (informe o site da sua empresa — www.suamarca.com.br).
 
-Diagnóstico instantâneo. Sem cadastro, sem enrolação.
+Em cerca de 1 minuto. Sem cadastro para ver a sua nota.
 
 ## As IAs reconhecem sua marca?
 
@@ -22,7 +22,7 @@ Quando a IA não cita sua marca, a escolha do seu cliente vai para outro lugar.
 - **Concorrentes sendo recomendados** — Enquanto você não monitora, IAs generativas estão recomendando seus concorrentes em vez da sua marca.
 - **Decisões sem dados de IA** — Sem entender como as IAs percebem sua marca, suas estratégias de conteúdo e posicionamento são cegas.
 
-Chamada para ação: **Descubra como sua marca aparece na IA**
+Chamada para ação: **Quero ver meu site agora**
 
 ## 3 passos para dominar a IA
 

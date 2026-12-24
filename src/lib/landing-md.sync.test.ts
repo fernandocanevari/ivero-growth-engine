@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 import { buildLandingMarkdown } from "./landing-md";
-import { FAQ, HERO, PRICING_COPY } from "@/content/landing";
+import { FAQ, HERO, LANDING_META, PRICING_COPY } from "@/content/landing";
 
 /**
  * Garante que public/landing.md (servido em /landing.md) não divirja da copy
@@ -10,9 +10,10 @@ import { FAQ, HERO, PRICING_COPY } from "@/content/landing";
  */
 describe("landing.md", () => {
   const generated = buildLandingMarkdown();
+  const readProjectFile = (path: string) => readFileSync(resolve(process.cwd(), path), "utf-8");
 
   it("está sincronizado com o conteúdo da landing", () => {
-    const onDisk = readFileSync(resolve(process.cwd(), "public/landing.md"), "utf-8");
+    const onDisk = readProjectFile("public/landing.md");
     expect(onDisk).toBe(generated);
   });
 
@@ -27,6 +28,35 @@ describe("landing.md", () => {
       expect(generated).toContain(item.question);
       expect(generated).toContain(item.answer);
     }
+  });
+
+  it("não deixa a promessa antiga do hero voltar", () => {
+    const forbidden = [
+      "invisível agora",
+      "Descobrir minha visibilidade",
+      "Ver como apareço",
+      "recomendada antes do concorrente",
+      "está invisível para as IAs",
+    ];
+    for (const file of ["src/content/landing.ts", "index.html", "public/landing.md"]) {
+      const content = readProjectFile(file);
+      for (const text of forbidden) {
+        expect(content, `${file} ainda contém: ${text}`).not.toContain(text);
+      }
+    }
+  });
+
+  it("mantém title e meta description iguais à fonte da landing", () => {
+    const html = readProjectFile("index.html");
+    const title = html.match(/<title>([^<]*)<\/title>/)?.[1];
+    const description = html.match(/<meta\s+name="description"\s+content="([^"]*)"\s*\/>/)?.[1];
+    expect(title).toBe(LANDING_META.title);
+    expect(description).toBe(LANDING_META.description);
+  });
+
+  it("gera o novo headline e CTA no Markdown", () => {
+    expect(generated).toContain("## Seu site está pronto para as IAs?");
+    expect(generated).toContain("Chamada para ação: **Ver se meu site está pronto**");
   });
 
   it("não contém HTML nem classes de CSS", () => {
