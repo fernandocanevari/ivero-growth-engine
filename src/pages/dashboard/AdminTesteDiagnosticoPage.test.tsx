@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { MemoryRouter, Route, Routes } from "react-router-dom";
 
@@ -39,13 +39,14 @@ function outcome(results = [
   result("gpt-6-luna", 1, 75, 75), result("gpt-6-luna", 2, 75, 70),
 ]) {
   return {
+    site: { site_key: "uniodonto", origin: "https://www.uniodontocop.com.br", status: "ok", rule: "home_only", rule_version: "home-first-v1", cached: false, read_at: "2026-12-22T12:00:00Z", home_words: 320, total_words: 320, credits_estimated: 1, content_hash: "abc123test", pages: [{ url: "https://www.uniodontocop.com.br", kind: "home", words: 320, markdown: "Texto lido de teste" }] },
     results, skipped_cap: [],
     total_cost_usd: results.reduce((sum, row) => sum + row.cost_usd, 0), daily_cost_usd: 0.002,
   };
 }
 
 async function confirm() {
-  fireEvent.click(await screen.findByRole("button", { name: "Rodar teste (até US$ 0,10)" }));
+  fireEvent.click(await screen.findByRole("button", { name: "Rodar teste (até US$ 0,10 + até 6 créditos do Firecrawl)" }));
   fireEvent.click(screen.getByRole("button", { name: "Confirmar e rodar" }));
 }
 
@@ -58,7 +59,7 @@ describe("temporary admin diagnostic model test", () => {
   it("shows the harness and its empty state to an admin", async () => {
     state.admin = true;
     open();
-    expect(await screen.findByRole("heading", { name: "Teste do Diagnóstico" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Teste do Diagnóstico com o site" })).toBeInTheDocument();
     expect(screen.getByText("Nenhum teste rodado nesta tela ainda.")).toBeInTheDocument();
     expect(state.invoke).not.toHaveBeenCalled();
   });
@@ -66,7 +67,7 @@ describe("temporary admin diagnostic model test", () => {
   it("gives a non-admin the existing restricted-access behavior and makes no call", () => {
     open();
     expect(screen.getByText("Acesso restrito a administradores.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Rodar teste (até US$ 0,10)" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Rodar teste (até US$ 0,10 + até 6 créditos do Firecrawl)" })).not.toBeInTheDocument();
     expect(state.invoke).not.toHaveBeenCalled();
   });
 
@@ -74,14 +75,14 @@ describe("temporary admin diagnostic model test", () => {
     state.admin = true;
     state.invoke.mockResolvedValue({ data: outcome(), error: null });
     open();
-    fireEvent.click(await screen.findByRole("button", { name: "Rodar teste (até US$ 0,10)" }));
-    expect(screen.getByText("Este teste faz até 6 chamadas reais à OpenAI, com custo de até US$ 0,10. Nada é salvo para nenhum cliente.")).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole("button", { name: "Rodar teste (até US$ 0,10 + até 6 créditos do Firecrawl)" }));
+    expect(screen.getByText("Este teste faz até 12 chamadas reais à OpenAI, com limite de US$ 0,10 para o dia, incluindo testes feitos antes hoje, e até 6 leituras reais de páginas no Firecrawl (cerca de 6 créditos). Nada é salvo para nenhum cliente.")).toBeInTheDocument();
     expect(state.invoke).not.toHaveBeenCalled();
     fireEvent.click(screen.getByRole("button", { name: "Confirmar e rodar" }));
-    expect(await screen.findByText("Custo total deste teste: US$ 0,00200")).toBeInTheDocument();
-    expect(state.invoke).toHaveBeenCalledTimes(1);
+    expect(await screen.findByText(/Custo total dos dois sites: US\$ 0,00400/)).toBeInTheDocument();
+    expect(state.invoke).toHaveBeenCalledTimes(2);
     expect(state.invoke).toHaveBeenCalledWith("diagnostic-model-test", {
-      body: { brandName: "Uniodonto Centro Oeste Paulista", runs: 3 },
+      body: { siteKey: "uniodonto", runs: 3 },
     });
   });
 
@@ -90,11 +91,12 @@ describe("temporary admin diagnostic model test", () => {
     state.invoke.mockResolvedValue({ data: outcome(), error: null });
     open();
     await confirm();
-    expect(await screen.findByTestId("spread-gpt-4o-mini-overall")).toHaveTextContent("10");
-    expect(screen.getByTestId("spread-gpt-4o-mini-clareza")).toHaveTextContent("20");
-    expect(screen.getByText("Variação (máximo − mínimo)")).toBeInTheDocument();
-    fireEvent.click(screen.getAllByRole("button", { name: "Ver texto" })[0]);
-    expect(screen.getByText("texto-gpt-4o-mini-1")).toBeInTheDocument();
+    const site = within(await screen.findByTestId("site-uniodonto"));
+    expect(await site.findByTestId("spread-gpt-4o-mini-overall")).toHaveTextContent("10");
+    expect(site.getByTestId("spread-gpt-4o-mini-clareza")).toHaveTextContent("20");
+    expect(site.getByText("Variação (máximo − mínimo)")).toBeInTheDocument();
+    fireEvent.click(site.getAllByRole("button", { name: "Ver texto" })[0]);
+    expect(site.getByText("texto-gpt-4o-mini-1")).toBeInTheDocument();
   });
 
   it("states plainly when the daily cap prevented remaining calls", async () => {
@@ -104,7 +106,7 @@ describe("temporary admin diagnostic model test", () => {
     open();
     await confirm();
     expect(await screen.findByText("O limite diário de US$ 0,10 foi alcançado. As chamadas restantes não foram feitas.")).toBeInTheDocument();
-    expect(screen.getByText("Não feita (limite)")).toBeInTheDocument();
+    expect(within(screen.getByTestId("site-uniodonto")).getByText("Não feita (limite)")).toBeInTheDocument();
   });
 
   it("shows a friendly error state when the function fails", async () => {
@@ -112,6 +114,42 @@ describe("temporary admin diagnostic model test", () => {
     state.invoke.mockResolvedValue({ data: null, error: new Error("failed") });
     open();
     await confirm();
-    expect(await screen.findByRole("alert")).toHaveTextContent("Não foi possível concluir o teste. Tente novamente em alguns minutos.");
+    expect(await within(await screen.findByTestId("site-uniodonto")).findByRole("alert")).toHaveTextContent("Não foi possível concluir o teste deste site. Tente novamente em alguns minutos.");
   });
+  it("shows the ok reading card and its text toggle", async () => {
+    state.admin = true; state.invoke.mockResolvedValue({data:outcome(),error:null}); open(); await confirm();
+    const site = within(await screen.findByTestId("site-uniodonto"));
+    expect(await site.findByText("Leitura do site")).toBeInTheDocument();
+    expect(site.getByText(/Lido · home só/)).toBeInTheDocument();
+    expect(site.getByText(/Home: 320 palavras/)).toBeInTheDocument();
+    expect(site.getByText(/leitura nova/)).toBeInTheDocument();
+    fireEvent.click(site.getByText("Ver texto lido"));
+    expect(site.getByText("Texto lido de teste")).toBeVisible();
+  });
+
+  it("shows no score for each not-ok reading status", async () => {
+    state.admin = true;
+    state.invoke.mockResolvedValue({data:{...outcome([]),site:{...outcome().site,status:"busy"}},error:null});
+    open();await confirm();
+    const site = within(await screen.findByTestId("site-uniodonto"));
+    expect(await site.findByText(/Nenhum score foi feito: ocupado/)).toBeInTheDocument();
+    expect(site.queryByText("Respostas por modelo e rodada")).not.toBeInTheDocument();
+  });
+
+  it("runs Uniodonto then Sadia sequentially and survives failure on the first", async () => {
+    state.admin = true;
+    let finishFirst: (value: unknown) => void = () => {};
+    state.invoke.mockImplementationOnce(() => new Promise((resolve) => { finishFirst=resolve; }))
+      .mockResolvedValueOnce({data:{...outcome(),site:{...outcome().site,site_key:"sadia",origin:"https://www.sadia.com.br"}},error:null});
+    open();await confirm();
+    await waitFor(()=>expect(state.invoke).toHaveBeenCalledTimes(1));
+    expect(state.invoke.mock.calls[0][1].body.siteKey).toBe("uniodonto");
+    expect(screen.getByText(/Lendo o site da Uniodonto/)).toBeInTheDocument();
+    finishFirst({data:null,error:new Error("mock failure")});
+    const sadia = within(await screen.findByTestId("site-sadia"));
+    expect(await sadia.findByText("Leitura do site")).toBeInTheDocument();
+    expect(state.invoke.mock.calls[1][1].body.siteKey).toBe("sadia");
+    expect(within(screen.getByTestId("site-uniodonto")).getByRole("alert")).toBeInTheDocument();
+  });
+
 });

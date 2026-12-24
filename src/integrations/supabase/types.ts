@@ -857,6 +857,16 @@ export type Database = {
           relevancia_score: number | null
           run_date: string
           run_index: number
+          site_cached: boolean | null
+          site_content_hash: string | null
+          site_credits_estimated: number | null
+          site_home_words: number | null
+          site_key: string | null
+          site_origin: string | null
+          site_pages_read: number | null
+          site_read_rule: string | null
+          site_read_status: string | null
+          site_total_words: number | null
           status: string
         }
         ComputedFields: never
@@ -883,6 +893,16 @@ export type Database = {
           relevancia_score?: number | null
           run_date: string
           run_index: number
+          site_cached?: boolean | null
+          site_content_hash?: string | null
+          site_credits_estimated?: number | null
+          site_home_words?: number | null
+          site_key?: string | null
+          site_origin?: string | null
+          site_pages_read?: number | null
+          site_read_rule?: string | null
+          site_read_status?: string | null
+          site_total_words?: number | null
           status: string
         }
         Update: {
@@ -908,6 +928,16 @@ export type Database = {
           relevancia_score?: number | null
           run_date?: string
           run_index?: number
+          site_cached?: boolean | null
+          site_content_hash?: string | null
+          site_credits_estimated?: number | null
+          site_home_words?: number | null
+          site_key?: string | null
+          site_origin?: string | null
+          site_pages_read?: number | null
+          site_read_rule?: string | null
+          site_read_status?: string | null
+          site_total_words?: number | null
           status?: string
         }
         Relationships: []

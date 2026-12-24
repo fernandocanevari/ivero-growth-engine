@@ -44,6 +44,8 @@ export function createDiagnosticModelTestHandler(dependencies: Dependencies = {}
     if (!parsed.success) {
       return json({ error: "invalid_body", fields: parsed.error.flatten().fieldErrors }, 400);
     }
+    const firecrawlKey = env("FIRECRAWL_API_KEY");
+    if (!firecrawlKey) return json({ error: "firecrawl_key_missing" }, 503);
     const apiKey = env("key_Open_IA");
     if (!apiKey) return json({ error: "provider_key_missing" }, 503);
     const serviceKey = env("SUPABASE_SERVICE_ROLE_KEY");
@@ -52,7 +54,7 @@ export function createDiagnosticModelTestHandler(dependencies: Dependencies = {}
     try {
       const db = clientFactory(supabaseUrl, serviceKey);
       return json(await runTest({
-        db, apiKey, input: parsed.data,
+        db, apiKey, firecrawlKey, input: parsed.data,
         fetchImpl: dependencies.fetchImpl,
         now: dependencies.now,
       }));

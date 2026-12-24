@@ -1,11 +1,22 @@
 import { assert, assertAlmostEquals, assertEquals } from "https://deno.land/std@0.224.0/assert/mod.ts";
 import {
-  DIAGNOSTICO_SYSTEM_PROMPT, DAILY_CAP_USD, PILLARS, callCost, diagnosticDay,
+  SITE_EVALUATION_SYSTEM_PROMPT, testInputSchema, siteUserMessage, estimatedInputTokens, DAILY_CAP_USD, PILLARS, callCost, diagnosticDay,
   extractJsonFromContent, overallScore, pillarScores, pillarsComplete,
   runDiagnosticModelTest, worstCaseCost,
 } from "./runner.ts";
 
 const BRAND = "Uniodonto Centro Oeste Paulista" as const;
+const SITE = {
+  status: "ok" as const, rule: "home_plus_internal" as const, rule_version: "home-first-v1" as const,
+  cached: false, read_at: "2026-12-22T12:00:00Z", home_words: 10, total_words: 20,
+  credits_estimated: 3, content_hash: "test-hash",
+  pages: [
+    { url: "https://www.uniodontocop.com.br", kind: "home" as const, words: 10, markdown: "Texto da home para avaliar." },
+    { url: "https://www.uniodontocop.com.br/sobre", kind: "internal" as const, words: 10, markdown: "Texto interno para avaliar." },
+    { url: "https://www.uniodontocop.com.br/contato", kind: "internal" as const, words: 0, markdown: "", error: "http_500" },
+  ],
+};
+const MESSAGE = siteUserMessage("https://www.uniodontocop.com.br", SITE);
 
 function payload(score = 80) {
   return Object.fromEntries(PILLARS.map((pillar, index) => [pillar, {
@@ -52,7 +63,8 @@ async function runWithResponses(responses: Response[], initialCost = 0, runs = 1
   const requests: any[] = [];
   const db = dbMock(initialCost);
   const result = await runDiagnosticModelTest({
-    db, apiKey: "unit-test", input: { brandName: BRAND, runs },
+    db, apiKey: "unit-test", firecrawlKey: "mock", input: { siteKey: "uniodonto", runs },
+    readSiteImpl: async () => SITE,
     fetchImpl: (_url, init) => {
       requests.push(JSON.parse(String(init?.body)));
       const response = responses[requests.length - 1];
@@ -64,13 +76,13 @@ async function runWithResponses(responses: Response[], initialCost = 0, runs = 1
   return { result, requests, db };
 }
 
-Deno.test("legacy request body exactly matches the production Diagnostico ChatGPT call", async () => {
+Deno.test("mini keeps the exact generation parameters with the candidate site messages", async () => {
   const { requests } = await runWithResponses([providerResponse(payload()), providerResponse(payload())]);
   assertEquals(requests[0], {
     model: "gpt-4o-mini",
     messages: [
-      { role: "system", content: `${DIAGNOSTICO_SYSTEM_PROMPT}\n\nMarca a ser avaliada: "${BRAND}".` },
-      { role: "user", content: `Avalie a marca "${BRAND}" com base nas informações públicas disponíveis sobre seu site e presença digital.` },
+      { role: "system", content: SITE_EVALUATION_SYSTEM_PROMPT },
+      { role: "user", content: MESSAGE },
     ],
     max_tokens: 2000, temperature: 0, seed: 42,
   });
@@ -126,8 +138,8 @@ Deno.test("truncated provider JSON is recorded as an error with json_parsed fals
 Deno.test("cost formulas and worst-case reservations use the approved model prices", () => {
   assertAlmostEquals(callCost("gpt-4o-mini", 1000, 500), 0.00045, 1e-12);
   assertAlmostEquals(callCost("gpt-6-luna", 1000, 1000), 0.0006, 1e-12);
-  assertAlmostEquals(worstCaseCost("gpt-4o-mini"), 0.0015, 1e-12);
-  assertAlmostEquals(worstCaseCost("gpt-6-luna"), 0.0022, 1e-12);
+  assertAlmostEquals(worstCaseCost("gpt-4o-mini", MESSAGE), callCost("gpt-4o-mini", estimatedInputTokens(MESSAGE), 2000), 1e-12);
+  assertAlmostEquals(worstCaseCost("gpt-6-luna", MESSAGE), callCost("gpt-6-luna", estimatedInputTokens(MESSAGE), 4000), 1e-12);
   assertEquals(DAILY_CAP_USD, 0.10);
 });
 
@@ -163,7 +175,48 @@ Deno.test("spending day follows the Sao Paulo calendar", () => {
   assertEquals(diagnosticDay(new Date("2026-12-22T03:00:00Z")), "2026-12-22");
 });
 
-Deno.test("duplicated system prompt stays byte-identical to simulate-ai", async () => {
-  const production = await Deno.readTextFile(new URL("../simulate-ai/index.ts", import.meta.url));
-  assert(production.includes(`const DIAGNOSTICO_SYSTEM_PROMPT = \`${DIAGNOSTICO_SYSTEM_PROMPT}\`;`));
+Deno.test("strict schema accepts only fixed site keys and integer runs 1..3", () => {
+  for (const siteKey of ["uniodonto", "sadia"]) for (const runs of [1, 2, 3]) assert(testInputSchema.safeParse({ siteKey, runs }).success);
+  for (const input of [{siteKey:"other",runs:1}, {siteKey:"https://sadia.com.br",runs:1}, {siteKey:"sadia",runs:0}, {siteKey:"sadia",runs:4}, {siteKey:"sadia",runs:1.5}, {siteKey:"sadia",runs:"3"}, {siteKey:"sadia",runs:1,url:"https://evil.com"}, {brandName:BRAND,runs:1}]) assertEquals(testInputSchema.safeParse(input).success, false);
+});
+
+Deno.test("site is read once and all model messages share every text page without a brand-name field", async () => {
+  let reads = 0;
+  const requests: any[] = [];
+  const db = dbMock();
+  const result = await runDiagnosticModelTest({ db, apiKey:"mock", firecrawlKey:"mock", input:{siteKey:"uniodonto",runs:3},
+    readSiteImpl: async (url, options) => { reads++; assertEquals(url,"https://www.uniodontocop.com.br/"); assertEquals(options?.database as unknown,db as unknown); assertEquals(options?.firecrawlKey,"mock"); return SITE; },
+    fetchImpl: async (_url, init) => { requests.push(JSON.parse(String(init?.body))); return providerResponse(payload()); },
+  });
+  assertEquals(reads,1); assertEquals(requests.length,6);
+  for (const request of requests) {
+    assertEquals(request.messages,requests[0].messages);
+    assertEquals(JSON.stringify(request.messages).includes(BRAND),false);
+    assert(request.messages[1].content.includes(SITE.pages[0].markdown));
+    assert(request.messages[1].content.includes(SITE.pages[1].markdown));
+    assert(request.messages[1].content.includes("Páginas sem texto: https://www.uniodontocop.com.br/contato (http_500)"));
+  }
+  assertEquals(result.site.site_key,"uniodonto");
+  const row = db.inserted[0];
+  assertEquals([row.site_key,row.site_origin,row.site_read_status,row.site_read_rule,row.site_pages_read,row.site_home_words,row.site_total_words,row.site_content_hash,row.site_credits_estimated,row.site_cached],
+    ["uniodonto","https://www.uniodontocop.com.br","ok","home_plus_internal",2,10,20,"test-hash",3,false]);
+});
+
+Deno.test("every non-ok site status makes zero model calls and saves zero test rows", async () => {
+  for (const status of ["insufficient","inaccessible","busy","invalid_url"] as const) {
+    const db = dbMock(); let calls = 0;
+    const result = await runDiagnosticModelTest({ db, apiKey:"mock",firecrawlKey:"mock",input:{siteKey:"sadia",runs:3},
+      readSiteImpl:async()=>({...SITE,status}), fetchImpl:async()=>{calls++;throw new Error("forbidden");} });
+    assertEquals(calls,0);assertEquals(db.inserted.length,0);assertEquals(result.results,[]);assertEquals(result.site.status,status);
+  }
+});
+
+Deno.test("cap uses real prompt character estimate, not a fixed 2000-token estimate", async () => {
+  const longSite = {...SITE,pages:[{...SITE.pages[0],markdown:"x".repeat(150000)}]};
+  const message = siteUserMessage("https://www.uniodontocop.com.br",longSite);
+  assertEquals(estimatedInputTokens(message),Math.ceil((SITE_EVALUATION_SYSTEM_PROMPT.length+message.length)/3));
+  const db = dbMock(0.095);let calls = 0;
+  const result = await runDiagnosticModelTest({db,apiKey:"mock",firecrawlKey:"mock",input:{siteKey:"uniodonto",runs:3},
+    readSiteImpl:async()=>longSite,fetchImpl:async()=>{calls++;throw new Error("forbidden");}});
+  assertEquals(calls,0);assertEquals(result.skipped_cap.length,6);assertEquals(db.reads(),1);
 });

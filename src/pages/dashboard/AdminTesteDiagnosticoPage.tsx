@@ -10,7 +10,7 @@ import {
   AlertDialogDescription, AlertDialogFooter, AlertDialogHeader, AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 
-const BRAND_NAME = "Uniodonto Centro Oeste Paulista";
+const SITES = [{ key: "uniodonto", label: "Uniodonto" }, { key: "sadia", label: "Sadia" }] as const;
 const MODELS = ["gpt-4o-mini", "gpt-6-luna"] as const;
 const PILLARS = [
   ["clareza", "Clareza"], ["autoridade", "Autoridade"], ["posicionamento", "Posicionamento"],
@@ -39,7 +39,16 @@ type TestResult = {
   raw_content: string;
 };
 
+type SiteRead = {
+  site_key: string; origin: string;
+  status: "ok" | "insufficient" | "inaccessible" | "busy" | "invalid_url";
+  rule: string; rule_version: string; cached: boolean; read_at: string;
+  home_words: number; total_words: number; credits_estimated: number; content_hash: string;
+  pages: Array<{ url: string; kind: string; words: number; markdown: string; error?: string }>;
+};
+
 type TestResponse = {
+  site: SiteRead;
   results: TestResult[];
   skipped_cap: Array<{ model: string; run_index: number }>;
   total_cost_usd: number;
@@ -69,69 +78,30 @@ function RawAnswer({ result }: { result: TestResult }) {
   );
 }
 
-export default function AdminTesteDiagnosticoPage() {
-  const { isAdmin, isLoading: roleLoading } = useUserRole();
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [outcome, setOutcome] = useState<TestResponse | null>(null);
-  const test = useMutation({
-    mutationFn: async () => {
-      const { data, error } = await supabase.functions.invoke("diagnostic-model-test", {
-        body: { brandName: BRAND_NAME, runs: 3 },
-      });
-      if (error) throw error;
-      return data as TestResponse;
-    },
-    onSuccess: (result) => setOutcome(result),
-  });
+const READ_STATUS = {
+  ok: "Lido", insufficient: "Texto insuficiente", inaccessible: "Não conseguiu abrir",
+  busy: "Ocupado", invalid_url: "Endereço inválido",
+};
 
-  if (roleLoading) return <p className="text-muted-foreground">Carregando...</p>;
-  if (!isAdmin) {
-    return <div className="flex h-64 flex-col items-center justify-center gap-3"><ShieldAlert className="h-10 w-10 text-destructive" /><p>Acesso restrito a administradores.</p></div>;
-  }
+function SiteCard({ site }: { site: SiteRead }) {
+  return <section className="space-y-3 rounded-xl border border-border p-5">
+    <h3 className="text-lg font-semibold">Leitura do site</h3>
+    <p>{READ_STATUS[site.status]} · {site.rule === "home_only" ? "home só" : "home + páginas internas"}</p>
+    <p className="text-sm text-muted-foreground">{site.origin} · {site.rule_version}</p>
+    <p>Home: {site.home_words} palavras · Total: {site.total_words} palavras · Créditos estimados: {site.credits_estimated}</p>
+    <p>{site.cached ? "da memória (24 h)" : "leitura nova"} · {new Date(site.read_at).toLocaleString("pt-BR")} · Hash: {site.content_hash.slice(0, 12)}</p>
+    {site.status !== "ok" && <p role="status">Nenhum score foi feito: {READ_STATUS[site.status].toLowerCase()}. {site.status === "busy" ? "O serviço de leitura está ocupado; tente novamente mais tarde." : "Precisamos de texto disponível para comparar as respostas."}</p>}
+    <ul className="space-y-3">{site.pages.map((page, index) => <li key={`${page.url}-${index}`} className="rounded-lg bg-muted/40 p-3">
+      <p className="break-all">{page.url} · {page.kind === "home" ? "home" : "interna"} · {page.words} palavras</p>
+      {page.error && <p className="text-sm">Página sem texto: {page.error}</p>}
+      {page.markdown && !page.error && <details className="mt-2"><summary className="cursor-pointer text-sm font-medium">Ver texto lido</summary><pre className="mt-3 max-h-80 overflow-auto whitespace-pre-wrap text-xs">{page.markdown}</pre></details>}
+    </li>)}</ul>
+  </section>;
+}
 
-  const results = outcome?.results ?? [];
-  return (
-    <div className="space-y-8">
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-2xl font-bold">Teste do Diagnóstico</h1>
-          <p className="max-w-3xl text-sm text-muted-foreground">
-            Comparação interna entre o modelo atual e o Luna, usando exatamente o pedido do Diagnóstico. Nada muda para os clientes.
-          </p>
-        </div>
-        <Button onClick={() => setConfirmOpen(true)} disabled={test.isPending}>
-          {test.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-          Rodar teste (até US$ 0,10)
-        </Button>
-      </div>
-
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>Rodar a comparação agora?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Este teste faz até 6 chamadas reais à OpenAI, com custo de até US$ 0,10. Nada é salvo para nenhum cliente.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Cancelar</AlertDialogCancel>
-            <AlertDialogAction onClick={() => test.mutate()}>Confirmar e rodar</AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
-
-      {test.isPending && <p role="status" className="rounded-lg border border-border bg-muted/40 p-4 text-sm">Comparando as respostas. Isso pode levar alguns minutos.</p>}
-      {test.isError && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">Não foi possível concluir o teste. Tente novamente em alguns minutos.</p>}
-      {outcome && outcome.skipped_cap.length > 0 && (
-        <p role="status" className="rounded-lg border border-border bg-muted/40 p-4 text-sm">
-          O limite diário de US$ 0,10 foi alcançado. As chamadas restantes não foram feitas.
-        </p>
-      )}
-
-      {!outcome && !test.isPending && <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">Nenhum teste rodado nesta tela ainda.</p>}
-
-      {outcome && (
-        <>
+function SiteResults({ outcome }: { outcome: TestResponse }) {
+  const results = outcome.results;
+  return <div className="space-y-6">
           <section className="space-y-3">
             <h2 className="text-lg font-semibold">Respostas por modelo e rodada</h2>
             <div className="overflow-x-auto rounded-xl border border-border">
@@ -187,8 +157,78 @@ export default function AdminTesteDiagnosticoPage() {
               </Table>
             </div>
           </section>
-        </>
-      )}
+  </div>;
+}
+
+export default function AdminTesteDiagnosticoPage() {
+  const { isAdmin, isLoading: roleLoading } = useUserRole();
+  const [confirmOpen, setConfirmOpen] = useState(false);
+  const [outcomes, setOutcomes] = useState<Record<string, TestResponse>>({});
+  const [progress, setProgress] = useState<Record<string, string>>({});
+  const [failures, setFailures] = useState<Record<string, string>>({});
+  const test = useMutation({
+    mutationFn: async () => {
+      setOutcomes({}); setFailures({}); setProgress({});
+      for (const site of SITES) {
+        setProgress((value) => ({ ...value, [site.key]: `Lendo o site da ${site.label}... Comparando as respostas...` }));
+        try {
+          const { data, error } = await supabase.functions.invoke("diagnostic-model-test", {
+            body: { siteKey: site.key, runs: 3 },
+          });
+          if (error || !data?.site) throw error ?? new Error("invalid_test_response");
+          setOutcomes((value) => ({ ...value, [site.key]: data as TestResponse }));
+          setProgress((value) => ({ ...value, [site.key]: "Teste concluído." }));
+        } catch {
+          setFailures((value) => ({ ...value, [site.key]: "Não foi possível concluir o teste deste site. Tente novamente em alguns minutos." }));
+          setProgress((value) => ({ ...value, [site.key]: "Teste não concluído." }));
+        }
+      }
+    },
+  });
+
+  if (roleLoading) return <p className="text-muted-foreground">Carregando...</p>;
+  if (!isAdmin) {
+    return <div className="flex h-64 flex-col items-center justify-center gap-3"><ShieldAlert className="h-10 w-10 text-destructive" /><p>Acesso restrito a administradores.</p></div>;
+  }
+  const responses = Object.values(outcomes);
+  const totalCost = responses.reduce((sum, result) => sum + result.total_cost_usd, 0);
+  const dailyCost = Math.max(0, ...responses.map((response) => response.daily_cost_usd));
+  return (
+    <div className="space-y-8">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-2xl font-bold">Teste do Diagnóstico com o site</h1>
+          <p className="max-w-3xl text-sm text-muted-foreground">Compara o modelo atual e o Luna lendo o texto dos sites da Uniodonto e da Sadia. Nada muda para os clientes.</p>
+        </div>
+        <Button onClick={() => setConfirmOpen(true)} disabled={test.isPending}>
+          {test.isPending && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
+          Rodar teste (até US$ 0,10 + até 6 créditos do Firecrawl)
+        </Button>
+      </div>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Rodar a comparação agora?</AlertDialogTitle>
+            <AlertDialogDescription>Este teste faz até 12 chamadas reais à OpenAI, com limite de US$ 0,10 para o dia, incluindo testes feitos antes hoje, e até 6 leituras reais de páginas no Firecrawl (cerca de 6 créditos). Nada é salvo para nenhum cliente.</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancelar</AlertDialogCancel>
+            <AlertDialogAction onClick={() => test.mutate()}>Confirmar e rodar</AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+      {!responses.length && !test.isPending && !Object.keys(failures).length && <p className="rounded-xl border border-dashed border-border p-8 text-center text-muted-foreground">Nenhum teste rodado nesta tela ainda.</p>}
+      {SITES.map((site) => (outcomes[site.key] || progress[site.key] || failures[site.key]) && <section key={site.key} data-testid={`site-${site.key}`} className="space-y-6">
+        <h2 className="text-xl font-semibold">{site.label}</h2>
+        {progress[site.key] && <p role="status">{progress[site.key]}</p>}
+        {failures[site.key] && <p role="alert" className="rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm">{failures[site.key]}</p>}
+        {outcomes[site.key] && <>
+          <SiteCard site={outcomes[site.key].site} />
+          {outcomes[site.key].results.length > 0 && <SiteResults outcome={outcomes[site.key]} />}
+        </>}
+      </section>)}
+      {responses.some((response) => response.skipped_cap.length > 0) && <p role="status">O limite diário de US$ 0,10 foi alcançado. As chamadas restantes não foram feitas.</p>}
+      {responses.length > 0 && <p className="text-sm font-medium">Custo total dos dois sites: {money(totalCost)} · Custo diário informado: {money(dailyCost)} · Limite diário: US$ 0,10.</p>}
     </div>
   );
 }
