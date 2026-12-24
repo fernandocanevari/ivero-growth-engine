@@ -81,7 +81,7 @@ function getModelConfigs(): ModelConfig[] {
     configs.push({
       name: "ChatGPT",
       url: "https://api.openai.com/v1/chat/completions",
-      model: "gpt-4o-mini",
+      model: "gpt-6-luna",
       getHeaders: () => ({
         Authorization: `Bearer ${openaiKey}`,
         "Content-Type": "application/json",
@@ -323,7 +323,7 @@ async function callModelRequest(
       };
 
     } else if (config.name === "ChatGPT") {
-      // gpt-4o-mini não é reasoning model: resposta direta, sem tokens internos.
+      // gpt-6-luna usa raciocínio low; não enviar temperature, seed ou max_tokens.
       body = {
         model: config.model,
         messages: [
@@ -332,7 +332,7 @@ async function callModelRequest(
         ],
         ...(isDiagnostico
           ? { max_completion_tokens: 4000, reasoning_effort: "low" }
-          : { max_tokens: 600, temperature: 0, seed: 42 }),
+          : { max_completion_tokens: 1200, reasoning_effort: "low" }),
       };
 
     } else if (config.name === "Claude") {
@@ -386,6 +386,15 @@ async function callModelRequest(
     const content = config.parseResponse(data);
     onUsage?.(extractTokenUsage(config.name, data));
 
+    if (mode === "simulator" && config.name === "ChatGPT" && content.trim().length === 0) {
+      return {
+        model: config.name,
+        error: true,
+        errorMessage: "A IA não trouxe uma resposta desta vez. Tente novamente.",
+        response: "",
+        mentionsBrand: false,
+      };
+    }
 
     // Citações de grounding (apenas "Google Modo IA" — único slot com google_search ativo).
     // Estrutura: candidates[0].groundingMetadata.groundingChunks[].web

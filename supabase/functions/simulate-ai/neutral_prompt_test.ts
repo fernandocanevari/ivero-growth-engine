@@ -115,9 +115,12 @@ for (const mode of ["simulator"]) {
     assertEquals(google.generationConfig, {maxOutputTokens:600});
     assertEquals(google.tools, [{google_search:{}}]);
     assertEquals(gemini.tools, undefined);
-    assertEquals(openai.max_tokens, 600);
-    assertEquals(openai.temperature, 0);
-    assertEquals(openai.seed, 42);
+    assertEquals(openai.model, "gpt-6-luna");
+    assertEquals(openai.max_completion_tokens, 1200);
+    assertEquals(openai.reasoning_effort, "low");
+    assertEquals(openai.max_tokens, undefined);
+    assertEquals(openai.temperature, undefined);
+    assertEquals(openai.seed, undefined);
     assertEquals(claude.max_tokens, 600);
     assertEquals(claude.temperature, 0);
   });

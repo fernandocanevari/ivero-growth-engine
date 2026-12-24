@@ -41,6 +41,32 @@ Deno.test("P186-b2 simulator extractCloud true has unchanged requests and respon
  assertEquals(a.requests,b.requests);assertEquals(a.data,b.data);assertEquals(b.siteCalls,0);
  assert(!b.urls.some(url=>url.includes("gateway")));
 });
+
+Deno.test("P187 simulator ChatGPT sends the Luna Chat Completions body",async()=>{
+ const r=await run(source,"simulator","","A vOnDeR é uma opção.",false);
+ const body=JSON.parse(r.requests[0]);
+ assertEquals(body.model,"gpt-6-luna");
+ assertEquals(body.max_completion_tokens,1200);
+ assertEquals(body.reasoning_effort,"low");
+ assertEquals(body.temperature,undefined);assertEquals(body.seed,undefined);assertEquals(body.max_tokens,undefined);
+ assertEquals(body.messages[0].role,"system");assertEquals(body.messages[1].role,"user");
+});
+for(const text of [""," \n\t"]) Deno.test(`P187 simulator ChatGPT empty answer ${JSON.stringify(text)} is not counted`,async()=>{
+ const r=await run(source,"simulator","",text,false,{admin:true,plano:"admin"});
+ assertEquals(r.data.results[0],{model:"ChatGPT",error:true,errorMessage:"A IA não trouxe uma resposta desta vez. Tente novamente.",response:"",mentionsBrand:false});
+ assertEquals(r.data.quota.charged,3);
+ const rows=r.usageInserts[0];
+ assertEquals(rows.find((row:any)=>row.engine==="ChatGPT").counted,false);
+ assertEquals(rows.find((row:any)=>row.engine==="ChatGPT").error_message,"A IA não trouxe uma resposta desta vez. Tente novamente.");
+});
+Deno.test("P187 simulator ChatGPT normal answer remains successful and counted",async()=>{
+ const r=await run(source,"simulator","","A vOnDeR é uma opção.",false,{admin:true,plano:"admin"});
+ assertEquals(r.data.results[0].error,undefined);
+ assertEquals(r.data.results[0].response,"A vOnDeR é uma opção.");
+ assertEquals(r.data.results[0].mentionsBrand,true);
+ assertEquals(r.data.quota.charged,4);
+ assertEquals(r.usageInserts[0].find((row:any)=>row.engine==="ChatGPT").counted,true);
+});
 Deno.test("P186-b2 reader deadline: 40 seconds aborts injected fetch and releases reservation",async()=>{
  const time=new FakeTime();let aborted=false;let began=false;
  try {
