@@ -772,6 +772,293 @@ export type Database = {
         }
         Relationships: []
       }
+      collection_answers: {
+        Row: {
+          brand_id: string
+          custo_usd: number | null
+          duracao_ms: number | null
+          engine: string
+          erro_msg: string | null
+          executado_em: string
+          id: string
+          model_version: string | null
+          question_id: string
+          reading_id: string
+          repetition: number
+          resposta_texto: string
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          custo_usd?: number | null
+          duracao_ms?: number | null
+          engine: string
+          erro_msg?: string | null
+          executado_em?: string
+          id?: string
+          model_version?: string | null
+          question_id: string
+          reading_id: string
+          repetition: number
+          resposta_texto?: string
+          status: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          custo_usd?: number | null
+          duracao_ms?: number | null
+          engine?: string
+          erro_msg?: string | null
+          executado_em?: string
+          id?: string
+          model_version?: string | null
+          question_id?: string
+          reading_id?: string
+          repetition?: number
+          resposta_texto?: string
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_answers_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "collection_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answers_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "collection_readings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_citations: {
+        Row: {
+          answer_id: string
+          brand_id: string
+          created_at: string
+          dominio: string
+          engine: string
+          id: string
+          posicao: number | null
+          reading_id: string
+          titulo: string | null
+          url: string | null
+          url_mascarada: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_id: string
+          brand_id: string
+          created_at?: string
+          dominio: string
+          engine: string
+          id?: string
+          posicao?: number | null
+          reading_id: string
+          titulo?: string | null
+          url?: string | null
+          url_mascarada?: boolean
+          user_id: string
+        }
+        Update: {
+          answer_id?: string
+          brand_id?: string
+          created_at?: string
+          dominio?: string
+          engine?: string
+          id?: string
+          posicao?: number | null
+          reading_id?: string
+          titulo?: string | null
+          url?: string | null
+          url_mascarada?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_citations_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: false
+            referencedRelation: "collection_answers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_citations_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_citations_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "collection_readings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_limits: {
+        Row: {
+          allowed_engines: string[]
+          daily_cost_cap_usd: number | null
+          min_days_between_readings: number
+          monthly_cost_cap_usd: number | null
+          plano: string
+          question_lock_days: number
+          questions_per_brand: number
+          repetitions: number
+        }
+        ComputedFields: never
+        Insert: {
+          allowed_engines: string[]
+          daily_cost_cap_usd?: number | null
+          min_days_between_readings: number
+          monthly_cost_cap_usd?: number | null
+          plano: string
+          question_lock_days: number
+          questions_per_brand: number
+          repetitions: number
+        }
+        Update: {
+          allowed_engines?: string[]
+          daily_cost_cap_usd?: number | null
+          min_days_between_readings?: number
+          monthly_cost_cap_usd?: number | null
+          plano?: string
+          question_lock_days?: number
+          questions_per_brand?: number
+          repetitions?: number
+        }
+        Relationships: []
+      }
+      collection_questions: {
+        Row: {
+          ativo: boolean
+          brand_id: string
+          confirmed_at: string | null
+          created_at: string
+          id: string
+          locked_until: string | null
+          origem: string
+          texto: string
+          updated_at: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          ativo?: boolean
+          brand_id: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          locked_until?: string | null
+          origem: string
+          texto: string
+          updated_at?: string
+          user_id: string
+        }
+        Update: {
+          ativo?: boolean
+          brand_id?: string
+          confirmed_at?: string | null
+          created_at?: string
+          id?: string
+          locked_until?: string | null
+          origem?: string
+          texto?: string
+          updated_at?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_questions_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_readings: {
+        Row: {
+          brand_id: string
+          cost_usd: number
+          created_at: string
+          engines: string[]
+          error_summary: string | null
+          estimated_cost_usd: number
+          finished_at: string | null
+          id: string
+          questions_count: number
+          repetitions: number
+          reserved_at: string
+          started_at: string | null
+          status: string
+          trigger: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          cost_usd?: number
+          created_at?: string
+          engines: string[]
+          error_summary?: string | null
+          estimated_cost_usd: number
+          finished_at?: string | null
+          id?: string
+          questions_count: number
+          repetitions: number
+          reserved_at?: string
+          started_at?: string | null
+          status?: string
+          trigger: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          cost_usd?: number
+          created_at?: string
+          engines?: string[]
+          error_summary?: string | null
+          estimated_cost_usd?: number
+          finished_at?: string | null
+          id?: string
+          questions_count?: number
+          repetitions?: number
+          reserved_at?: string
+          started_at?: string | null
+          status?: string
+          trigger?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_readings_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       competitors: {
         Row: {
           aprovado_pelo_usuario: boolean
@@ -1901,6 +2188,15 @@ export type Database = {
         Args: { p_id: string; p_success: boolean }
         Returns: undefined
       }
+      finish_collection_reading: {
+        Args: {
+          p_cost_usd: number
+          p_error: string
+          p_reading_id: string
+          p_status: string
+        }
+        Returns: undefined
+      }
       get_simulation_quota: { Args: { p_brand_id?: string }; Returns: Json }
       has_brand_access: { Args: { _brand_id: string }; Returns: boolean }
       has_role: {
@@ -1941,6 +2237,14 @@ export type Database = {
       }
       reserve_anonymous_diagnostic: {
         Args: Record<PropertyKey, never>
+        Returns: Json
+      }
+      reserve_collection_reading: {
+        Args: {
+          p_brand_id: string
+          p_estimated_cost_usd: number
+          p_trigger: string
+        }
         Returns: Json
       }
       reserve_simulation_quota: {
