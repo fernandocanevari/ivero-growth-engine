@@ -1,3 +1,4 @@
+import { firstSiteMethodIndex, METHOD_MARKER, METHOD_NOTE } from "@/lib/diagnostic-copy";
 import { useMemo, useState } from "react";
 import { motion } from "framer-motion";
 import {
@@ -16,7 +17,7 @@ import { useAuditReports } from "@/hooks/useAuditReports";
 import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { EmptyStatePage } from "@/components/dashboard/EmptyStatePage";
 import {
-  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend,
+  LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip, Legend, ReferenceLine,
   ResponsiveContainer, RadarChart, PolarGrid,
   PolarAngleAxis, PolarRadiusAxis, Radar,
 } from "recharts";
@@ -121,10 +122,12 @@ function PillarDetailCard({
   pillar,
   evolution,
   preferEvolution,
+  methodMonth,
 }: {
   pillar: ResolvedPillar;
   evolution: { month: string; score: number }[];
   preferEvolution?: boolean;
+  methodMonth?: string;
 }) {
   const PillarIcon = pillar.icon;
   const color = getScoreColor(pillar.score);
@@ -242,6 +245,7 @@ function PillarDetailCard({
                   <div className="h-56">
                     <ResponsiveContainer width="100%" height="100%">
                       <LineChart data={evolution}>
+                        {methodMonth && <ReferenceLine x={methodMonth} stroke="hsl(var(--muted-foreground))" strokeDasharray="5 5" label={{ value: METHOD_MARKER, position: "insideTopRight", fontSize: 11 }} />}
                         <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.5} />
                         <XAxis dataKey="month" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                         <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={30} />
@@ -257,6 +261,7 @@ function PillarDetailCard({
                       </LineChart>
                     </ResponsiveContainer>
                   </div>
+                  {methodMonth && <p className="text-xs text-muted-foreground">{METHOD_NOTE}</p>}
                   {pillar.previousScore !== pillar.score && (
                     <div className={`rounded-xl p-3 border text-xs ${trendUp ? "bg-emerald-50/80 border-emerald-200/60 text-emerald-700" : "bg-red-50/80 border-red-200/60 text-red-700"}`}>
                       {trendUp
@@ -403,6 +408,9 @@ export default function PilaresPage({ embedded }: { embedded?: boolean } = {}) {
     [history]
   );
 
+  const methodIndex = firstSiteMethodIndex(history as Array<typeof history[number] & { method?: string | null }>);
+  const methodMonth = methodIndex >= 0 ? timeLabels[methodIndex] : undefined;
+
   const evolutionByPillar = useMemo(() => {
     const map: Record<string, { month: string; score: number }[]> = {};
     if (history.length < 2) return map;
@@ -535,7 +543,7 @@ export default function PilaresPage({ embedded }: { embedded?: boolean } = {}) {
                 <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
                   <span className="h-1.5 w-1.5 rounded-full bg-primary" />
                   Tendência dos pilares ao longo do tempo
-                  <InfoTooltip text="Cada linha é um pilar. Compare as análises para ver se sua presença nas IAs está subindo ou caindo." />
+                  <InfoTooltip text="Cada linha é um pilar do preparo do seu site para as IAs. Acompanhe as mudanças no texto entre análises do mesmo método." />
                 </h2>
                 <p className="text-xs text-muted-foreground mt-1">
                   Clique nos nomes da legenda para isolar ou esconder um pilar.
@@ -545,6 +553,7 @@ export default function PilaresPage({ embedded }: { embedded?: boolean } = {}) {
               <div className="h-96">
                 <ResponsiveContainer width="100%" height="100%">
                   <LineChart data={trendSeries} margin={{ top: 8, right: 8, left: 0, bottom: 0 }}>
+                    {methodMonth && <ReferenceLine x={methodMonth} stroke="hsl(var(--muted-foreground))" strokeDasharray="5 5" label={{ value: METHOD_MARKER, position: "insideTopRight", fontSize: 11 }} />}
                     <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" strokeOpacity={0.5} />
                     <XAxis dataKey="label" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} />
                     <YAxis domain={trendYDomain} allowDataOverflow tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} axisLine={false} tickLine={false} width={30} />
@@ -594,6 +603,7 @@ export default function PilaresPage({ embedded }: { embedded?: boolean } = {}) {
                 </ResponsiveContainer>
               </div>
 
+              {methodMonth && <p className="text-xs text-muted-foreground">{METHOD_NOTE}</p>}
               {history.length < 2 ? (
                 <div className="rounded-xl border border-dashed border-border/70 bg-muted/30 p-4">
                   <p className="text-sm font-medium text-foreground">Sua linha de evolução começa aqui</p>
@@ -718,6 +728,7 @@ export default function PilaresPage({ embedded }: { embedded?: boolean } = {}) {
                 pillar={pillar}
                 evolution={evolutionByPillar[pillar.key] ?? []}
                 preferEvolution={embedded}
+                methodMonth={methodMonth}
               />
             </motion.div>
           ))}

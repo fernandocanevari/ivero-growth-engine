@@ -26,3 +26,5 @@
 - [x] P186-b1: temporary admin comparison now evaluates fixed-site text; additive migration, typed/mocked tests, regression and preservation checks. Paid comparison not run; cleanup still waits for the owner’s P177-b decision.
 
 - [x] P186-b2: production diagnostic site text, isolated 40s/45s deadlines/Luna, empty cloud, metadata/signup adoption; 1,010 Deno + 1 ignored live test, 1,261 Vitest, protected diff and mocked browser checks; only simulate-ai deployed, no real provider call.
+
+- [x] P186-c: evidence-based diagnostic wording, neutral engine chips and mixed-method chart markers; 183 files / 1,286 Vitest tests, isolated Preview/chart browser checks and protected-code preservation passed; no diagnostic/provider run.

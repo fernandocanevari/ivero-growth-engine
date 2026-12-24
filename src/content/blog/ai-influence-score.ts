@@ -115,11 +115,11 @@ export const post: BlogPost = {
     },
     {
       q: "Score baixo significa que minha marca tem problema?",
-      a: "Significa que ela tem invisibilidade na nova superfície de busca — o que vira problema rapidamente quando concorrentes investem em GEO. Marcas grandes com score abaixo de 40 estão em risco competitivo silencioso.",
+      a: "Significa que o texto do seu site ainda precisa explicar melhor o seu negócio para as IAs. A nota mede o preparo do site, não se a sua marca aparece nas respostas delas.",
     },
     {
       q: "Qual a diferença para o Share of Voice tradicional?",
-      a: "Share of Voice mede menções em mídia (TV, jornal, redes). AI Influence Score mede a presença ativa nas respostas que a sua audiência consome via IA — um canal onde mídia comprada não atua.",
+      a: "Share of Voice mede menções em mídia (TV, jornal, redes). O score do Diagnóstico da Ivero mede o preparo do seu site para as IAs, a partir do texto lido; ele não mede citações da marca nas respostas delas.",
     },
   ],
   related: [

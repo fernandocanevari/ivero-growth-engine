@@ -16,6 +16,7 @@ import type React from "react";
 import { Eye, ShieldCheck, Target, Rocket, Compass } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { buildPerceptionSnapshot } from "@/lib/perception-tags";
+import { friendlyEvidence, pillarStatus } from "@/lib/diagnostic-copy";
 
 export interface PillarCriterion {
   nome: string;
@@ -101,7 +102,6 @@ export const PILLAR_KEYS: { key: string; name: string }[] = [
 export const defaultAiEngines: AIEngineResult[] = [
   { name: "ChatGPT", found: false },
   { name: "Gemini", found: false },
-  { name: "Google Modo IA", found: false },
 ];
 
 export function extractBrandFromUrl(url: string): string {
@@ -116,57 +116,12 @@ export function extractBrandFromUrl(url: string): string {
 
 /* ── Build dynamic pillar details from analysis ── */
 export function buildPillarDetails(pillarResults: PillarAnalysis[]) {
-  const pillarConfig: Record<string, { icon: React.ElementType; summaryGood: string; summaryMid: string; summaryBad: string; strengths: string[]; weaknesses: string[]; recGood: string; recBad: string }> = {
-    Clareza: {
-      icon: Eye,
-      summaryGood: "Sua marca comunica de forma direta o que faz e para quem.",
-      summaryMid: "Sua comunicação é parcialmente clara, mas pode ser mais direta.",
-      summaryBad: "Falta clareza na comunicação — IAs não compreendem sua proposta.",
-      strengths: ["Headline objetiva → IA compreende o core business rapidamente", "Benefícios claros → Aumenta chances de recomendação contextual"],
-      weaknesses: ["Proposta de valor confusa → IA não sabe o que sua empresa faz", "Mensagem genérica → Reduz diferenciação nas respostas de IA"],
-      recGood: "Mantenha a comunicação clara e reforce a diferenciação competitiva.",
-      recBad: "Reforce a proposta única de valor e a diferenciação competitiva para maximizar o impacto em respostas de IA.",
-    },
-    Autoridade: {
-      icon: ShieldCheck,
-      summaryGood: "Sua marca é reconhecida como autoridade pelas IAs.",
-      summaryMid: "Autoridade parcial — algumas IAs reconhecem, outras não.",
-      summaryBad: "Autoridade baixa reduz drasticamente a chance de recomendação nas IAs.",
-      strengths: ["Reconhecimento detectado → IAs citam sua marca como referência", "Presença online sólida → Base de autoridade identificada"],
-      weaknesses: ["Ausência de backlinks de qualidade → IA não reconhece referências externas", "Sem menções em mídia especializada → Reduz credibilidade algorítmica", "Conteúdo técnico insuficiente → Limita profundidade de indexação por IA"],
-      recGood: "Continue investindo em conteúdo de autoridade e backlinks de qualidade.",
-      recBad: "Invista em backlinks de alta qualidade, menções em mídia especializada e conteúdo técnico aprofundado.",
-    },
-    Conversão: {
-      icon: Target,
-      summaryGood: "IAs recomendam sua marca ativamente quando perguntadas.",
-      summaryMid: "CTAs presentes mas sem otimização para jornadas vindas de IA.",
-      summaryBad: "Baixa conversão — visitantes vindos de IA não se tornam clientes.",
-      strengths: ["CTAs visíveis → Caminho de conversão existente", "Formulário acessível → Ponto de contato disponível"],
-      weaknesses: ["Sem landing pages para tráfego de IA → Perde visitantes que chegam via respostas", "Ausência de prova social contextual → Reduz taxa de conversão em 40%"],
-      recGood: "Otimize as landing pages para visitantes vindos de respostas de IA.",
-      recBad: "Crie landing pages específicas para visitantes vindos de respostas de IA, com contexto personalizado e prova social.",
-    },
-    Posicionamento: {
-      icon: Rocket,
-      summaryGood: "Posicionamento forte — IAs destacam sua marca no mercado.",
-      summaryMid: "Posicionamento técnico sólido, mas falta diferenciação emocional.",
-      summaryBad: "Posicionamento fraco faz a IA recomendar concorrentes no seu lugar.",
-      strengths: ["Linguagem profissional → Consistência na comunicação", "Foco em valor → Diferenciação por benefício detectada"],
-      weaknesses: ["Sem storytelling → IA gera respostas genéricas sobre sua marca", "Elementos aspiracionais ausentes → Reduz engajamento nas recomendações"],
-      recGood: "Mantenha o storytelling e adicione mais elementos de diferenciação.",
-      recBad: "Adicione elementos aspiracionais e storytelling à comunicação para que IAs gerem respostas mais humanizadas.",
-    },
-    Relevância: {
-      icon: Compass,
-      summaryGood: "Sua marca é citada em contextos altamente relevantes ao seu nicho.",
-      summaryMid: "Relevância parcial — sua marca aparece em alguns contextos do setor.",
-      summaryBad: "Baixa relevância contextual — IAs não associam sua marca ao seu nicho.",
-      strengths: ["Presença em buscas do setor → IA associa sua marca ao nicho correto", "Citações em contextos relevantes → Reforça autoridade temática"],
-      weaknesses: ["Ausência em discussões do setor → IA não conecta sua marca ao nicho", "Falta de conteúdo contextual → Reduz associação temática nas respostas de IA"],
-      recGood: "Mantenha a produção de conteúdo relevante ao nicho e amplie a presença em discussões do setor.",
-      recBad: "Produza conteúdo altamente relevante ao seu nicho e participe ativamente de discussões e publicações do setor.",
-    },
+  const pillarConfig: Record<string, { icon: React.ElementType; recGood: string; recBad: string }> = {
+    Clareza: { icon: Eye, recGood: "Seu texto já explica bem o que você faz e para quem. Mantenha isso na página inicial e nas páginas de serviços.", recBad: "Diga logo no início da página inicial o que você faz, para quem e onde atende, em frases simples." },
+    Autoridade: { icon: ShieldCheck, recGood: "Mantenha as provas visíveis e atualizadas: números, prêmios, certificações e depoimentos.", recBad: "Reúna num lugar visível do site os seus números, prêmios, certificações e depoimentos de clientes." },
+    Conversão: { icon: Target, recGood: "Seus caminhos de contato estão claros. Mantenha telefone, WhatsApp ou formulário perto do que você oferece.", recBad: "Deixe claro o próximo passo: telefone, WhatsApp ou formulário visíveis nas páginas em que você explica o que oferece." },
+    Posicionamento: { icon: Rocket, recGood: "Você já se diferencia no texto. Continue mostrando o que só você faz.", recBad: "Escreva o que torna a sua empresa diferente das outras: para quem você é a melhor escolha e por quê." },
+    Relevância: { icon: Compass, recGood: "Seu texto já fala das necessidades do seu público. Continue cobrindo as perguntas que seus clientes fazem.", recBad: "Escreva sobre as dúvidas reais dos seus clientes e use as palavras que eles usam para procurar você." },
   };
 
   return pillarResults.map((p) => {
@@ -190,8 +145,8 @@ export function buildPillarDetails(pillarResults: PillarAnalysis[]) {
       };
     }
 
-    const status = p.radarValue >= 70 ? "Forte" as const : p.radarValue >= 40 ? "Moderado" as const : "Crítico" as const;
-    const summary = p.radarValue >= 70 ? config.summaryGood : p.radarValue >= 40 ? config.summaryMid : config.summaryBad;
+    const status = pillarStatus(p.radarValue);
+    const summary = p.radarValue >= 70 ? "Este ponto do seu site está bem resolvido." : p.radarValue >= 40 ? "Este ponto está parcialmente resolvido: há espaço para melhorar." : "Este ponto está pouco claro no texto do seu site.";
     const recommendation = p.radarValue >= 60 ? config.recGood : config.recBad;
 
     return {
@@ -203,8 +158,8 @@ export function buildPillarDetails(pillarResults: PillarAnalysis[]) {
       status,
       summary,
       criterios: p.criterios,
-      strengths: p.mentions > 0 ? config.strengths : [config.strengths[0]],
-      weaknesses: p.mentions < 3 ? config.weaknesses : undefined,
+      strengths: p.criterios.filter(c => c.score >= 70).map(c => friendlyEvidence(c.justificativa)).filter(Boolean),
+      weaknesses: p.criterios.filter(c => c.score < 50).map(c => friendlyEvidence(c.justificativa)).filter(Boolean),
       recommendation,
     };
   }).filter(Boolean);

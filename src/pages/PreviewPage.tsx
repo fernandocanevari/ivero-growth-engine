@@ -1,4 +1,5 @@
-import { siteUnreadableMessage } from "@/lib/diagnostic-engine";
+import { siteUnreadableMessage, buildPillarDetails, defaultAiEngines, type DiagnosticSiteRead } from "@/lib/diagnostic-engine";
+import { AUTHORITY_EXPLANATION, scoreLevel, pillarSignals, diagnosticIntro, evaluatedEngines, siteReadLine, finalDiagnostic, mainEvidence, actionDescription, weakestPillarPhrase } from "@/lib/diagnostic-copy";
 import { TurnstileCheck } from "@/components/TurnstileCheck";
 import { usePublicBotCheck } from "@/hooks/usePublicBotCheck";
 import { publicDiagnosticIssue, type PublicDiagnosticIssue } from "@/lib/turnstile";
@@ -131,140 +132,16 @@ interface PillarAnalysis {
   aiDetails: { model: string; mentioned: boolean; score: number; justificativa: string }[];
 }
 
-/* ── Estado inicial dos motores: nada "encontrado" até um modelo real responder ── */
-const defaultAiEngines: AIEngineResult[] = [
-  { name: "ChatGPT", found: false },
-  { name: "Gemini", found: false },
-  { name: "Google Modo IA", found: false },
-];
-
-
-/* (Per-pillar prompts foram substituídos pelo modo "diagnostico" — a edge function agora usa o prompt do Radar Estratégico IVERO e retorna scores 0-100 + justificativa por pilar em uma única chamada por modelo.) */
-
-/* ── Build dynamic pillar details from analysis ── */
-function buildPillarDetails(pillarResults: PillarAnalysis[]) {
-  const pillarConfig: Record<string, { icon: React.ElementType; summaryGood: string; summaryMid: string; summaryBad: string; strengths: string[]; weaknesses: string[]; recGood: string; recBad: string }> = {
-    Clareza: {
-      icon: Eye,
-      summaryGood: "Sua marca comunica de forma direta o que faz e para quem.",
-      summaryMid: "Sua comunicação é parcialmente clara, mas pode ser mais direta.",
-      summaryBad: "Falta clareza na comunicação — IAs não compreendem sua proposta.",
-      strengths: ["Headline objetiva → IA compreende o core business rapidamente", "Benefícios claros → Aumenta chances de recomendação contextual"],
-      weaknesses: ["Proposta de valor confusa → IA não sabe o que sua empresa faz", "Mensagem genérica → Reduz diferenciação nas respostas de IA"],
-      recGood: "Mantenha a comunicação clara e reforce a diferenciação competitiva.",
-      recBad: "Reforce a proposta única de valor e a diferenciação competitiva para maximizar o impacto em respostas de IA.",
-    },
-    Autoridade: {
-      icon: ShieldCheck,
-      summaryGood: "Sua marca é reconhecida como autoridade pelas IAs.",
-      summaryMid: "Autoridade parcial — algumas IAs reconhecem, outras não.",
-      summaryBad: "Autoridade baixa reduz drasticamente a chance de recomendação nas IAs.",
-      strengths: ["Reconhecimento detectado → IAs citam sua marca como referência", "Presença online sólida → Base de autoridade identificada"],
-      weaknesses: ["Ausência de backlinks de qualidade → IA não reconhece referências externas", "Sem menções em mídia especializada → Reduz credibilidade algorítmica", "Conteúdo técnico insuficiente → Limita profundidade de indexação por IA"],
-      recGood: "Continue investindo em conteúdo de autoridade e backlinks de qualidade.",
-      recBad: "Invista em backlinks de alta qualidade, menções em mídia especializada e conteúdo técnico aprofundado.",
-    },
-    Conversão: {
-      icon: Target,
-      summaryGood: "IAs recomendam sua marca ativamente quando perguntadas.",
-      summaryMid: "CTAs presentes mas sem otimização para jornadas vindas de IA.",
-      summaryBad: "Baixa conversão — visitantes vindos de IA não se tornam clientes.",
-      strengths: ["CTAs visíveis → Caminho de conversão existente", "Formulário acessível → Ponto de contato disponível"],
-      weaknesses: ["Sem landing pages para tráfego de IA → Perde visitantes que chegam via respostas", "Ausência de prova social contextual → Reduz taxa de conversão em 40%"],
-      recGood: "Otimize as landing pages para visitantes vindos de respostas de IA.",
-      recBad: "Crie landing pages específicas para visitantes vindos de respostas de IA, com contexto personalizado e prova social.",
-    },
-    Posicionamento: {
-      icon: Rocket,
-      summaryGood: "Posicionamento forte — IAs destacam sua marca no mercado.",
-      summaryMid: "Posicionamento técnico sólido, mas falta diferenciação emocional.",
-      summaryBad: "Posicionamento fraco faz a IA recomendar concorrentes no seu lugar.",
-      strengths: ["Linguagem profissional → Consistência na comunicação", "Foco em valor → Diferenciação por benefício detectada"],
-      weaknesses: ["Sem storytelling → IA gera respostas genéricas sobre sua marca", "Elementos aspiracionais ausentes → Reduz engajamento nas recomendações"],
-      recGood: "Mantenha o storytelling e adicione mais elementos de diferenciação.",
-      recBad: "Adicione elementos aspiracionais e storytelling à comunicação para que IAs gerem respostas mais humanizadas.",
-    },
-    Relevância: {
-      icon: Compass,
-      summaryGood: "Sua marca é citada em contextos altamente relevantes ao seu nicho.",
-      summaryMid: "Relevância parcial — sua marca aparece em alguns contextos do setor.",
-      summaryBad: "Baixa relevância contextual — IAs não associam sua marca ao seu nicho.",
-      strengths: ["Presença em buscas do setor → IA associa sua marca ao nicho correto", "Citações em contextos relevantes → Reforça autoridade temática"],
-      weaknesses: ["Ausência em discussões do setor → IA não conecta sua marca ao nicho", "Falta de conteúdo contextual → Reduz associação temática nas respostas de IA"],
-      recGood: "Mantenha a produção de conteúdo relevante ao nicho e amplie a presença em discussões do setor.",
-      recBad: "Produza conteúdo altamente relevante ao seu nicho e participe ativamente de discussões e publicações do setor.",
-    },
-  };
-
-  return pillarResults.map((p) => {
-    const config = pillarConfig[p.name];
-    if (!config) return null;
-
-    // Sem nenhum modelo válido neste pilar: nada de score, banda ou diagnóstico inventado.
-    if (!p.hasData) {
-      return {
-        name: p.name,
-        score: null as number | null,
-        hasData: false,
-        icon: config.icon,
-        color: "muted",
-        status: "Sem dados" as const,
-        summary: "Nenhum modelo de IA retornou avaliação para este pilar nesta análise.",
-        criterios: [] as PillarCriterion[],
-        strengths: [] as string[],
-        weaknesses: undefined,
-        recommendation: "Repita a análise para obter a leitura deste pilar.",
-      };
-    }
-
-    const status = p.radarValue >= 70 ? "Forte" as const : p.radarValue >= 40 ? "Moderado" as const : "Crítico" as const;
-    const summary = p.radarValue >= 70 ? config.summaryGood : p.radarValue >= 40 ? config.summaryMid : config.summaryBad;
-    const recommendation = p.radarValue >= 60 ? config.recGood : config.recBad;
-
-    return {
-      name: p.name,
-      score: p.radarValue as number | null,
-      hasData: true,
-      icon: config.icon,
-      color: p.radarValue >= 70 ? "emerald" : p.radarValue >= 40 ? "amber" : "red",
-      status,
-      summary,
-      criterios: p.criterios,
-      strengths: p.mentions > 0 ? config.strengths : [config.strengths[0]],
-      weaknesses: p.mentions < 3 ? config.weaknesses : undefined,
-      recommendation,
-    };
-
-  }).filter(Boolean);
-}
-
 /* ── Score band helper (Crítico / Insuficiente / Sólido / Referência) ── */
-function getScoreBand(score: number) {
+export function getScoreBand(score: number) {
   if (score < 40) return { label: "Crítico", color: "red" as const };
   if (score < 60) return { label: "Insuficiente", color: "amber" as const };
   if (score < 80) return { label: "Sólido", color: "blue" as const };
   return { label: "Referência", color: "emerald" as const };
 }
 
-/* ── Dynamic phrase for weakest pillar ── */
-function getWeakestPillarPhrase(dynamicRadarData: { subject: string; value: number }[]): string {
-  const weakest = [...dynamicRadarData].sort((a, b) => a.value - b.value)[0];
-  const phrases: Record<string, string> = {
-    Clareza: "Falta de clareza diminui a compreensão da IA sobre sua proposta de valor.",
-    Autoridade: "Autoridade baixa reduz drasticamente a chance de recomendação nas IAs.",
-    Conversão: "Baixa conversão significa que visitantes vindos de IA não se tornam clientes.",
-    Posicionamento: "Posicionamento fraco faz a IA recomendar concorrentes no seu lugar.",
-    Relevância: "Baixa relevância contextual faz a IA não associar sua marca ao seu nicho.",
-  };
-  return phrases[weakest?.subject] || phrases["Autoridade"];
-}
-
-/* ── Score level helper ── */
-function getScoreLevel(score: number) {
-  if (score <= 40) return { label: "Invisível", color: "red", emoji: "🔴", message: "Sua marca está sendo pouco recomendada nas IAs da sua categoria." };
-  if (score <= 70) return { label: "Competindo", color: "amber", emoji: "🟡", message: "Você está abaixo do nível competitivo ideal para recomendação em IA." };
-  return { label: "Influenciando", color: "emerald", emoji: "🟢", message: "Sua marca já tem forte presença nas IAs — agora é hora de consolidar liderança." };
-}
+const getWeakestPillarPhrase = weakestPillarPhrase;
+export function getScoreLevel(score: number) { return scoreLevel(getScoreBand(score)); }
 
 const iveroFeatures = [
   { icon: Activity, label: "Monitoramento Multi-IA", desc: "Presença em ChatGPT, Gemini e Gemini +Google" },
@@ -278,7 +155,7 @@ const iveroFeatures = [
 /* ── Título da ação prioritária por pilar (o texto vem de recBad/recGood em buildPillarDetails) ── */
 const PILLAR_ACTION_TITLE: Record<string, string> = {
   Clareza: "Reescrever headline e proposta de valor",
-  Autoridade: "Estruturar página de autoridade técnica",
+  Autoridade: "Mostre as suas provas no site",
   Conversão: "Criar landing pages para tráfego de IA",
   Posicionamento: "Definir e declarar o território de mercado",
   Relevância: "Produzir conteúdo de cobertura semântica do nicho",
@@ -390,7 +267,7 @@ function LoadingScreen({ currentStep, progress }: { currentStep: number; progres
 
 
 /* ── Animated Score Circle ── */
-function ScoreCircle({ score, benchmark }: { score: number; benchmark: number }) {
+function ScoreCircle({ score }: { score: number }) {
   const circumference = 2 * Math.PI * 45;
   const [animatedScore, setAnimatedScore] = useState(0);
   const level = getScoreLevel(score);
@@ -410,11 +287,7 @@ function ScoreCircle({ score, benchmark }: { score: number; benchmark: number })
     return () => cancelAnimationFrame(frame);
   }, [score]);
 
-  const getScoreColor = (val: number) => {
-    if (val <= 40) return "hsl(0, 72%, 51%)";
-    if (val <= 70) return "hsl(38, 92%, 50%)";
-    return "hsl(142, 71%, 45%)";
-  };
+  const getScoreColor = (val: number) => ({ red: "hsl(0, 72%, 51%)", amber: "hsl(38, 92%, 50%)", blue: "hsl(199, 89%, 48%)", emerald: "hsl(142, 71%, 45%)" }[getScoreBand(val).color]);
 
   return (
     <div className="space-y-6">
@@ -442,7 +315,7 @@ function ScoreCircle({ score, benchmark }: { score: number; benchmark: number })
         <div className="flex-1 space-y-4 text-center sm:text-left">
           <div>
             <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
-              <p className="text-base font-display font-semibold text-foreground">Score de Presença GEO</p>
+              <p className="text-base font-display font-semibold text-foreground">Preparo do seu site para as IAs</p>
               {(() => {
                 const band = getScoreBand(score);
                 const bandClass =
@@ -460,12 +333,12 @@ function ScoreCircle({ score, benchmark }: { score: number; benchmark: number })
                 );
               })()}
             </div>
-            <p className="text-xs text-muted-foreground mt-1">Índice de influência da sua marca nas IAs generativas</p>
+            <p className="text-xs text-muted-foreground mt-1">Como o texto do seu site explica o seu negócio para as IAs</p>
           </div>
           <div className="space-y-3">
             <div>
               <div className="flex items-center justify-between text-xs mb-1">
-                <span className="text-muted-foreground">Sua marca</span>
+                <span className="text-muted-foreground">Seu site</span>
                 <span className="font-semibold text-foreground">{score}%</span>
               </div>
               <div className="h-2.5 rounded-full bg-muted overflow-hidden">
@@ -475,20 +348,6 @@ function ScoreCircle({ score, benchmark }: { score: number; benchmark: number })
                   initial={{ width: 0 }}
                   animate={{ width: `${score}%` }}
                   transition={{ duration: 2, ease: "easeOut" }}
-                />
-              </div>
-            </div>
-            <div>
-              <div className="flex items-center justify-between text-xs mb-1">
-                <span className="text-muted-foreground">Média do setor</span>
-                <span className="font-semibold text-foreground">{benchmark}%</span>
-              </div>
-              <div className="h-2.5 rounded-full bg-muted overflow-hidden">
-                <motion.div
-                  className="h-full rounded-full bg-muted-foreground/30"
-                  initial={{ width: 0 }}
-                  animate={{ width: `${benchmark}%` }}
-                  transition={{ duration: 2, delay: 0.3, ease: "easeOut" }}
                 />
               </div>
             </div>
@@ -527,7 +386,7 @@ function ScoreCircle({ score, benchmark }: { score: number; benchmark: number })
 }
 
 /* ── Diagnostic Report ── */
-function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dynamicRadarData, dynamicPillarDetails }: { siteUrl: string; aiEngines: AIEngineResult[]; geoScore: number; scoreIsReal?: boolean; dynamicRadarData: { subject: string; value: number; fullMark: number }[]; dynamicPillarDetails: any[] }) {
+export function DiagnosticReport({ siteUrl, aiEngines, geoScore, siteRead, scoreIsReal = true, dynamicRadarData, dynamicPillarDetails }: { siteRead?: DiagnosticSiteRead | null; siteUrl: string; aiEngines: AIEngineResult[]; geoScore: number; scoreIsReal?: boolean; dynamicRadarData: { subject: string; value: number; fullMark: number }[]; dynamicPillarDetails: any[] }) {
   // Score real ou nada: nunca propagar número fabricado para lead/proposta.
   const scoreForRecords: number | null = scoreIsReal && geoScore > 0 ? geoScore : null;
 
@@ -798,9 +657,9 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
               {siteUrl || "Seu site"}
             </h1>
             <p className="text-base sm:text-lg text-muted-foreground">
-              A IA está decidindo quem recomendar. Veja onde sua marca se posiciona.
+              {diagnosticIntro(aiEngines)}
             </p>
-            {/* Plan indicator removed — avoid impression everything is locked */}
+            {siteRead && <p className="text-xs text-muted-foreground">{siteReadLine(siteRead)}</p>}
           </div>
         </AnimatedSection>
 
@@ -808,28 +667,15 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
         <AnimatedSection delay={0.1}>
           <PremiumCard glow>
             <div className="space-y-6">
-              <ScoreCircle score={geoScore} benchmark={58} />
+              <ScoreCircle score={geoScore} />
 
               <div className="pt-5 border-t border-border/60 space-y-3">
-                <div className="flex items-center gap-3">
-                  <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Presença nas IAs</p>
-                  <span className="px-3.5 py-1.5 rounded-full bg-amber-50 text-amber-700 text-xs font-semibold border border-amber-200/60 shadow-sm">
-                    Sentimento Misto
-                  </span>
-                </div>
+                <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">IAs que avaliaram o texto</p>
                 <div className="flex flex-wrap items-center gap-2">
-                  {aiEngines.map((engine) => (
-                    <span
-                      key={engine.name}
-                      className={`inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium transition-all ${
-                        engine.found
-                          ? "bg-primary/10 border border-primary/25 text-foreground shadow-sm"
-                          : "bg-muted/60 border border-border/60 text-muted-foreground"
-                      }`}
-                    >
-                      <span className={`w-2 h-2 rounded-full ${engine.found ? "bg-emerald-500 shadow-[0_0_6px_hsl(142,71%,45%/0.5)]" : "bg-muted-foreground/30"}`} />
+                  {evaluatedEngines(aiEngines).map((engine) => (
+                    <span key={engine.name} className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-full text-xs font-medium bg-muted/60 border border-border/60 text-foreground">
                       {engineLabel(engine.name)}
-                      {engine.found && <CheckCircle2 className="w-3.5 h-3.5 text-emerald-500" />}
+                      {engine.error ? <span className="text-muted-foreground">não respondeu</span> : <CheckCircle2 aria-label="avaliou" className="w-3.5 h-3.5 text-muted-foreground" />}
                     </span>
                   ))}
                 </div>
@@ -839,8 +685,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
               {(() => {
                 const scored = (dynamicPillarDetails || []).filter((p: any) => p?.hasData && typeof p.score === "number");
                 if (scored.length === 0) return null;
-                const strong = scored.filter((p: any) => p.score >= 60).length;
-                const critical = scored.length - strong;
+                const { strong, critical } = pillarSignals(scored);
                 return (
                   <div className="pt-5 border-t border-border/60 space-y-2">
                     <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest">Leitura dos pilares</p>
@@ -871,13 +716,15 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
         <AnimatedSection delay={0.12}>
           <PremiumCard>
             <div className="space-y-5">
-              <SectionHeader icon={Target} title="Radar Estratégico" subtitle="Os 5 pilares que determinam se a IA recomenda sua marca" />
+              <SectionHeader icon={Target} title="Radar Estratégico" subtitle="Os 5 pilares do preparo do texto do seu site para as IAs" />
+              {!leadSubmitted && <p className="text-xs text-muted-foreground">{AUTHORITY_EXPLANATION}</p>}
 
               {(() => {
                 // Quando bloqueado: o pentágono aparece nítido, mas apenas os nomes dos 2
                 // pilares mais fracos ficam legíveis — os outros 3 aparecem borrados.
                 const scoredPillars = (dynamicPillarDetails || []).filter((p: any) => p?.hasData && typeof p.score === "number");
-                const weakestNames = [...scoredPillars].sort((a: any, b: any) => a.score - b.score).slice(0, 2).map((p: any) => p.name);
+                const signals = pillarSignals(scoredPillars);
+                const weakestNames = [...signals.red, ...signals.amber];
 
                 const TeaserTick = (props: any) => {
                   const { payload, x, y, textAnchor } = props;
@@ -888,11 +735,11 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                       y={y}
                       dy={4}
                       textAnchor={textAnchor}
-                      className={revealed ? "fill-red-700" : "fill-foreground/70"}
+                      className={signals.red.includes(payload.value) ? "fill-red-700" : signals.amber.includes(payload.value) ? "fill-amber-700" : "fill-foreground/70"}
                       fontSize={12}
                       fontWeight={revealed ? 700 : 500}
-                      filter={revealed ? undefined : "url(#teaserLabelBlur)"}
-                      aria-hidden={revealed ? undefined : true}
+                      filter={revealed || leadSubmitted ? undefined : "url(#teaserLabelBlur)"}
+                      aria-hidden={revealed || leadSubmitted ? undefined : true}
                     >
                       {payload.value}
                     </text>
@@ -907,7 +754,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                         <PolarGrid stroke="hsl(var(--border))" strokeOpacity={0.6} />
                         <PolarAngleAxis
                           dataKey="subject"
-                          tick={locked && weakestNames.length === 2 ? (TeaserTick as any) : { fontSize: 12, fill: "hsl(var(--foreground))", fontWeight: 500 }}
+                          tick={((props: any) => <TeaserTick {...props} />) as any}
                         />
 
                         <PolarRadiusAxis angle={90} domain={[0, 100]} tick={false} axisLine={false} />
@@ -931,7 +778,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
 
                       </RadarChart>
                     </ResponsiveContainer>
-                    {locked && weakestNames.length === 2 && (
+                    {locked && weakestNames.length > 0 && (
                       <div className="absolute bottom-0 left-1/2 -translate-x-1/2 inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full text-[11px] font-medium bg-muted/70 text-muted-foreground border border-border/60">
                         <Lock className="w-3 h-3" />
                         Scores e demais pilares bloqueados
@@ -987,17 +834,11 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
           if (scored.length === 0) return null;
 
           const weakest: any = [...scored].sort((a: any, b: any) => a.score - b.score)[0];
-          const topCriterio = [...(weakest.criterios || [])].sort((a: any, b: any) => (b?.peso || 0) - (a?.peso || 0))[0];
-          const criterioText: string = topCriterio?.justificativa?.trim() || weakest.summary;
+          const criterioText: string = mainEvidence(weakest.criterios) || weakest.summary;
           const WeakIcon = weakest.icon;
           const actionTitle = PILLAR_ACTION_TITLE[weakest.name] || PILLAR_ACTION_TITLE["Autoridade"];
-          const actionDesc: string = weakest.recommendation;
-          const diagnosticoTeaser =
-            geoScore <= 40
-              ? "Sua marca está praticamente invisível para as IAs generativas. Isso significa que quando potenciais clientes perguntam sobre soluções do seu mercado, sua empresa não aparece nas respostas."
-              : geoScore <= 70
-              ? "Sua marca tem presença parcial nas IAs, mas ainda não é referência. Alguns modelos a reconhecem, enquanto outros a ignoram completamente."
-              : "Sua marca já tem forte presença nas IAs generativas. A maioria dos modelos a reconhece e recomenda quando questionados sobre o seu mercado.";
+          const actionDesc: string = actionDescription(weakest.recommendation, weakest.criterios);
+          const diagnosticoTeaser = finalDiagnostic(geoScore, dynamicRadarData, siteRead);
 
           const scrollToGate = () => document.getElementById("lead-gate")?.scrollIntoView({ behavior: "smooth", block: "center" });
 
@@ -1029,6 +870,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                         </div>
                       </div>
                       <PartialReveal text={criterioText} revealRatio={0.45} />
+                      {weakest.name === "Autoridade" && <p className="text-xs text-muted-foreground">{AUTHORITY_EXPLANATION}</p>}
                     </div>
                     <button onClick={scrollToGate} className="text-xs font-semibold text-primary hover:underline">
                       Ver os 5 pilares completos
@@ -1042,7 +884,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                 <PremiumCard>
                   <div className="space-y-4">
                     <div className="flex items-start justify-between gap-3">
-                      <SectionHeader icon={Brain} title="Diagnóstico Final" subtitle="A leitura executiva sobre o futuro da sua marca em IA" />
+                      <SectionHeader icon={Brain} title="Diagnóstico Final" subtitle="O que o texto do seu site explica e onde pode melhorar" />
                       <SampleBadge label="Trecho parcial" />
                     </div>
                     <div className="rounded-xl border border-border/60 bg-muted/20 p-4">
@@ -1114,7 +956,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                     Desbloqueie a análise completa
                   </h2>
                   <p className="text-sm text-primary-foreground/70 max-w-md mx-auto">
-                    Você já viu seu score e sua presença nas IAs. Preencha abaixo para liberar o Radar Estratégico, os 5 pilares detalhados, o diagnóstico final e o plano de ação.
+                    Você já viu como o texto do seu site está preparado para as IAs. Preencha abaixo para liberar o Radar Estratégico, os 5 pilares detalhados, o diagnóstico final e o plano de ação.
                   </p>
                 </div>
                 <form onSubmit={handleLeadSubmit} className="flex flex-col gap-3 max-w-sm mx-auto">
@@ -1261,7 +1103,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                       Diagnóstico <span className="text-gradient">Detalhado</span>
                     </h2>
                     <p className="text-sm sm:text-base text-foreground/80 font-medium">
-                      Cada pilar impacta diretamente se a IA <strong className="text-primary">recomenda</strong> ou <strong className="text-primary">ignora</strong> sua marca.
+                      Cada pilar mostra um ponto do <strong className="text-primary">preparo do texto do seu site</strong> para as IAs.
                     </p>
                   </div>
                 </div>
@@ -1331,6 +1173,8 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
 
                       </div>
 
+                      {pillar.name === "Autoridade" && <p className="text-xs text-muted-foreground leading-relaxed">{AUTHORITY_EXPLANATION}</p>}
+                      {mainEvidence(pillar.criterios) && <p className="text-sm text-foreground leading-relaxed">{mainEvidence(pillar.criterios)}</p>}
                       {/* Sub-criterio details intentionally reserved for the executive dashboard */}
 
                       {pillar.strengths.length > 0 && (
@@ -1379,7 +1223,7 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
             <AnimatedSection delay={0.54}>
               <PremiumCard glow>
                 <div className="space-y-4">
-                  <SectionHeader icon={Brain} title="Diagnóstico Final" subtitle="A análise mais importante sobre o futuro da sua marca em IA" />
+                  <SectionHeader icon={Brain} title="Diagnóstico Final" subtitle="O que o texto do seu site explica e onde pode melhorar" />
                   {(() => {
                     const sorted = [...dynamicRadarData].sort((a, b) => a.value - b.value);
                     const weakest1 = sorted[0]?.subject || "Autoridade";
@@ -1387,16 +1231,9 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                     return (
                       <div className="space-y-3">
                         <p className="text-sm text-foreground leading-relaxed font-medium">
-                          {geoScore <= 40
-                            ? "Sua marca está praticamente invisível para as IAs generativas. Isso significa que quando potenciais clientes perguntam sobre soluções do seu mercado, sua empresa não aparece nas respostas."
-                            : geoScore <= 70
-                            ? "Sua marca tem presença parcial nas IAs, mas ainda não é referência. Alguns modelos a reconhecem, enquanto outros a ignoram completamente."
-                            : "Sua marca já tem forte presença nas IAs generativas. A maioria dos modelos a reconhece e recomenda quando questionados sobre o seu mercado."}
+                          {finalDiagnostic(geoScore, dynamicRadarData, siteRead)}
                         </p>
-                        <p className="text-sm text-foreground leading-relaxed">
-                          Os pilares de <strong>{weakest1}</strong> e <strong>{weakest2}</strong> são os que mais limitam sua capacidade de ser
-                          recomendado. Enquanto seus concorrentes investem nesses pontos, sua marca perde mercado de forma invisível.
-                        </p>
+
                       </div>
                     );
                   })()}
@@ -1423,13 +1260,10 @@ function DiagnosticReport({ siteUrl, aiEngines, geoScore, scoreIsReal = true, dy
                       onCopy={(e) => e.preventDefault()}
                       onContextMenu={(e) => e.preventDefault()}
                     >
-                      {[
-                        { t: "Reescrever headline e proposta de valor", d: "Aplicar fórmula de clareza GEO para que IAs identifiquem instantaneamente seu core business." },
-                        { t: "Estruturar página de autoridade técnica", d: "Construir hub de conteúdo aprofundado com sinais de E-E-A-T para indexação por LLMs." },
-                        { t: "Criar landing pages para tráfego de IA", d: "Páginas otimizadas com contexto, prova social e CTA assertivo para visitantes vindos de respostas generativas." },
-                        { t: "Conquistar menções em mídia especializada", d: "Plano de PR digital direcionado às fontes que alimentam treinamento e RAG dos principais modelos." },
-                        { t: "Implementar marcação semântica e schema", d: "Schema.org, FAQ e dados estruturados para que IAs interpretem corretamente seu posicionamento." },
-                      ].map((item, i) => (
+                      {(dynamicPillarDetails || []).map((pillar: any) => ({
+                        t: PILLAR_ACTION_TITLE[pillar.name],
+                        d: actionDescription(pillar.recommendation, pillar.criterios),
+                      })).map((item, i) => (
                         <div key={i} className="flex items-start gap-3">
                           <div className="flex items-center justify-center w-7 h-7 rounded-lg bg-ivero-gradient text-primary-foreground text-xs font-bold shrink-0">
                             {i + 1}
@@ -1737,6 +1571,7 @@ export default function PreviewPage() {
   const [progress, setProgress] = useState(0);
   const [aiEngines, setAiEngines] = useState<AIEngineResult[]>(defaultAiEngines);
   const [geoScore, setGeoScore] = useState(0);
+  const [siteRead, setSiteRead] = useState<DiagnosticSiteRead | null>(null);
   const [dynamicRadarData, setDynamicRadarData] = useState([
     { subject: "Clareza", value: 0, fullMark: 100 },
     { subject: "Autoridade", value: 0, fullMark: 100 },
@@ -1953,6 +1788,7 @@ export default function PreviewPage() {
         const radar = scoredPillars.map((r) => ({ subject: r.name, value: r.radarValue, fullMark: 100 }));
         setDynamicRadarData(radar);
 
+        setSiteRead(data.siteRead ?? null);
         const details = buildPillarDetails(results);
         setDynamicPillarDetails(details);
 
@@ -2126,7 +1962,7 @@ export default function PreviewPage() {
           {partialFailures} de {totalModels} modelos indisponíveis no momento — score calculado apenas com os que responderam.
         </div>
       )}
-      <DiagnosticReport siteUrl={siteUrl} aiEngines={aiEngines} geoScore={geoScore} scoreIsReal={geoScore > 0} dynamicRadarData={dynamicRadarData} dynamicPillarDetails={dynamicPillarDetails} />
+      <DiagnosticReport siteRead={siteRead} siteUrl={siteUrl} aiEngines={aiEngines} geoScore={geoScore} scoreIsReal={geoScore > 0} dynamicRadarData={dynamicRadarData} dynamicPillarDetails={dynamicPillarDetails} />
 
     </>
   );

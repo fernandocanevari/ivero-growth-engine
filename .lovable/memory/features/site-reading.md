@@ -25,3 +25,5 @@
 - Firecrawl concurrency: Free allows 2 concurrent requests and 10
   scrapes/minute; Hobby allows 5 and 100. Reads stay sequential. HTTP 429 means
   busy: wait 2 seconds, retry once, and never report it as a broken site.
+
+- P186-c wording: score = preparo do site para as IAs; evidence comes from read text and criteria, and Autoridade is provisional until real AI citation collection exists.

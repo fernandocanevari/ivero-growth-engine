@@ -115,7 +115,7 @@ export const post: BlogPost = {
     },
     {
       q: "Como saber se minhas ações estão funcionando?",
-      a: "Mede-se pelo AI Influence Score em ciclos de 30 dias. Se o score sobe e o sentimento melhora, está funcionando. Se estagna por 60+ dias, é hora de revisar a estratégia de fontes.",
+      a: "Acompanhe o preparo do seu site para as IAs em novas leituras do texto, respeitando o intervalo de 30 dias. Use as justificativas dos critérios para ver o que mudou; a nota não mede citações nem sentimento nas respostas das IAs.",
     },
     {
       q: "Posso usar IA para escrever o conteúdo GEO?",

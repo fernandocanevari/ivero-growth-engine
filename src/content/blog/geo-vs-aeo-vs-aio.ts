@@ -138,7 +138,7 @@ export const post: BlogPost = {
     },
     {
       q: "AI Influence Score é o mesmo que share of voice?",
-      a: "É a evolução conceitual. Share of voice mede menções em mídia tradicional. AI Influence Score mede a presença, sentimento e autoridade da sua marca dentro das respostas geradas por LLMs — em 5 modelos simultâneos.",
+      a: "Não. Share of voice mede menções em mídia tradicional. O score do Diagnóstico da Ivero mede o preparo do seu site para as IAs, a partir do texto lido; ele não mede citações nem sentimento nas respostas delas.",
     },
     {
       q: "Preciso de uma ferramenta para fazer GEO ou consigo sozinho?",

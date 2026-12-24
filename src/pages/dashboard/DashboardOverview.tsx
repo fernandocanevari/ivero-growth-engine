@@ -207,7 +207,7 @@ export default function DashboardOverview() {
               <CardContent className="p-5">
                 <div className="flex items-start justify-between">
                   <div>
-                    <p className="text-sm text-muted-foreground flex items-center">Score GEO <InfoTooltip text="Mede o quanto sua marca é visível e relevante nas respostas das IAs." /></p>
+                    <p className="text-sm text-muted-foreground flex items-center">Score GEO <InfoTooltip text="Mede o preparo do seu site para as IAs, a partir do texto lido." /></p>
                     <p className="text-4xl font-bold font-display text-foreground mt-1">{geoScore.current}</p>
                   </div>
                   <Badge variant={geoScore.trend === "up" ? "default" : "destructive"} className={geoScore.trend === "up" ? "bg-emerald-100 text-emerald-700 hover:bg-emerald-100" : ""}>

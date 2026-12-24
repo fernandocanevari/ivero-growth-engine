@@ -14,6 +14,8 @@ import { useAnalysisHistory } from "@/hooks/useAnalysisHistory";
 import { runDiagnostic, persistDiagnostic, extractBrandFromUrl, siteUnreadableMessage } from "@/lib/diagnostic-engine";
 import { useAuditReports } from "@/hooks/useAuditReports";
 import { readSessionSnapshot } from "@/lib/existing-diagnostic";
+import type { DiagnosticSiteRead } from "@/lib/diagnostic-engine";
+import { AUTHORITY_EXPLANATION, mainEvidence, friendlyEvidence, scoreLevel, finalDiagnostic, weakestPillarPhrase, firstSiteMethodIndex, METHOD_MARKER, METHOD_NOTE } from "@/lib/diagnostic-copy";
 import { useAuthUserId } from "@/hooks/useAuthUserId";
 import { EmptyStatePage } from "@/components/dashboard/EmptyStatePage";
 import { DiagnosticoSkeleton } from "@/components/dashboard/LoadingStates";
@@ -23,7 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   RadarChart, PolarGrid, PolarAngleAxis, PolarRadiusAxis, Radar,
-  ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip,
+  ResponsiveContainer, LineChart, Line, XAxis, YAxis, CartesianGrid, Tooltip as RTooltip, ReferenceLine,
 } from "recharts";
 
 
@@ -59,7 +61,7 @@ const PILLAR_ICON_MAP: Record<string, typeof Eye> = {
 };
 
 /* ── Score band helper (5 faixas oficiais — score-rubric) ── */
-function getScoreBand(score: number) {
+export function getScoreBand(score: number) {
   if (score < 40) return { label: "Crítico", color: "red" as const };
   if (score < 60) return { label: "Insuficiente", color: "orange" as const };
   if (score < 75) return { label: "Moderado", color: "amber" as const };
@@ -80,27 +82,8 @@ function getBandClass(color: "red" | "orange" | "amber" | "blue" | "emerald") {
 const fade = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.4 } };
 
 /* ── Score level helper ── */
-function getScoreLevel(score: number) {
-  if (score <= 40) return { label: "Invisível", color: "red", emoji: "🔴", message: "Sua marca está sendo pouco recomendada nas IAs da sua categoria." };
-  if (score <= 70) return { label: "Competindo", color: "amber", emoji: "🟡", message: "Você está abaixo do nível competitivo ideal para recomendação em IA." };
-  return { label: "Influenciando", color: "emerald", emoji: "🟢", message: "Sua marca já tem forte presença nas IAs — agora é hora de consolidar liderança." };
-}
-
-/* Nenhum dado mockado: sem análise real o cliente vê o empty state
-   "Rode seu primeiro diagnóstico" (nunca scores fabricados). */
-
-
-function getWeakestPillarPhrase(data: { subject: string; value: number }[]): string {
-  const weakest = [...data].sort((a, b) => a.value - b.value)[0];
-  const phrases: Record<string, string> = {
-    Clareza: "Falta de clareza diminui a compreensão da IA sobre sua proposta de valor.",
-    Autoridade: "Autoridade baixa reduz drasticamente a chance de recomendação nas IAs.",
-    Conversão: "Baixa conversão significa que visitantes vindos de IA não se tornam clientes.",
-    Posicionamento: "Posicionamento fraco faz a IA recomendar concorrentes no seu lugar.",
-    Relevância: "Baixa relevância contextual faz a IA ignorar sua marca em buscas do nicho.",
-  };
-  return phrases[weakest?.subject] || phrases["Autoridade"];
-}
+export function getScoreLevel(score: number) { return scoreLevel(getScoreBand(score)); }
+const getWeakestPillarPhrase = weakestPillarPhrase;
 
 /* ── Soft blur for locked content ── */
 function SoftBlur({ children, label }: { children: React.ReactNode; label?: string }) {
@@ -149,11 +132,13 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
   const [livePillars, setLivePillars] = useState<PillarPayload[] | null>(null);
   const [liveRadar, setLiveRadar] = useState<{ subject: string; value: number; fullMark: number }[] | null>(null);
   const [liveScore, setLiveScore] = useState<number | null>(null);
+  const [liveSiteRead, setLiveSiteRead] = useState<DiagnosticSiteRead | null>(null);
   useEffect(() => {
     if (snapshotOverride) {
       setLivePillars(snapshotOverride.pillarDetails ?? null);
       setLiveRadar(snapshotOverride.radar ?? null);
       setLiveScore(snapshotOverride.overallScore ?? null);
+      setLiveSiteRead(null);
       return;
     }
     const latest = reports[0];
@@ -170,11 +155,12 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
         if (hasPillars) setLivePillars(payload.pillarDetails as PillarPayload[]);
         if (hasRadar) setLiveRadar(payload.radar as { subject: string; value: number; fullMark: number }[]);
         if (typeof payload.geoScore === "number") setLiveScore(payload.geoScore);
-        if (hasPillars || hasRadar) return;
+        if (hasPillars || hasRadar) { setLiveSiteRead((payload.site_read as unknown as DiagnosticSiteRead) ?? null); return; }
       }
     }
     // Fallback de banco: último relatório salvo (caminho 2 e sessões novas).
     if (!latest) return;
+    setLiveSiteRead((latest as typeof latest & { site_read?: DiagnosticSiteRead }).site_read ?? null);
     if (Array.isArray(latest.pillar_details) && latest.pillar_details.length > 0) {
       setLivePillars(latest.pillar_details as unknown as PillarPayload[]);
     }
@@ -245,6 +231,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
       setLivePillars(diag.pillarDetails as unknown as PillarPayload[]);
       setLiveRadar(diag.radar);
       setLiveScore(diag.overallScore);
+      setLiveSiteRead(diag.siteRead ?? null);
 
       queryClient.invalidateQueries({ queryKey: ["audit-reports"] });
       queryClient.invalidateQueries({ queryKey: ["analysis-history"] });
@@ -271,7 +258,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
       <EmptyStatePage
         icon={<Brain className="w-10 h-10" />}
         title="🧠 Diagnóstico de Influência em IA"
-        subtitle="Como as IAs percebem e recomendam sua marca"
+        subtitle="Preparo do seu site para as IAs"
         message="Rode seu primeiro diagnóstico"
         description="Ainda não existe nenhuma análise da sua marca. Assim que o diagnóstico for executado, o radar dos 5 pilares e o plano de leitura completo aparecem aqui."
         hasBrand={!!settings?.brand_name}
@@ -292,6 +279,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
   const overallBandClass = getBandClass(overallBand.color);
 
   // Build evolution chart data from history
+  const methodIndex = firstSiteMethodIndex(history as Array<typeof history[number] & { method?: string | null }>);
   const evolutionChartData = history.map((record) => ({
     date: new Date(record.created_at).toLocaleDateString("pt-BR", { day: "2-digit", month: "short" }),
     score: record.overall_score,
@@ -322,9 +310,9 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
             <h1 className="text-2xl font-bold font-display text-foreground">
               🧠 Diagnóstico de Influência em IA
             </h1>
-            <p className="text-xs text-muted-foreground mt-1 italic">Análise inicial — Raio-X de como as IAs percebem sua marca hoje</p>
+            <p className="text-xs text-muted-foreground mt-1 italic">Análise inicial — leitura do texto do seu site</p>
             <p className="text-sm text-muted-foreground mt-0.5">
-              Análise completa de como as IAs percebem e recomendam {displayName}.
+              Li o texto do site de {displayName}. Veja como ele está preparado para as IAs.
             </p>
           </div>
         </div>
@@ -409,7 +397,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
           <CardContent className="p-6 space-y-5">
             <h2 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground flex items-center gap-2">
               <span className="h-1.5 w-1.5 rounded-full bg-primary" />
-              Score de Presença GEO
+              Preparo do seu site para as IAs
               <span className={`ml-1 inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold border uppercase tracking-wider ${overallBandClass}`}>
                 {overallBand.label}
               </span>
@@ -515,7 +503,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
           <span className="h-1.5 w-1.5 rounded-full bg-primary" />
           Diagnóstico Detalhado
         </h2>
-        <p className="text-xs text-muted-foreground mb-4">Cada pilar impacta diretamente se a IA recomenda ou ignora sua marca.</p>
+        <p className="text-xs text-muted-foreground mb-4">Cada pilar mostra um ponto do preparo do texto do seu site para as IAs.</p>
       </motion.div>
 
       <div className="space-y-4">
@@ -557,7 +545,8 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
 
                   {/* Definition — subtle, secondary to analysis blocks */}
                   <div className="px-1">
-                    <p className="text-xs text-muted-foreground/70 leading-relaxed italic">{pillar.definition}</p>
+                    <p className="text-xs text-muted-foreground leading-relaxed italic">{pillar.name === "Autoridade" ? AUTHORITY_EXPLANATION : pillar.definition}</p>
+                    {mainEvidence(pillar.criterios) && <p className="text-sm text-foreground mt-2">{mainEvidence(pillar.criterios)}</p>}
                   </div>
 
                   {/* Score bar */}
@@ -625,7 +614,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
                                 <TooltipContent side="top" className="max-w-xs text-xs leading-relaxed space-y-1.5">
                                   <p>
                                     {c.justificativa && c.justificativa.trim().length > 0
-                                      ? c.justificativa
+                                      ? friendlyEvidence(c.justificativa)
                                       : "Justificativa não disponível para este critério nesta análise."}
                                   </p>
                                   {c.consenso && c.consenso.total > 1 && (
@@ -710,6 +699,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
               </p>
               <ResponsiveContainer width="100%" height={220}>
                 <LineChart data={evolutionChartData}>
+                  {methodIndex >= 0 && <ReferenceLine x={evolutionChartData[methodIndex].date} stroke="hsl(var(--muted-foreground))" strokeDasharray="5 5" label={{ value: METHOD_MARKER, position: "insideTopRight", fontSize: 11 }} />}
                   <CartesianGrid strokeDasharray="3 3" stroke="hsl(var(--border))" />
                   <XAxis dataKey="date" tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
                   <YAxis domain={[0, 100]} tick={{ fontSize: 11, fill: "hsl(var(--muted-foreground))" }} />
@@ -731,6 +721,7 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
                   />
                 </LineChart>
               </ResponsiveContainer>
+              {methodIndex >= 0 && <p className="text-xs text-muted-foreground">{METHOD_NOTE}</p>}
             </CardContent>
           </Card>
         </motion.div>
@@ -747,34 +738,16 @@ export default function DiagnosticoPage({ snapshotOverride, readOnly, embedded }
               </div>
               <h2 className="font-display text-lg font-bold text-foreground">Diagnóstico Final</h2>
             </div>
-            <p className="text-xs text-muted-foreground">A análise mais importante sobre o futuro da sua marca em IA</p>
+            <p className="text-xs text-muted-foreground">O que o texto do seu site explica e onde pode melhorar</p>
 
             {hasPlan ? (
               <div className="rounded-xl bg-primary/5 border border-primary/15 p-5 space-y-3">
-                <p className="text-sm text-foreground leading-relaxed font-medium">
-                  Sua marca adota uma comunicação predominantemente racional e técnica, focada em valor e direcionada a
-                  decisores B2B. Embora isso transmita credibilidade, a ausência de elementos emocionais e aspiracionais
-                  reduz o impacto em buscas conversacionais feitas por IAs, que priorizam respostas mais humanizadas e
-                  contextuais.
-                </p>
-                <p className="text-sm text-foreground leading-relaxed">
-                  Os pilares de <strong>Autoridade</strong> e <strong>Conversão</strong> são os que mais limitam sua capacidade de ser
-                  recomendado. Enquanto seus concorrentes investem nesses pontos, sua marca perde mercado de forma invisível.
-                </p>
+                <p className="text-sm text-foreground leading-relaxed font-medium">{finalDiagnostic(overallScore, effectiveRadar, liveSiteRead)}</p>
               </div>
             ) : (
               <SoftBlur label="🔒 Estratégia para Superar Seus Concorrentes">
                 <div className="rounded-xl bg-primary/5 border border-primary/15 p-5 space-y-3">
-                  <p className="text-sm text-foreground leading-relaxed font-medium">
-                    Sua marca adota uma comunicação predominantemente racional e técnica, focada em valor e direcionada a
-                    decisores B2B. Embora isso transmita credibilidade, a ausência de elementos emocionais e aspiracionais
-                    reduz o impacto em buscas conversacionais feitas por IAs, que priorizam respostas mais humanizadas e
-                    contextuais.
-                  </p>
-                  <p className="text-sm text-foreground leading-relaxed">
-                    Os pilares de <strong>Autoridade</strong> e <strong>Conversão</strong> são os que mais limitam sua capacidade de ser
-                    recomendado. Enquanto seus concorrentes investem nesses pontos, sua marca perde mercado de forma invisível.
-                  </p>
+                  <p className="text-sm text-foreground leading-relaxed font-medium">{finalDiagnostic(overallScore, effectiveRadar, liveSiteRead)}</p>
                 </div>
               </SoftBlur>
             )}

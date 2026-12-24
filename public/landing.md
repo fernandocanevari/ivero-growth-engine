@@ -159,7 +159,7 @@ Hoje monitoramos quatro leituras das IAs com maior alcance: ChatGPT (OpenAI), Cl
 
 ### O que é o GEO Visibility Score?
 
-É uma pontuação exclusiva da Ivero que mede de 0 a 100 o quanto sua marca é visível e bem posicionada nas respostas de IAs generativas. Ele considera frequência de menções, sentimento, posição nas respostas e comparação com concorrentes.
+É uma pontuação de 0 a 100 que mede o preparo do seu site para as IAs, a partir do texto lido. Ela considera Clareza, Autoridade, Conversão, Posicionamento e Relevância. Autoridade considera as provas visíveis no site, não o que as IAs dizem sobre a marca.
 
 ### A Ivero substitui ferramentas de SEO?
 
