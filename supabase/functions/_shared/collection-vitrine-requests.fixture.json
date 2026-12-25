@@ -1,0 +1,86 @@
+[
+  {
+    "url": "https://api.anthropic.com/v1/messages",
+    "method": "POST",
+    "headers": {
+      "x-api-key": "unit-test-only",
+      "anthropic-version": "2023-06-01",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "claude-haiku-4-5-20251001",
+      "max_tokens": 1500,
+      "messages": [
+        {
+          "role": "user",
+          "content": "Você é um consumidor brasileiro pesquisando uma compra online.\nResponda SEMPRE em português do Brasil.\nConsidere APENAS lojas e páginas que vendem ou atendem o Brasil (domínios .com.br ou lojas com operação brasileira).\nNUNCA cite lojas de outros países (Turquia, Japão, Malásia, Europa, Ásia) — elas não servem para este consumidor.\nFoque em lojas que atendem São Paulo.\nPergunta: Onde comprar um tênis?\nUse a busca na web e responda listando de 5 a 10 opções. Para cada uma informe:\n- nome do produto\n- loja onde comprar (com o link da página do produto)\n- preço aproximado em reais\nIMPORTANTE: cite a PÁGINA DE COMPRA de cada produto (a página da loja onde se\nclica em comprar/adicionar ao carrinho), não artigos, blogs, comparativos ou\nlistas do tipo \"melhores de 2026\".\nSe você só encontrar um artigo, busque de novo pela loja que vende o produto.\nCada item da lista deve ter preço em reais lido na própria página da loja.\nCite as fontes."
+        }
+      ],
+      "tools": [
+        {
+          "type": "web_search_20250305",
+          "name": "web_search",
+          "max_uses": 3,
+          "user_location": {
+            "type": "approximate",
+            "country": "BR",
+            "city": "São Paulo"
+          }
+        }
+      ]
+    }
+  },
+  {
+    "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=unit-test-only",
+    "method": "POST",
+    "headers": {
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "contents": [
+        {
+          "role": "user",
+          "parts": [
+            {
+              "text": "Você é um consumidor brasileiro pesquisando uma compra online.\nResponda SEMPRE em português do Brasil.\nConsidere APENAS lojas e páginas que vendem ou atendem o Brasil (domínios .com.br ou lojas com operação brasileira).\nNUNCA cite lojas de outros países (Turquia, Japão, Malásia, Europa, Ásia) — elas não servem para este consumidor.\nFoque em lojas que atendem São Paulo.\nPergunta: Onde comprar um tênis?\nUse a busca na web e responda listando de 5 a 10 opções. Para cada uma informe:\n- nome do produto\n- loja onde comprar (com o link da página do produto)\n- preço aproximado em reais\nCite as fontes."
+            }
+          ]
+        }
+      ],
+      "tools": [
+        {
+          "google_search": {}
+        }
+      ],
+      "generationConfig": {
+        "maxOutputTokens": 1500
+      }
+    }
+  },
+  {
+    "url": "https://api.openai.com/v1/responses",
+    "method": "POST",
+    "headers": {
+      "Authorization": "Bearer unit-test-only",
+      "Content-Type": "application/json"
+    },
+    "body": {
+      "model": "gpt-6-luna",
+      "input": "Você é um consumidor brasileiro pesquisando uma compra online.\nResponda SEMPRE em português do Brasil.\nConsidere APENAS lojas e páginas que vendem ou atendem o Brasil (domínios .com.br ou lojas com operação brasileira).\nNUNCA cite lojas de outros países (Turquia, Japão, Malásia, Europa, Ásia) — elas não servem para este consumidor.\nFoque em lojas que atendem São Paulo.\nPergunta: Onde comprar um tênis?\nUse a busca na web e responda listando de 5 a 10 opções. Para cada uma informe:\n- nome do produto\n- loja onde comprar (com o link da página do produto)\n- preço aproximado em reais\nCite as fontes.",
+      "tools": [
+        {
+          "type": "web_search",
+          "user_location": {
+            "type": "approximate",
+            "country": "BR",
+            "city": "São Paulo"
+          }
+        }
+      ],
+      "max_output_tokens": 2500,
+      "reasoning": {
+        "effort": "low"
+      }
+    }
+  }
+]

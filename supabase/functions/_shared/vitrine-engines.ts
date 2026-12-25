@@ -249,7 +249,7 @@ const LUNA_WEB_SEARCH_USD_PER_CALL = 0.01;
 export async function runChatGpt(
   ctx: QueryContext,
   onResponse?: (data: any) => void,
-  options: { model?: "gpt-4o-mini" | "gpt-6-luna" } = {},
+  options: { model?: "gpt-4o-mini" | "gpt-6-luna"; promptOverride?: string; signal?: AbortSignal } = {},
 ): Promise<EngineResult> {
   const started = Date.now();
   const model = options.model ?? "gpt-6-luna";
@@ -269,10 +269,11 @@ export async function runChatGpt(
   try {
     const res = await fetch("https://api.openai.com/v1/responses", {
       method: "POST",
+      ...(options.signal ? { signal: options.signal } : {}),
       headers: { Authorization: `Bearer ${key}`, "Content-Type": "application/json" },
       body: JSON.stringify({
         model,
-        input: buildPrompt(ctx, "chatgpt"),
+        input: options.promptOverride ?? buildPrompt(ctx, "chatgpt"),
         tools: [
           {
             type: "web_search",
@@ -348,7 +349,7 @@ export async function runChatGpt(
 // ---------------------------------------------------------------------
 // Google Modo IA — grounding com Google Search (já era o único com busca)
 // ---------------------------------------------------------------------
-async function runGoogleAi(ctx: QueryContext): Promise<EngineResult> {
+export async function runGoogleAi(ctx: QueryContext, options: { promptOverride?: string; signal?: AbortSignal } = {}): Promise<EngineResult> {
   const started = Date.now();
   const key = Deno.env.get("Key_gemini");
   const base: EngineResult = {
@@ -367,9 +368,10 @@ async function runGoogleAi(ctx: QueryContext): Promise<EngineResult> {
       `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${key}`,
       {
         method: "POST",
+      ...(options.signal ? { signal: options.signal } : {}),
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          contents: [{ role: "user", parts: [{ text: buildPrompt(ctx, "google_ai") }] }],
+          contents: [{ role: "user", parts: [{ text: options.promptOverride ?? buildPrompt(ctx, "google_ai") }] }],
           tools: [{ google_search: {} }],
           generationConfig: { maxOutputTokens: 1500 },
         }),
@@ -426,7 +428,7 @@ async function runGoogleAi(ctx: QueryContext): Promise<EngineResult> {
 // ---------------------------------------------------------------------
 // Claude — Messages API com web_search (motor principal: mais consistente)
 // ---------------------------------------------------------------------
-async function runClaude(ctx: QueryContext): Promise<EngineResult> {
+export async function runClaude(ctx: QueryContext, options: { promptOverride?: string; signal?: AbortSignal } = {}): Promise<EngineResult> {
   const started = Date.now();
   const key = Deno.env.get("ANTHROPIC_API_KEY") ?? Deno.env.get("Key_antropic_claude");
   const base: EngineResult = {
@@ -443,6 +445,7 @@ async function runClaude(ctx: QueryContext): Promise<EngineResult> {
   try {
     const res = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
+      ...(options.signal ? { signal: options.signal } : {}),
       headers: {
         "x-api-key": key,
         "anthropic-version": "2023-06-01",
@@ -451,7 +454,7 @@ async function runClaude(ctx: QueryContext): Promise<EngineResult> {
       body: JSON.stringify({
         model: "claude-haiku-4-5-20251001",
         max_tokens: 1500,
-        messages: [{ role: "user", content: buildPrompt(ctx, "claude") }],
+        messages: [{ role: "user", content: options.promptOverride ?? buildPrompt(ctx, "claude") }],
         tools: [
           {
             type: "web_search_20250305",

@@ -999,6 +999,7 @@ export type Database = {
       collection_readings: {
         Row: {
           brand_id: string
+          claimed_until: string | null
           cost_usd: number
           created_at: string
           engines: string[]
@@ -1017,6 +1018,7 @@ export type Database = {
         ComputedFields: never
         Insert: {
           brand_id: string
+          claimed_until?: string | null
           cost_usd?: number
           created_at?: string
           engines: string[]
@@ -1034,6 +1036,7 @@ export type Database = {
         }
         Update: {
           brand_id?: string
+          claimed_until?: string | null
           cost_usd?: number
           created_at?: string
           engines?: string[]
@@ -2163,6 +2166,10 @@ export type Database = {
         Args: { _token: string; _user_id: string }
         Returns: boolean
       }
+      claim_collection_chunk: {
+        Args: { p_lease_seconds: number; p_reading_id: string }
+        Returns: string
+      }
       claim_model_calibration_run: {
         Args: {
           p_model: string
@@ -2254,6 +2261,10 @@ export type Database = {
       resolve_simulation_plan: {
         Args: { p_brand_id?: string; p_user_id: string }
         Returns: string
+      }
+      verify_collection_cron_secret: {
+        Args: { p_secret: string }
+        Returns: boolean
       }
     }
     Enums: {
