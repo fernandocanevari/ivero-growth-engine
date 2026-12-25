@@ -948,6 +948,60 @@ export type Database = {
         }
         Relationships: []
       }
+      collection_question_suggestions: {
+        Row: {
+          brand_id: string
+          cost_usd: number
+          created_at: string
+          finished_at: string | null
+          id: string
+          model: string | null
+          questions: string[] | null
+          site_origin: string | null
+          site_read_at: string | null
+          source: string | null
+          status: string
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          brand_id: string
+          cost_usd?: number
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          model?: string | null
+          questions?: string[] | null
+          site_origin?: string | null
+          site_read_at?: string | null
+          source?: string | null
+          status?: string
+          user_id: string
+        }
+        Update: {
+          brand_id?: string
+          cost_usd?: number
+          created_at?: string
+          finished_at?: string | null
+          id?: string
+          model?: string | null
+          questions?: string[] | null
+          site_origin?: string | null
+          site_read_at?: string | null
+          source?: string | null
+          status?: string
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_question_suggestions_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       collection_questions: {
         Row: {
           ativo: boolean
@@ -1061,6 +1115,25 @@ export type Database = {
             referencedColumns: ["id"]
           },
         ]
+      }
+      collection_suggestion_rules: {
+        Row: {
+          lease_minutes: number
+          max_per_24h: number
+          singleton: boolean
+        }
+        ComputedFields: never
+        Insert: {
+          lease_minutes: number
+          max_per_24h: number
+          singleton?: boolean
+        }
+        Update: {
+          lease_minutes?: number
+          max_per_24h?: number
+          singleton?: boolean
+        }
+        Relationships: []
       }
       competitors: {
         Row: {
@@ -2190,6 +2263,15 @@ export type Database = {
         }
         Returns: Json
       }
+      confirm_collection_questions: {
+        Args: {
+          p_brand_id: string
+          p_origins: string[]
+          p_texts: string[]
+          p_user_id: string
+        }
+        Returns: Json
+      }
       create_agency_brand: { Args: Record<PropertyKey, never>; Returns: string }
       finish_anonymous_diagnostic: {
         Args: { p_id: string; p_success: boolean }
@@ -2200,6 +2282,19 @@ export type Database = {
           p_cost_usd: number
           p_error: string
           p_reading_id: string
+          p_status: string
+        }
+        Returns: undefined
+      }
+      finish_collection_suggestion: {
+        Args: {
+          p_cost_usd: number
+          p_id: string
+          p_model: string
+          p_questions: string[]
+          p_site_origin: string
+          p_site_read_at: string
+          p_source: string
           p_status: string
         }
         Returns: undefined
@@ -2252,6 +2347,10 @@ export type Database = {
           p_estimated_cost_usd: number
           p_trigger: string
         }
+        Returns: Json
+      }
+      reserve_collection_suggestion: {
+        Args: { p_brand_id: string; p_user_id: string }
         Returns: Json
       }
       reserve_simulation_quota: {

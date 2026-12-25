@@ -50,3 +50,6 @@ verify_jwt = false
 
 [functions.collection-scheduler]
 verify_jwt = false
+
+[functions.collection-questions]
+verify_jwt = false
