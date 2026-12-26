@@ -25,6 +25,7 @@ import { FeatureHighlightCard } from "@/components/welcome/FeatureHighlightCard"
 import BrandProfileModal from "@/components/dashboard/BrandProfileModal";
 import { DashboardOverdueNotice } from "@/components/dashboard/OverdueNotice";
 import { RecommendedToolCard } from "@/components/dashboard/RecommendedToolCard";
+import { CollectionReviewCard } from "@/components/dashboard/monitoramento/QuestionReviewNotice";
 
 const fade = { initial: { opacity: 0, y: 16 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.4 } };
 
@@ -84,6 +85,7 @@ export default function DashboardOverview() {
         </motion.div>
 
         <OnboardingStepper />
+        <CollectionReviewCard brandId={settings?.id} />
 
         <motion.div {...fade} transition={{ delay: 0.1 }}>
           <Card className="border-primary/20 bg-gradient-to-br from-primary/5 to-transparent">
@@ -141,6 +143,7 @@ export default function DashboardOverview() {
 
       {/* Ferramenta prioritária personalizada — some após o 1º uso */}
       <RecommendedToolCard />
+      <CollectionReviewCard brandId={settings?.id} />
 
       {/* Onboarding checklist — some sozinho quando todas etapas concluídas */}
       <OnboardingChecklistCard />

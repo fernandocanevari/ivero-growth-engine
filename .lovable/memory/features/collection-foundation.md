@@ -16,3 +16,6 @@ P190 — Perguntas da coleta: cinco perguntas neutras, sem marca ou domínio, co
 
 A janela de ajuste vale só para o primeiro conjunto, enquanto a marca nunca teve nenhuma leitura; qualquer leitura fecha essa janela definitivamente.
 Cada ajuste reinicia os 100 dias; uma primeira leitura tardia pode deixar espaço para menos de cinco leituras nos primeiros 100 dias.
+
+A tela de perguntas usa somente as ações status, suggest e confirm; as mensagens de plano e andamento têm as duas substituições aprovadas só na tela.
+Sugestões só são pedidas por clique; continuar com as mesmas apenas oculta o aviso por sete dias neste navegador, sem gravar no servidor.
