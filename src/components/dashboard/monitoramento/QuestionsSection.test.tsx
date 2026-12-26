@@ -155,4 +155,36 @@ describe("five question screen", () => {
     expect(await screen.findByText(questionCopy.review)).toBeInTheDocument(); expect(screen.getByRole("link", { name: "Ver novas sugestões" })).toHaveAttribute("href", "/dashboard/monitoramento");
     fireEvent.click(screen.getByRole("button", { name: "Continuar com as mesmas" })); expect(screen.queryByText(questionCopy.review)).toBeNull(); expect(actions()).not.toContain("suggest"); expect(actions()).not.toContain("confirm");
   });
+
+  it("uses a primary main card and an accent Andamento card", async () => {
+    setup({ questions: confirmed }); await screen.findByText("As 5 perguntas da sua marca");
+    expect(screen.getByTestId("questions-main-card")).toHaveClass("border-t-4", "border-t-primary");
+    expect(screen.getByTestId("questions-progress-card")).toHaveClass("border-t-4", "border-t-accent");
+    expect(screen.getByRole("heading", { name: "Andamento" })).toBeInTheDocument();
+    expect(screen.getByText("O que já perguntamos às IAs.")).toHaveClass("text-foreground/70");
+  });
+  it("shows Andamento only when the brand has confirmed questions", async () => {
+    const h = setup(); await screen.findByText(questionCopy.startTitle);
+    expect(screen.queryByTestId("questions-progress-card")).toBeNull();
+    h.setStatus({ ...base, latest_suggestion: suggestion });
+    await act(async () => { await h.client.invalidateQueries({ queryKey: collectionQuestionsKey("brand") }); });
+    await screen.findByLabelText("Pergunta 1", { exact: true });
+    expect(screen.queryByTestId("questions-progress-card")).toBeNull();
+    h.setStatus({ ...base, questions: confirmed });
+    await act(async () => { await h.client.invalidateQueries({ queryKey: collectionQuestionsKey("brand") }); });
+    await screen.findByText("As 5 perguntas da sua marca");
+    expect(screen.getByTestId("questions-progress-card")).toBeVisible();
+  });
+  it("darkens the descriptions of confirm, replace and discard dialogs", async () => {
+    setup({ latest_suggestion: suggestion }); const field = await screen.findByLabelText("Pergunta 1", { exact: true });
+    fireEvent.click(screen.getByRole("button", { name: "Confirmar estas 5 perguntas" }));
+    expect(screen.getByText(questionCopy.firstConfirmation)).toHaveClass("text-foreground/80");
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    fireEvent.change(field, { target: { value: "O que eu escrevi aqui?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Pedir outras sugestões" }));
+    expect(screen.getByText("Suas alterações só serão trocadas quando as novas sugestões estiverem prontas.")).toHaveClass("text-foreground/80");
+    fireEvent.click(screen.getByRole("button", { name: "Voltar" }));
+    fireEvent.click(screen.getByRole("button", { name: "Cancelar" }));
+    expect(screen.getByText(questionCopy.discardText)).toHaveClass("text-foreground/80");
+  });
 });

@@ -31,12 +31,35 @@ describe("question wording", () => {
   });
   it("new customer wording and icons respect the screen restrictions", () => {
     expect(Object.values(questionCopy).concat(Object.values(questionErrors)).join(" ")).not.toMatch(/bordo|multa|voo|leitura|rodada|coleta/i);
-    const paths = ["src/components/dashboard/monitoramento/QuestionsSection.tsx", "src/components/dashboard/monitoramento/QuestionReviewNotice.tsx", "src/components/dashboard/monitoramento/questions-copy.ts", "src/pages/dashboard/MonitoramentoPage.tsx"];
+    const paths = ["src/components/dashboard/PanelCard.tsx", "src/components/dashboard/monitoramento/QuestionsSection.tsx", "src/components/dashboard/monitoramento/QuestionReviewNotice.tsx", "src/components/dashboard/monitoramento/questions-copy.ts", "src/pages/dashboard/MonitoramentoPage.tsx"];
     for (const path of paths) {
       const code = readFileSync(path, "utf8");
       expect(code).not.toMatch(/\b(?:Sparkles|Stars|Wand2?)\b/);
       for (const match of code.matchAll(/"([^"\n]*)"|'([^'\n]*)'|`([^`]+)`/g)) expect(match[1] ?? match[2] ?? match[3]).not.toMatch(/bordo|multa|voo|leitura|rodada|coleta/i);
     }
+  });
+
+  it("preserves every P190-b customer-facing string", () => {
+    const section = readFileSync("src/components/dashboard/monitoramento/QuestionsSection.tsx", "utf8");
+    const notice = readFileSync("src/components/dashboard/monitoramento/QuestionReviewNotice.tsx", "utf8");
+    const literals = [
+      "Ver planos", "Confira as 5 perguntas", "As 5 perguntas da sua marca", "Pergunta ", "/300",
+      "Pedir outras sugestões", "Restam ", " hoje", "Confirmar estas 5 perguntas", "Cancelar",
+      "Perguntas fixas até ", "Ajustar perguntas", "Confirmar estas 5 perguntas?", "Voltar", "Confirmar",
+      "Trocar", "Descartar", "Suas alterações só serão trocadas quando as novas sugestões estiverem prontas.",
+      "Buscando suas perguntas…", "Ver novas sugestões", "Continuar com as mesmas",
+    ];
+    for (const literal of literals) expect(`${section}\n${notice}`).toContain(literal);
+    expect({
+      copy: questionCopy,
+      errors: questionErrors,
+      unknownError: questionError("other"),
+      replacements: {
+        plan: refusalMessage({ ok: false, reason: "plan_not_allowed", message: "original" }),
+        progress: refusalMessage({ ok: false, reason: "reading_in_progress", message: "original" }),
+      },
+      literals,
+    }).toMatchSnapshot();
   });
 });
 describe("local seven-day review preference", () => {

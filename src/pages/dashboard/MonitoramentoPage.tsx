@@ -19,7 +19,7 @@ export default function MonitoramentoPage() {
   return <div className="space-y-6 max-w-6xl">
     <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
       <h1 className="text-2xl font-bold font-display text-foreground">Monitoramento Multi-IA</h1>
-      <p className="text-muted-foreground mt-1">Acompanhe menções da sua marca em cada modelo de IA.</p>
+      <p className="text-foreground/70 mt-1">Acompanhe menções da sua marca em cada modelo de IA.</p>
     </motion.div>
     <QuestionsSection key={settings.id} brandId={settings.id} />
   </div>;

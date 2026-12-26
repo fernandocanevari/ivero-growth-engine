@@ -19,3 +19,4 @@ Cada ajuste reinicia os 100 dias; uma primeira leitura tardia pode deixar espaç
 
 A tela de perguntas usa somente as ações status, suggest e confirm; as mensagens de plano e andamento têm as duas substituições aprovadas só na tela.
 Sugestões só são pedidas por clique; continuar com as mesmas apenas oculta o aviso por sete dias neste navegador, sem gravar no servidor.
+A tela das cinco perguntas usa PanelCard, com o card principal roxo e o card secundário Andamento em rosa.
