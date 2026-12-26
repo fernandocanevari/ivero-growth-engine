@@ -772,6 +772,77 @@ export type Database = {
         }
         Relationships: []
       }
+      collection_answer_analysis: {
+        Row: {
+          analysis_version: number
+          analyzed_at: string
+          answer_id: string
+          brand_id: string
+          brand_in_text: boolean | null
+          cited_in_text: boolean
+          domain_in_sources: boolean | null
+          domain_in_text: boolean | null
+          id: string
+          matched_terms: NonNullable<Json>
+          reading_id: string
+          used_as_source: boolean
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          analysis_version: number
+          analyzed_at?: string
+          answer_id: string
+          brand_id: string
+          brand_in_text?: boolean | null
+          cited_in_text: boolean
+          domain_in_sources?: boolean | null
+          domain_in_text?: boolean | null
+          id?: string
+          matched_terms?: NonNullable<Json>
+          reading_id: string
+          used_as_source: boolean
+          user_id: string
+        }
+        Update: {
+          analysis_version?: number
+          analyzed_at?: string
+          answer_id?: string
+          brand_id?: string
+          brand_in_text?: boolean | null
+          cited_in_text?: boolean
+          domain_in_sources?: boolean | null
+          domain_in_text?: boolean | null
+          id?: string
+          matched_terms?: NonNullable<Json>
+          reading_id?: string
+          used_as_source?: boolean
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_answer_analysis_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: false
+            referencedRelation: "collection_answers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answer_analysis_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answer_analysis_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "collection_readings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
       collection_answers: {
         Row: {
           brand_id: string
@@ -2226,6 +2297,7 @@ export type Database = {
       [_ in never]: never
     }
     Functions: {
+      analyze_collection_answers: { Args: { p_limit?: number }; Returns: Json }
       check_and_increment_rate_limit: {
         Args: {
           p_function: string
@@ -2263,6 +2335,12 @@ export type Database = {
         }
         Returns: Json
       }
+      collection_analysis_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      collection_brand_host: { Args: { p_website: string }; Returns: string }
+      collection_normalize_text: { Args: { p_text: string }; Returns: string }
       confirm_collection_questions: {
         Args: {
           p_brand_id: string

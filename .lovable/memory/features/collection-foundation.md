@@ -20,3 +20,7 @@ Cada ajuste reinicia os 100 dias; uma primeira leitura tardia pode deixar espaç
 A tela de perguntas usa somente as ações status, suggest e confirm; as mensagens de plano e andamento têm as duas substituições aprovadas só na tela.
 Sugestões só são pedidas por clique; continuar com as mesmas apenas oculta o aviso por sete dias neste navegador, sem gravar no servidor.
 A tela das cinco perguntas usa PanelCard, com o card principal roxo e o card secundário Andamento em rosa.
+P191-a — `brand_in_text` registra o nome normalizado como palavra/frase inteira; `domain_in_text` registra o host no texto; `domain_in_sources` registra o host entre as fontes, incluindo subdomínios.
+`cited_in_text` é nome ou host no texto; `used_as_source` é somente o host nas fontes; a análise só roda para respostas de leituras finished (completed, partial ou failed).
+`collection_analysis_version()` permite reprocessar respostas sem apagar o histórico quando a versão muda.
+Ainda não há aliases de marca: apelidos curtos podem subcontar menções, nunca supercontar.
