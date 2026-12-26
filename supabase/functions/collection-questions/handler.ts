@@ -40,9 +40,12 @@ async function currentState(db: any, brand: any, now: Date) {
   // The confirmation SQL also checks unconfirmed active rows; mirror that refusal before any external work.
   const activeLocks = checked(await db.from('collection_questions').select('locked_until').eq('brand_id', brand.id).order('locked_until', { ascending: false, nullsFirst: false }).eq('ativo', true).limit(1));
   const lockedUntil = activeLocks[0]?.locked_until ?? null;
+  const anyReading = checked(await db.from('collection_readings').select('id').eq('brand_id', brand.id).limit(1));
   const reading = checked(await db.from('collection_readings').select('*').eq('brand_id', brand.id).order('reserved_at', { ascending: false }).limit(1).maybeSingle());
   const activeReading = checked(await db.from('collection_readings').select('id').eq('brand_id', brand.id).in('status', ['reserved', 'running']).limit(1));
-  return { owner, plan, limits, questions, lockedUntil, locked: !!lockedUntil && new Date(lockedUntil) > now, reading, readingInProgress: activeReading.length > 0 };
+  const futureLock = !!lockedUntil && new Date(lockedUntil) > now;
+  return { owner, plan, limits, questions, lockedUntil, locked: futureLock && anyReading.length > 0,
+    adjustable: questions.length > 0 && futureLock && anyReading.length === 0, reading, readingInProgress: activeReading.length > 0 };
 }
 async function latestReady(db: any, brandId: string) {
   return checked(await db.from('collection_question_suggestions').select('questions,source,site_read_at,created_at').eq('brand_id', brandId).eq('status', 'ready').order('created_at', { ascending: false }).limit(1).maybeSingle());
@@ -85,8 +88,9 @@ export function createQuestionsHandler(deps: Dependencies = {}) {
           const done = state.questions.filter((q: any) => reading.engines.every((engine: string) => Array.from({ length: reading.repetitions }, (_, i) => i + 1).every(repetition => answers.some((a: any) => a.question_id === q.id && a.engine === engine && a.repetition === repetition)))).length;
           reading = { ...reading, questions_done: done, questions_total: reading.questions_count };
         }
-        return json({ ok: true, questions: state.questions.map(({ id, texto, origem }: any) => ({ id, texto, origem })), locked_until: state.lockedUntil,
-          review_due: state.questions.length > 0 && !state.locked, suggestions_left_today: Math.max(0, rules.max_per_24h - counted.length), latest_suggestion: await latestReady(db, brand.id),
+        return json({ ok: true, questions: state.questions.map(({ id, texto, origem }: any) => ({ id, texto, origem })), locked_until: state.locked ? state.lockedUntil : null,
+          adjustable: state.adjustable, can_change: !!state.limits && !state.locked && !state.readingInProgress,
+          review_due: state.questions.length > 0 && (!state.lockedUntil || new Date(state.lockedUntil) <= now), suggestions_left_today: Math.max(0, rules.max_per_24h - counted.length), latest_suggestion: await latestReady(db, brand.id),
           latest_reading: reading ? { status: reading.status, started_at: reading.started_at, finished_at: reading.finished_at, ...(reading.status === 'running' ? { questions_done: reading.questions_done, questions_total: reading.questions_total } : {}) } : null,
           next_reading_not_before: reading && state.limits ? new Date(new Date(reading.reserved_at).getTime() + state.limits.min_days_between_readings * 86400000).toISOString() : null, plan_allowed: !!state.limits });
       }

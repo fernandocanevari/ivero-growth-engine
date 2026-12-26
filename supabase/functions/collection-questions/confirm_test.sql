@@ -22,6 +22,8 @@ BEGIN
  PERFORM pg_temp.check_true('five active confirmed', (SELECT count(*)=5 FROM public.collection_questions WHERE brand_id=b AND ativo AND confirmed_at IS NOT NULL));
  PERFORM pg_temp.check_true('100 days server lock',(SELECT bool_and(locked_until=confirmed_at+interval '100 days') FROM public.collection_questions WHERE brand_id=b AND ativo));
  PERFORM pg_temp.check_true('origins persisted',(SELECT count(*)=2 FROM public.collection_questions WHERE brand_id=b AND origem='cliente'));
+ -- A reading closes the first-set window; the existing locked checks below still apply.
+ INSERT INTO public.collection_readings(brand_id,user_id,status,"trigger",engines,repetitions,questions_count,estimated_cost_usd) VALUES(b,u,'completed','manual',ARRAY['chatgpt'],1,5,0);
  r:=public.confirm_collection_questions(b,u,texts,origins);PERFORM pg_temp.check_true('second confirmation locked',r->>'reason'='locked');
  r:=public.reserve_collection_suggestion(b,u);PERFORM pg_temp.check_true('suggest blocked by lock',r->>'reason'='locked');
  UPDATE public.collection_questions SET locked_until=now()-interval '1 second' WHERE brand_id=b;

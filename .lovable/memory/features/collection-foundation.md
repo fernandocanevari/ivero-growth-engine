@@ -13,3 +13,6 @@ A fundação P188 é somente de banco: não chama provedores, não cria telas e 
 Risco aceito no P189-b: se o banco falhar ao salvar uma resposta depois de a IA já responder, a próxima tentativa chama e paga novamente essa célula. Por enquanto, esse risco é aceito e limitado pelos tetos de custo.
 
 P190 — Perguntas da coleta: cinco perguntas neutras, sem marca ou domínio, confirmadas juntas e bloqueadas por 100 dias. Depois do prazo, a coleta continua com as mesmas perguntas até uma nova confirmação; a troca desativa as cinco anteriores sem apagá-las e inicia outro prazo de 100 dias. Sugestões têm reserva atômica por marca: três tentativas nas últimas 24 horas, uma geração por vez, reserva de dez minutos; ready e failed contam, released não conta. A fonte cadastro só vale para site insufficient, inaccessible, invalid_url, ausência de site ou menos de 100 palavras, sempre com aviso para conferir. Site busy libera a reserva sem chamar o modelo. Chave indisponível também libera a reserva sem consumir tentativa.
+
+A janela de ajuste vale só para o primeiro conjunto, enquanto a marca nunca teve nenhuma leitura; qualquer leitura fecha essa janela definitivamente.
+Cada ajuste reinicia os 100 dias; uma primeira leitura tardia pode deixar espaço para menos de cinco leituras nos primeiros 100 dias.
