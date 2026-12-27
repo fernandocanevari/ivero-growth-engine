@@ -23,4 +23,9 @@ A tela das cinco perguntas usa PanelCard, com o card principal roxo e o card sec
 P191-a — `brand_in_text` registra o nome normalizado como palavra/frase inteira; `domain_in_text` registra o host no texto; `domain_in_sources` registra o host entre as fontes, incluindo subdomínios.
 `cited_in_text` é nome ou host no texto; `used_as_source` é somente o host nas fontes; a análise só roda para respostas de leituras finished (completed, partial ou failed).
 `collection_analysis_version()` permite reprocessar respostas sem apagar o histórico quando a versão muda.
-Ainda não há aliases de marca: apelidos curtos podem subcontar menções, nunca supercontar.
+Ainda não há aliases: apelidos podem subcontar; qualquer nome isolado, com uma ou várias palavras, pode supercontar no P191-a. cited/cited_pending não exibem menções ambíguas sem confirmação.
+
+P191-b — A interpretação só conserva nomes e trechos verificados no texto; não confia na resposta do modelo.
+Custos de interpretação e orçamento reservado por interpretações em andamento entram nos mesmos tetos diário e mensal.
+Respostas com duas tentativas falhas deixam de ser tentadas; collection_answer_results é a fonte única para os menus.
+A agenda existente de análise mantém cinco minutos e só acorda o intérprete quando há trabalho elegível, sem nova agenda.

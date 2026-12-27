@@ -1,0 +1,27 @@
+-- Recreates the nine P189 claim cases; the original disposable claim.sql was not saved in the repository.
+BEGIN;
+SET LOCAL request.jwt.claim.role='service_role';
+CREATE TEMP TABLE checks(name text);
+CREATE FUNCTION pg_temp.check_true(n text,v boolean) RETURNS void LANGUAGE plpgsql AS $$BEGIN IF v IS DISTINCT FROM true THEN RAISE EXCEPTION 'failed %',n;END IF;INSERT INTO checks VALUES(n);END$$;
+CREATE TEMP TABLE f AS SELECT gen_random_uuid() b,gen_random_uuid() u,gen_random_uuid() q,gen_random_uuid() q2,gen_random_uuid() r;
+INSERT INTO public.brand_settings(id,user_id) SELECT b,u FROM f;
+INSERT INTO public.assinaturas(user_id,status,plano) SELECT u,'ativo','presenca' FROM f;
+INSERT INTO public.collection_questions(id,brand_id,user_id,texto,origem,confirmed_at,created_at) SELECT q,b,u,'Como escolher um serviço?','ivero',now(),now()-interval '1 minute' FROM f;
+INSERT INTO public.collection_questions(id,brand_id,user_id,texto,origem,confirmed_at) SELECT q2,b,u,'Como avaliar a qualidade?','ivero',now() FROM f;
+INSERT INTO public.collection_readings(id,brand_id,user_id,status,trigger,engines,repetitions,questions_count,estimated_cost_usd) SELECT r,b,u,'running','manual',ARRAY['chatgpt'],1,2,0 FROM f;
+SELECT pg_temp.check_true('first lease',(SELECT public.claim_collection_chunk(r,180)=q FROM f));
+SELECT pg_temp.check_true('held lease null',(SELECT public.claim_collection_chunk(r,180) IS NULL FROM f));
+UPDATE public.collection_readings SET claimed_until=clock_timestamp()-interval '1 second';
+SELECT pg_temp.check_true('expired lease',(SELECT public.claim_collection_chunk(r,180)=q FROM f));
+UPDATE public.collection_readings SET claimed_until=NULL;
+INSERT INTO public.collection_answers(reading_id,brand_id,user_id,question_id,engine,repetition,status) SELECT r,b,u,q,'chatgpt',1,'ok' FROM f;
+SELECT pg_temp.check_true('next question',(SELECT public.claim_collection_chunk(r,180)=q2 FROM f));
+UPDATE public.collection_readings SET claimed_until=NULL;
+INSERT INTO public.collection_answers(reading_id,brand_id,user_id,question_id,engine,repetition,status) SELECT r,b,u,q2,'chatgpt',1,'ok' FROM f;
+SELECT pg_temp.check_true('complete null',(SELECT public.claim_collection_chunk(r,180) IS NULL FROM f));
+SELECT pg_temp.check_true('null reading',public.claim_collection_chunk(NULL,180) IS NULL);
+DO $$BEGIN BEGIN PERFORM public.claim_collection_chunk(NULL,179);RAISE EXCEPTION 'expected invalid';EXCEPTION WHEN OTHERS THEN IF SQLERRM<>'invalid_collection_lease' THEN RAISE;END IF;PERFORM pg_temp.check_true('invalid_collection_lease',true);END;END$$;
+SELECT pg_temp.check_true('anon denied',NOT has_function_privilege('anon','public.claim_collection_chunk(uuid,integer)','EXECUTE'));
+SELECT pg_temp.check_true('authenticated denied',NOT has_function_privilege('authenticated','public.claim_collection_chunk(uuid,integer)','EXECUTE'));
+SELECT count(*) AS passed FROM checks;
+ROLLBACK;
