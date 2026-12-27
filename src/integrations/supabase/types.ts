@@ -824,6 +824,13 @@ export type Database = {
             foreignKeyName: "collection_answer_analysis_answer_id_fkey"
             columns: ["answer_id"]
             isOneToOne: false
+            referencedRelation: "collection_answer_results"
+            referencedColumns: ["answer_id"]
+          },
+          {
+            foreignKeyName: "collection_answer_analysis_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: false
             referencedRelation: "collection_answers"
             referencedColumns: ["id"]
           },
@@ -836,6 +843,102 @@ export type Database = {
           },
           {
             foreignKeyName: "collection_answer_analysis_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "collection_readings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_answer_interpretation: {
+        Row: {
+          answer_id: string
+          attempts: number
+          brand_id: string
+          brand_quote: string | null
+          brand_reference: string | null
+          cited_confirmed: boolean | null
+          companies: NonNullable<Json>
+          cost_usd: number
+          discarded_unverified: number
+          error_code: string | null
+          id: string
+          interpretation_version: number
+          interpreted_at: string
+          model: string | null
+          reading_id: string
+          status: string
+          tone: string | null
+          tone_quote: string | null
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_id: string
+          attempts?: number
+          brand_id: string
+          brand_quote?: string | null
+          brand_reference?: string | null
+          cited_confirmed?: boolean | null
+          companies?: NonNullable<Json>
+          cost_usd?: number
+          discarded_unverified?: number
+          error_code?: string | null
+          id?: string
+          interpretation_version: number
+          interpreted_at?: string
+          model?: string | null
+          reading_id: string
+          status: string
+          tone?: string | null
+          tone_quote?: string | null
+          user_id: string
+        }
+        Update: {
+          answer_id?: string
+          attempts?: number
+          brand_id?: string
+          brand_quote?: string | null
+          brand_reference?: string | null
+          cited_confirmed?: boolean | null
+          companies?: NonNullable<Json>
+          cost_usd?: number
+          discarded_unverified?: number
+          error_code?: string | null
+          id?: string
+          interpretation_version?: number
+          interpreted_at?: string
+          model?: string | null
+          reading_id?: string
+          status?: string
+          tone?: string | null
+          tone_quote?: string | null
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_answer_interpretation_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: false
+            referencedRelation: "collection_answer_results"
+            referencedColumns: ["answer_id"]
+          },
+          {
+            foreignKeyName: "collection_answer_interpretation_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: false
+            referencedRelation: "collection_answers"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answer_interpretation_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answer_interpretation_reading_id_fkey"
             columns: ["reading_id"]
             isOneToOne: false
             referencedRelation: "collection_readings"
@@ -966,6 +1069,13 @@ export type Database = {
             foreignKeyName: "collection_citations_answer_id_fkey"
             columns: ["answer_id"]
             isOneToOne: false
+            referencedRelation: "collection_answer_results"
+            referencedColumns: ["answer_id"]
+          },
+          {
+            foreignKeyName: "collection_citations_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: false
             referencedRelation: "collection_answers"
             referencedColumns: ["id"]
           },
@@ -981,6 +1091,46 @@ export type Database = {
             columns: ["reading_id"]
             isOneToOne: false
             referencedRelation: "collection_readings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
+      collection_interpretation_leases: {
+        Row: {
+          answer_id: string
+          created_at: string
+          expires_at: string
+          reserved_cost_usd: number
+          user_id: string
+        }
+        ComputedFields: never
+        Insert: {
+          answer_id: string
+          created_at?: string
+          expires_at: string
+          reserved_cost_usd: number
+          user_id: string
+        }
+        Update: {
+          answer_id?: string
+          created_at?: string
+          expires_at?: string
+          reserved_cost_usd?: number
+          user_id?: string
+        }
+        Relationships: [
+          {
+            foreignKeyName: "collection_interpretation_leases_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: true
+            referencedRelation: "collection_answer_results"
+            referencedColumns: ["answer_id"]
+          },
+          {
+            foreignKeyName: "collection_interpretation_leases_answer_id_fkey"
+            columns: ["answer_id"]
+            isOneToOne: true
+            referencedRelation: "collection_answers"
             referencedColumns: ["id"]
           },
         ]
@@ -2294,7 +2444,50 @@ export type Database = {
       }
     }
     Views: {
-      [_ in never]: never
+      collection_answer_results: {
+        Row: {
+          answer_id: string | null
+          brand_id: string | null
+          brand_in_text: boolean | null
+          cited: boolean | null
+          cited_in_text: boolean | null
+          cited_pending: boolean | null
+          companies: Json | null
+          domain_in_sources: boolean | null
+          domain_in_text: boolean | null
+          engine: string | null
+          interpretation_status: string | null
+          question_id: string | null
+          reading_id: string | null
+          repetition: number | null
+          tone: string | null
+          used_as_source: boolean | null
+        }
+        ComputedFields: never
+        Relationships: [
+          {
+            foreignKeyName: "collection_answers_brand_id_fkey"
+            columns: ["brand_id"]
+            isOneToOne: false
+            referencedRelation: "brand_settings"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answers_question_id_fkey"
+            columns: ["question_id"]
+            isOneToOne: false
+            referencedRelation: "collection_questions"
+            referencedColumns: ["id"]
+          },
+          {
+            foreignKeyName: "collection_answers_reading_id_fkey"
+            columns: ["reading_id"]
+            isOneToOne: false
+            referencedRelation: "collection_readings"
+            referencedColumns: ["id"]
+          },
+        ]
+      }
     }
     Functions: {
       analyze_collection_answers: { Args: { p_limit?: number }; Returns: Json }
@@ -2314,6 +2507,10 @@ export type Database = {
       claim_collection_chunk: {
         Args: { p_lease_seconds: number; p_reading_id: string }
         Returns: string
+      }
+      claim_collection_interpretations: {
+        Args: { p_limit?: number }
+        Returns: Json
       }
       claim_model_calibration_run: {
         Args: {
@@ -2340,6 +2537,14 @@ export type Database = {
         Returns: number
       }
       collection_brand_host: { Args: { p_website: string }; Returns: string }
+      collection_interpretation_version: {
+        Args: Record<PropertyKey, never>
+        Returns: number
+      }
+      collection_interpretation_work_pending: {
+        Args: Record<PropertyKey, never>
+        Returns: boolean
+      }
       collection_normalize_text: { Args: { p_text: string }; Returns: string }
       confirm_collection_questions: {
         Args: {
@@ -2410,6 +2615,15 @@ export type Database = {
       record_checkout_payment: {
         Args: { _assinatura_id: string; _payment_id: string }
         Returns: number
+      }
+      record_collection_interpretation: {
+        Args: {
+          p_answer_id: string
+          p_lease_created_at: string
+          p_result: Json
+          p_version: number
+        }
+        Returns: Json
       }
       release_checkout_creation: {
         Args: { _token: string; _user_id: string }
