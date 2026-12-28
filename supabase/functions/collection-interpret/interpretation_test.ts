@@ -1,5 +1,5 @@
-import { assert, assertEquals } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { verifyInterpretation,buildInterpretationPrompt,interpretAnswer,normalizeInterpretation,isAmbiguous,type InterpretationAnswer } from '../_shared/collection-interpretation.ts';
+import { assert, assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
+import { verifyInterpretation,buildInterpretationPrompt,interpretAnswer,normalizeInterpretation,isAmbiguous,extractJsonText,type InterpretationAnswer } from '../_shared/collection-interpretation.ts';
 import { runInterpretationBatch,createInterpretationHandler } from './handler.ts';
 import { COLLECTION_INTERPRETATION_RESERVED_USD } from '../_shared/collection-config.ts';
 const answer=(changes:Partial<InterpretationAnswer>={}):InterpretationAnswer=>({answer_id:crypto.randomUUID(),interpretation_version:1,lease_created_at:'2026-12-26T12:00:00Z',text:'Beta oferece qualidade. Alpha tem preço baixo. Ivero em ivero.com.br oferece ótimo serviço.',brand_name:'Ivero',host:'ivero.com.br',sector:'Marketing',coverage_region:'Sudeste',competitors:[{name:'Beta',url:'beta.com.br'}],brand_in_text:true,domain_in_text:true,domain_in_sources:false,cited_in_text:true,...changes});
@@ -47,3 +47,56 @@ for(const token of [undefined,'wrong','user','admin','service','cron'])Deno.test
 Deno.test('P191-b missing key never leases or calls',async()=>{let claims=0;await runInterpretationBatch({rpc:()=>{claims++;}},undefined);assertEquals(claims,0);});
 const fixtures: [string|null,string|null][] = JSON.parse(await Deno.readTextFile(new URL('./normalize.fixture.json',import.meta.url)));
 for(const [s,expected] of fixtures)Deno.test(`P191-b normalize ${JSON.stringify(s)}`,()=>assertEquals(normalizeInterpretation(s),expected));
+
+
+Deno.test('P191-d plain JSON keeps the verified result',()=>{
+ const a=answer(),raw=JSON.stringify(payload());assertEquals(extractJsonText(raw),raw);
+ assertEquals(verifyInterpretation(raw,a),{status:'ok',companies:[{name:'Beta',quote:'Beta oferece qualidade',is_registered_competitor:true,position:1},{name:'Alpha',quote:'Alpha tem preço baixo',is_registered_competitor:false,position:2}],brand_reference:'not_asked',brand_quote:null,tone:'positive',tone_quote:'oferece ótimo serviço',discarded_unverified:0,error_code:null});
+});
+for(const opening of ['```json','```'])Deno.test(`P191-d ${opening} fence matches plain JSON`,()=>{
+ const a=answer(),raw=JSON.stringify(payload());assertEquals(verifyInterpretation(opening+'\n'+raw+'\n```',a),verifyInterpretation(raw,a));
+});
+Deno.test('P191-d sentences before and after JSON are accepted',()=>{
+ const a=answer(),raw=JSON.stringify(payload()),expected=verifyInterpretation(raw,a);
+ for(const wrapped of [`Result follows.\n${raw}\nEnd of result.`,`${raw}\nTrailing sentence.`,`Leading sentence.\n${raw}`])assertEquals(verifyInterpretation(wrapped,a),expected);
+});
+Deno.test('P191-d braces inside literal string values are preserved',()=>{
+ const a=answer({text:'Alpha oferece {qualidade} e suporte. Ivero em ivero.com.br oferece ótimo serviço.'});
+ const p=payload({companies:[{name:'Alpha',quote:'Alpha oferece {qualidade} e suporte'}]}),r=verifyInterpretation(`Result:\n${JSON.stringify(p)}\nDone.`,a);
+ assertEquals(r.companies.map(c=>c.name),['Alpha']);assertEquals(r.tone,'positive');
+});
+for(const [name,raw] of [['truncated',JSON.stringify(payload()).slice(0,40)],['empty',''],['two objects',`${JSON.stringify(payload())}\n${JSON.stringify(payload())}`]] as const)Deno.test(`P191-d ${name} remains invalid_json`,()=>{
+ assertThrows(()=>verifyInterpretation(raw,answer()),Error,'invalid_json');
+});
+Deno.test('P191-d fenced invented company and tone quotes remain discarded',()=>{
+ const p=payload({companies:[{name:'Beta',quote:'Beta invented quote'}],tone_quote:'invented tone'}),r=verifyInterpretation(`\`\`\`json\n${JSON.stringify(p)}\n\`\`\``,answer());
+ assertEquals(r.companies,[]);assertEquals(r.tone,null);assertEquals(r.discarded_unverified,2);
+});
+Deno.test('P191-d max_tokens is truncated, counted and not retried',async()=>{
+ const original=console.error;console.error=()=>{};let calls=0;
+ try{
+  const r=await interpretAnswer(answer(),'mock',{fetch:async()=>{calls++;return Response.json({content:[{type:'text',text:JSON.stringify(payload())}],stop_reason:'max_tokens',usage:{input_tokens:1000,output_tokens:100}});}});
+  assertEquals(calls,1);assertEquals(r.status,'failed');assertEquals(r.error_code,'truncated');assertEquals(r.cost_usd,.0015);
+ }finally{console.error=original;}
+});
+Deno.test('P191-d diagnostics are bounded and absent on success',async()=>{
+ const original=console.error,logs:string[]=[];console.error=(...args)=>logs.push(args.join(' '));
+ try{
+  const a=answer(),key='mock-secret-key',success=await interpretAnswer(a,key,{fetch:async()=>Response.json({content:[{type:'text',text:JSON.stringify(payload())}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:5}})});
+  assertEquals(success.status,'ok');assertEquals(logs.length,0);
+  const raw=`invalid ${'x'.repeat(260)} TAIL_MARKER`,failure=await interpretAnswer(a,key,{fetch:async()=>Response.json({content:[{type:'text',text:raw}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:17}})});
+  assertEquals(failure.error_code,'invalid_json');assertEquals(logs.length,1);const entry=JSON.parse(logs[0]);
+  assertEquals(entry.answer_id,a.answer_id);assertEquals(entry.error_code,'invalid_json');assertEquals(entry.stop_reason,'end_turn');assertEquals(entry.output_tokens,17);
+  assertEquals(entry.model_text_first_200,raw.slice(0,200));assertEquals(entry.model_text_last_100,raw.slice(-100));
+  assert(!logs[0].includes(key));assert(!logs[0].includes('DADOS='));assert(!logs[0].includes(raw));assert(!logs[0].includes(buildInterpretationPrompt(a)));
+ }finally{console.error=original;}
+});
+Deno.test('P191-d invalid_shape and truncated each emit one diagnostic',async()=>{
+ const original=console.error,logs:string[]=[];console.error=(...args)=>logs.push(args.join(' '));
+ try{
+  for(const [raw,stop_reason,error_code] of [['{}','end_turn','invalid_shape'],[JSON.stringify(payload()),'max_tokens','truncated']] as const){
+   const before=logs.length,r=await interpretAnswer(answer(),'mock',{fetch:async()=>Response.json({content:[{type:'text',text:raw}],stop_reason,usage:{input_tokens:10,output_tokens:7}})});
+   assertEquals(r.error_code,error_code);assertEquals(logs.length,before+1);const entry=JSON.parse(logs.at(-1)!);assertEquals(entry.error_code,error_code);assertEquals(entry.stop_reason,stop_reason);assertEquals(entry.output_tokens,7);
+  }
+ }finally{console.error=original;}
+});

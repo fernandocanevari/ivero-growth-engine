@@ -31,3 +31,4 @@ Respostas com duas tentativas falhas deixam de ser tentadas; collection_answer_r
 A agenda existente de análise mantém cinco minutos e só acorda o intérprete quando há trabalho elegível, sem nova agenda.
 
 P191-c — O gate de interpretação executado pelo pg_cron resolve o plano com collection_owner_plan, somente service_role, pois resolve_simulation_plan exige identidade do chamador; a função original, as cotas e os quatro agendamentos permanecem inalterados.
+P191-d — A interpretação aceita JSON puro, em bloco markdown ou com texto curto ao redor, sem alterar a verificação; max_tokens vira truncated e falhas de texto registram somente metadados e trechos limitados.
