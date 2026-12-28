@@ -92,7 +92,7 @@ export function verifyInterpretation(raw:string,a:InterpretationAnswer,onDiscard
  const inQuoteHosts=c.quote.toLowerCase().match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[\w/?=&.-]*)?/g)?.map(interpretationHost)??[];
  const competitor=a.competitors.some(k=>normalizeInterpretation(k.name)===n||!!k.url&&inQuoteHosts.includes(interpretationHost(k.url)));
  return [{name:c.name,quote:c.quote,is_registered_competitor:competitor,offset:(' '+t+' ').indexOf(' '+n+' ')}];
- }).sort((a,b)=>a.offset-b.offset).map(({offset:_offset,...c},i)=>({...c,position:i+1}));
+ }).sort((a,b)=>a.offset-b.offset);
  let reference='not_asked',brandQuote:string|null=null;
  if(isAmbiguous(a)){
  if(verifiedQuote(m.brand_quote)&&['yes','no','unclear'].includes(m.brand_reference??'')){reference=m.brand_reference!;brandQuote=m.brand_quote!;}
@@ -102,7 +102,26 @@ export function verifyInterpretation(raw:string,a:InterpretationAnswer,onDiscard
  const toneVerified=verifiedQuote(m.tone_quote);
  if(m.tone_quote&&!toneVerified){discarded++;onDiscard?.({kind:'tone_quote',reason:'quote_not_literal',name:a.brand_name,quote:m.tone_quote});}
  const tone=toneAllowed&&toneVerified&&m.tone&&m.tone!=='not found'?m.tone:null;
- return {status:'ok',companies,brand_reference:reference,brand_quote:brandQuote,tone,tone_quote:tone?m.tone_quote:null,discarded_unverified:discarded,error_code:null};
+ const confirmed=isAmbiguous(a)?reference==='yes':a.cited_in_text===true;
+ let brandPosition:number|null=null;
+ if(confirmed){
+  let brandOffset=-1;
+  if(isAmbiguous(a)){
+   const quote=normalizeInterpretation(brandQuote??'');
+   if(quote){
+    const quoteStart=t.indexOf(quote);
+    const inside=(' '+quote+' ').indexOf(' '+brand+' ');
+    if(quoteStart>=0)brandOffset=quoteStart+(inside>=0?inside:0);
+   }
+  }else{
+   const nameOffset=brand?(' '+t+' ').indexOf(' '+brand+' '):-1;
+   const host=normalizeInterpretation(a.host);
+   const hostOffset=host?(' '+t+' ').indexOf(' '+host+' '):-1;
+   brandOffset=nameOffset<0?hostOffset:hostOffset<0?nameOffset:Math.min(nameOffset,hostOffset);
+  }
+  if(brandOffset>=0)brandPosition=1+companies.filter(c=>c.offset<brandOffset).length;
+ }
+ return {status:'ok',companies:companies.map(({offset:_offset,...c},i)=>({...c,position:i+1})),brand_reference:reference,brand_quote:brandQuote,tone,tone_quote:tone?m.tone_quote:null,discarded_unverified:discarded,error_code:null,brand_position:brandPosition};
 }
 export function interpretationCost(usage:any):number {
  const valid=(n:any)=>typeof n==='number'&&Number.isFinite(n)&&n>=0?n:0;

@@ -855,6 +855,7 @@ export type Database = {
           answer_id: string
           attempts: number
           brand_id: string
+          brand_position: number | null
           brand_quote: string | null
           brand_reference: string | null
           cited_confirmed: boolean | null
@@ -877,6 +878,7 @@ export type Database = {
           answer_id: string
           attempts?: number
           brand_id: string
+          brand_position?: number | null
           brand_quote?: string | null
           brand_reference?: string | null
           cited_confirmed?: boolean | null
@@ -898,6 +900,7 @@ export type Database = {
           answer_id?: string
           attempts?: number
           brand_id?: string
+          brand_position?: number | null
           brand_quote?: string | null
           brand_reference?: string | null
           cited_confirmed?: boolean | null
@@ -2449,6 +2452,7 @@ export type Database = {
           answer_id: string | null
           brand_id: string | null
           brand_in_text: boolean | null
+          brand_position: number | null
           cited: boolean | null
           cited_in_text: boolean | null
           cited_pending: boolean | null

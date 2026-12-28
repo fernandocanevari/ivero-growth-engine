@@ -51,7 +51,7 @@ for(const [s,expected] of fixtures)Deno.test(`P191-b normalize ${JSON.stringify(
 
 Deno.test('P191-d plain JSON keeps the verified result',()=>{
  const a=answer(),raw=JSON.stringify(payload());assertEquals(extractJsonText(raw),raw);
- assertEquals(verifyInterpretation(raw,a),{status:'ok',companies:[{name:'Beta',quote:'Beta oferece qualidade',is_registered_competitor:true,position:1},{name:'Alpha',quote:'Alpha tem preço baixo',is_registered_competitor:false,position:2}],brand_reference:'not_asked',brand_quote:null,tone:'positive',tone_quote:'oferece ótimo serviço',discarded_unverified:0,error_code:null});
+ assertEquals(verifyInterpretation(raw,a),{status:'ok',companies:[{name:'Beta',quote:'Beta oferece qualidade',is_registered_competitor:true,position:1},{name:'Alpha',quote:'Alpha tem preço baixo',is_registered_competitor:false,position:2}],brand_reference:'not_asked',brand_quote:null,tone:'positive',tone_quote:'oferece ótimo serviço',discarded_unverified:0,error_code:null,brand_position:3});
 });
 for(const opening of ['```json','```'])Deno.test(`P191-d ${opening} fence matches plain JSON`,()=>{
  const a=answer(),raw=JSON.stringify(payload());assertEquals(verifyInterpretation(opening+'\n'+raw+'\n```',a),verifyInterpretation(raw,a));
@@ -249,4 +249,59 @@ Deno.test('P191-f no discard log on clean success and no duplicate on failure',a
 Deno.test('P191-f exact-name and registered-competitor behavior remains unchanged',()=>{
  const r=verifyInterpretation(JSON.stringify(payload({companies:[...payload().companies,{name:'Ivero',quote:'Ivero'}]})),answer());
  assertEquals(r.companies.map(c=>[c.name,c.position,c.is_registered_competitor]),[['Beta',1,true],['Alpha',2,false]]);assertEquals(r.discarded_unverified,0);
+});
+
+
+const p191gPetlove=(text:string,changes:Partial<InterpretationAnswer>={})=>answer({brand_name:'Petlove',host:null,text,competitors:[{name:'Petz',url:null},{name:'Cobasi',url:null}],brand_in_text:true,domain_in_text:true,domain_in_sources:false,cited_in_text:true,...changes});
+const p191gCompanies=(names:string[])=>names.map(name=>({name,quote:name}));
+Deno.test('P191-g brand first gives position one and preserves company positions',()=>{
+ const a=p191gPetlove('Petlove recomenda. Petz vende. Cobasi atende.');
+ const r=verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Petlove','Petz','Cobasi'])}),a);
+ assertEquals(r.brand_position,1);assertEquals(r.companies.map(c=>[c.name,c.position]),[['Petz',1],['Cobasi',2]]);
+});
+Deno.test('P191-g brand between two companies gives position two',()=>{
+ const a=p191gPetlove('Petz vende. Petlove recomenda. Cobasi atende.');
+ const r=verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Petz','Petlove','Cobasi'])}),a);
+ assertEquals(r.brand_position,2);assertEquals(r.companies.map(c=>[c.name,c.position]),[['Petz',1],['Cobasi',2]]);
+});
+Deno.test('P191-g brand last gives kept company count plus one',()=>{
+ const a=p191gPetlove('Petz vende. Cobasi atende. Petlove recomenda.');
+ const r=verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Petz','Cobasi','Petlove'])}),a);
+ assertEquals(r.brand_position,3);assertEquals(r.companies.length,2);
+});
+Deno.test('P191-g brand first inside an excluded sub-name still gives position one',()=>{
+ const a=p191gPetlove('Clube Petlove atende. Petz vende.');
+ const r=verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Clube Petlove','Petz'])}),a);
+ assertEquals(r.brand_position,1);assertEquals(r.companies.map(c=>c.name),['Petz']);
+});
+Deno.test('P191-g discarded companies duplicates and exact brand do not inflate position',()=>{
+ const a=p191gPetlove('Petz vende. Petlove recomenda. Cobasi atende.');
+ const companies=[{name:'Petz',quote:'Petz'},{name:'Petz',quote:'Petz'},{name:'Cobasi',quote:'invented'},{name:'Cobasi',quote:'Cobasi'},{name:'Petlove',quote:'Petlove'}];
+ const r=verifyInterpretation(JSON.stringify({companies}),a);
+ assertEquals(r.brand_position,2);assertEquals(r.companies.map(c=>[c.name,c.position]),[['Petz',1],['Cobasi',2]]);assertEquals(r.discarded_unverified,1);
+});
+Deno.test('P191-g ambiguous confirmation uses the verified quote region',()=>{
+ const base=p191gPetlove('Casa Verde é uma cor. Beta vende. Casa Verde atende clientes.',{brand_name:'Casa Verde',competitors:[{name:'Beta',url:null}],domain_in_text:false,domain_in_sources:false});
+ for(const reference of ['no','unclear']){
+  const r=verifyInterpretation(JSON.stringify({companies:[{name:'Beta',quote:'Beta vende'}],brand_reference:reference,brand_quote:'Casa Verde atende clientes'}),base);
+  assertEquals(r.brand_reference,reference);assertEquals(r.brand_position,null);
+ }
+ const yes=verifyInterpretation(JSON.stringify({companies:[{name:'Beta',quote:'Beta vende'}],brand_reference:'yes',brand_quote:'Casa Verde atende clientes'}),base);
+ assertEquals(yes.brand_reference,'yes');assertEquals(yes.brand_position,2);
+});
+Deno.test('P191-g unconfirmed or unlocatable brand gives null position',()=>{
+ const notCited=p191gPetlove('Petz vende.',{brand_in_text:false,domain_in_text:false,cited_in_text:false});
+ assertEquals(verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Petz'])}),notCited).brand_position,null);
+ const unlocatable=p191gPetlove('Petz vende.',{host:'petlove.com.br',brand_in_text:false,cited_in_text:true});
+ assertEquals(verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Petz'])}),unlocatable).brand_position,null);
+});
+Deno.test('P191-g host offset locates a confirmed brand when its name is absent',()=>{
+ const a=p191gPetlove('Petz vende. petlove.com.br atende.',{host:'petlove.com.br',brand_in_text:false,cited_in_text:true});
+ const r=verifyInterpretation(JSON.stringify({companies:p191gCompanies(['Petz'])}),a);
+ assertEquals(r.brand_position,2);
+});
+Deno.test('P191-g existing fixture keeps every previous return field',()=>{
+ const {brand_position:position,...previous}=verifyInterpretation(JSON.stringify(payload()),answer());
+ assertEquals(position,3);
+ assertEquals(previous,{status:'ok',companies:[{name:'Beta',quote:'Beta oferece qualidade',is_registered_competitor:true,position:1},{name:'Alpha',quote:'Alpha tem preço baixo',is_registered_competitor:false,position:2}],brand_reference:'not_asked',brand_quote:null,tone:'positive',tone_quote:'oferece ótimo serviço',discarded_unverified:0,error_code:null});
 });
