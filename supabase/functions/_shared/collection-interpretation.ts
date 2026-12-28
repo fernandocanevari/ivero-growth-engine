@@ -19,7 +19,7 @@ export function interpretationHost(value:string|null):string|null {
 }
 export const isAmbiguous=(a:InterpretationAnswer)=>a.brand_in_text===true&&a.domain_in_text!==true&&a.domain_in_sources!==true;
 const whole=(text:string,name:string)=>!!name&&(' '+text+' ').includes(' '+name+' ');
-const topSchema=z.object({companies:z.array(z.unknown())}).passthrough();
+const topSchema=z.object({companies:z.array(z.unknown()).optional()}).passthrough();
 const companySchema=z.object({name:z.string().min(1).max(300),quote:z.string().min(1)});
 type ShapeIssue={path:string;code:string;message:string};
 const invalidShape=(issues:z.ZodIssue[])=>{
@@ -36,12 +36,14 @@ type DecodeReason={kind:string;reason:string};
 type DiscardItem={kind:'company'|'brand_quote'|'tone_quote';reason:'name_not_in_text'|'quote_not_in_text'|'quote_not_literal';name?:string;quote?:string};
 export function decodeInterpretation(parsed:unknown) {
  const top=topSchema.safeParse(parsed);if(!top.success)throw invalidShape(top.error.issues);
+ if(top.data.companies===undefined&&top.data.brand_reference===undefined&&top.data.brand_quote===undefined&&top.data.tone===undefined&&top.data.tone_quote===undefined)throw invalidShape([{path:['companies'],code:'invalid_type',message:'Required',expected:'array',received:'undefined'}]);
+ const companyValues=top.data.companies??[];
  const reasons:DecodeReason[]=[];
  const note=(kind:string,reason:string)=>{if(reasons.length<10)reasons.push({kind,reason});};
- const excess=Math.max(0,top.data.companies.length-100);
+ const excess=Math.max(0,companyValues.length-100);
  let dropped=excess;
  for(let i=0;i<excess;i++)note('company','too_many_companies');
- const companies=top.data.companies.slice(0,100).flatMap(value=>{
+ const companies=companyValues.slice(0,100).flatMap(value=>{
   const decoded=companySchema.safeParse(value);
   if(!decoded.success){
    dropped++;

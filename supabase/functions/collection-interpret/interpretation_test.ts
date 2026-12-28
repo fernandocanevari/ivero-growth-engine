@@ -1,5 +1,5 @@
 import { assert, assertEquals, assertThrows } from 'https://deno.land/std@0.224.0/assert/mod.ts';
-import { verifyInterpretation,buildInterpretationPrompt,interpretAnswer,normalizeInterpretation,isAmbiguous,extractJsonText,type InterpretationAnswer } from '../_shared/collection-interpretation.ts';
+import { verifyInterpretation,buildInterpretationPrompt,interpretAnswer,normalizeInterpretation,isAmbiguous,extractJsonText,decodeInterpretation,type InterpretationAnswer } from '../_shared/collection-interpretation.ts';
 import { runInterpretationBatch,createInterpretationHandler } from './handler.ts';
 import { COLLECTION_INTERPRETATION_RESERVED_USD,COLLECTION_INTERPRETATION_MAX_PROMPT_BYTES } from '../_shared/collection-config.ts';
 const answer=(changes:Partial<InterpretationAnswer>={}):InterpretationAnswer=>({answer_id:crypto.randomUUID(),interpretation_version:1,lease_created_at:'2026-12-26T12:00:00Z',text:'Beta oferece qualidade. Alpha tem preço baixo. Ivero em ivero.com.br oferece ótimo serviço.',brand_name:'Ivero',host:'ivero.com.br',sector:'Marketing',coverage_region:'Sudeste',competitors:[{name:'Beta',url:'beta.com.br'}],brand_in_text:true,domain_in_text:true,domain_in_sources:false,cited_in_text:true,...changes});
@@ -367,4 +367,69 @@ Deno.test('P191-h verification still keeps a literal Procon company',()=>{
  const a=answer({text:'Procon orienta consumidores. Ivero em ivero.com.br oferece ótimo serviço.',competitors:[]});
  const result=verifyInterpretation(JSON.stringify({companies:[{name:'Procon',quote:'Procon orienta consumidores'}]}),a);
  assertEquals(result.companies,[{name:'Procon',quote:'Procon orienta consumidores',is_registered_competitor:false,position:1}]);
+});
+
+const p191iFencedOmission='```json\n{"brand_reference": "no"}\n```';
+Deno.test('P191-i missing companies with brand_reference decodes as empty without drops',()=>{
+ const decoded=decodeInterpretation({brand_reference:'no'});
+ assertEquals(decoded.data.companies,[]);assertEquals(decoded.data.brand_reference,'no');
+ assertEquals(decoded.dropped,0);assertEquals(decoded.reasons,[]);
+});
+Deno.test('P191-i exact production fenced omission passes extraction and decoding',()=>{
+ const extracted=extractJsonText(p191iFencedOmission);
+ assertEquals(extracted,'{"brand_reference": "no"}');
+ const decoded=decodeInterpretation(JSON.parse(extracted));
+ assertEquals(decoded.data.companies,[]);assertEquals(decoded.dropped,0);assertEquals(decoded.reasons,[]);
+});
+Deno.test('P191-i mocked production omission is ok once for non-ambiguous and ambiguous brands',async()=>{
+ const observed:unknown[]=[];const original=console.error;console.error=()=>{};
+ try{
+  for(const [name,a] of [
+   ['non-ambiguous',answer()],
+   ['ambiguous',answer({domain_in_text:false,domain_in_sources:false})],
+  ] as const){
+   let calls=0;
+   const result=await interpretAnswer(a,'mock',{fetch:async()=>{calls++;return Response.json({content:[{type:'text',text:p191iFencedOmission}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:21}});}});
+   assertEquals(result.status,'ok',name);assertEquals(result.error_code,null,name);assertEquals(result.companies,[],name);assertEquals(calls,1,name);
+   observed.push({name,brand_reference:result.brand_reference,discarded_unverified:result.discarded_unverified,brand_position:'brand_position' in result?result.brand_position:null});
+  }
+ }finally{console.error=original;}
+ console.log('P191-i observed verification fields '+JSON.stringify(observed));
+});
+Deno.test('P191-i absent companies without known keys and non-array values remain invalid_shape',()=>{
+ const cases:[string,unknown][]=[
+  ['empty object',{}],['unknown key only',{foo:1}],['null companies',{companies:null}],['string companies',{companies:'x'}],['object companies',{companies:{}}],
+  ['array payload',[]],['string payload','x'],['number payload',1],
+ ];
+ for(const [name,value] of cases){
+  const error=assertThrows(()=>decodeInterpretation(value),Error,'invalid_shape') as Error & {issues:{path:string;code:string;message:string}[]};
+  assert(error.issues.length>0,name);
+  for(const issue of error.issues)assertEquals(Object.keys(issue).sort(),['code','message','path'],name);
+  if(name==='empty object'||name==='unknown key only')assertEquals(error.issues,[{path:'companies',code:'invalid_type',message:'Required'}],name);
+ }
+});
+Deno.test('P191-i tone alone accepts missing companies and follows existing verification',()=>{
+ const decoded=decodeInterpretation({tone:'neutral'});
+ assertEquals(decoded.data.companies,[]);assertEquals(decoded.dropped,0);assertEquals(decoded.reasons,[]);
+ const result=verifyInterpretation(JSON.stringify({tone:'neutral'}),answer());
+ assertEquals(result.status,'ok');assertEquals(result.companies,[]);assertEquals(result.tone,null);assertEquals(result.discarded_unverified,0);
+});
+Deno.test('P191-i normal companies payload keeps decoding unchanged',()=>{
+ const decoded=decodeInterpretation(payload());
+ assertEquals(decoded.data.companies,[{name:'Alpha',quote:'Alpha tem preço baixo'},{name:'Beta',quote:'Beta oferece qualidade'}]);
+ assertEquals(decoded.dropped,0);assertEquals(decoded.reasons,[]);
+});
+Deno.test('P191-i explicit empty companies remains unchanged',()=>{
+ const decoded=decodeInterpretation({companies:[]});
+ assertEquals(decoded.data.companies,[]);assertEquals(decoded.dropped,0);assertEquals(decoded.reasons,[]);
+});
+Deno.test('P191-i 101 companies keeps the 100-item cap and drop reason',()=>{
+ const companies=Array.from({length:101},(_,i)=>({name:'Company '+i,quote:'Quote '+i}));
+ const decoded=decodeInterpretation({companies});
+ assertEquals(decoded.data.companies.length,100);assertEquals(decoded.data.companies.at(-1),{name:'Company 99',quote:'Quote 99'});
+ assertEquals(decoded.dropped,1);assertEquals(decoded.reasons,[{kind:'company',reason:'too_many_companies'}]);
+});
+Deno.test('P191-i one malformed company keeps drop counters and reasons',()=>{
+ const decoded=decodeInterpretation({companies:[null]});
+ assertEquals(decoded.data.companies,[]);assertEquals(decoded.dropped,1);assertEquals(decoded.reasons,[{kind:'company',reason:'malformed_company'}]);
 });
