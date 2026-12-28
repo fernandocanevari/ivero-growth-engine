@@ -29,3 +29,5 @@ P191-b — A interpretação só conserva nomes e trechos verificados no texto; 
 Custos de interpretação e orçamento reservado por interpretações em andamento entram nos mesmos tetos diário e mensal.
 Respostas com duas tentativas falhas deixam de ser tentadas; collection_answer_results é a fonte única para os menus.
 A agenda existente de análise mantém cinco minutos e só acorda o intérprete quando há trabalho elegível, sem nova agenda.
+
+P191-c — O gate de interpretação executado pelo pg_cron resolve o plano com collection_owner_plan, somente service_role, pois resolve_simulation_plan exige identidade do chamador; a função original, as cotas e os quatro agendamentos permanecem inalterados.
