@@ -32,12 +32,22 @@ const decodeField=<T>(schema:z.ZodType<T>,value:unknown):{value:T|undefined;drop
  const decoded=schema.safeParse(value);
  return decoded.success?{value:decoded.data,dropped:0}:{value:undefined,dropped:1};
 };
+type DecodeReason={kind:string;reason:string};
+type DiscardItem={kind:'company'|'brand_quote'|'tone_quote';reason:'name_not_in_text'|'quote_not_in_text'|'quote_not_literal';name?:string;quote?:string};
 export function decodeInterpretation(parsed:unknown) {
  const top=topSchema.safeParse(parsed);if(!top.success)throw invalidShape(top.error.issues);
- let dropped=Math.max(0,top.data.companies.length-100);
+ const reasons:DecodeReason[]=[];
+ const note=(kind:string,reason:string)=>{if(reasons.length<10)reasons.push({kind,reason});};
+ const excess=Math.max(0,top.data.companies.length-100);
+ let dropped=excess;
+ for(let i=0;i<excess;i++)note('company','too_many_companies');
  const companies=top.data.companies.slice(0,100).flatMap(value=>{
   const decoded=companySchema.safeParse(value);
-  if(!decoded.success){dropped++;return [];}
+  if(!decoded.success){
+   dropped++;
+   note('company',decoded.error.issues.some(issue=>issue.path[0]==='name'&&issue.code==='too_big')?'name_too_long':'malformed_company');
+   return [];
+  }
   return [{name:decoded.data.name,quote:decoded.data.quote.slice(0,200)}];
  });
  const brandReference=decodeField(z.enum(['yes','no','unclear','not_asked','not found']),top.data.brand_reference);
@@ -45,12 +55,13 @@ export function decodeInterpretation(parsed:unknown) {
  const tone=decodeField(z.enum(['positive','neutral','negative','mixed','not found']).nullable(),top.data.tone);
  const toneQuote=decodeField(z.string().nullable(),top.data.tone_quote);
  dropped+=brandReference.dropped+brandQuote.dropped+tone.dropped+toneQuote.dropped;
+ for(const [kind,field,reason] of [['brand_reference',brandReference,'invalid_brand_reference'],['brand_quote',brandQuote,'invalid_brand_quote'],['tone',tone,'invalid_tone'],['tone_quote',toneQuote,'invalid_tone_quote']] as const)if(field.dropped)note(kind,reason);
  return {data:{companies,
   brand_reference:brandReference.value,
   brand_quote:typeof brandQuote.value==='string'?brandQuote.value.slice(0,200):brandQuote.value,
   tone:tone.value,
   tone_quote:typeof toneQuote.value==='string'?toneQuote.value.slice(0,200):toneQuote.value,
- },dropped};
+ },dropped,reasons};
 }
 export function buildInterpretationPrompt(a:InterpretationAnswer):string {
  const rule=isAmbiguous(a)?'A correspondência é somente pelo nome. Informe brand_reference yes apenas se o trecho claramente se refere à empresa deste site e setor; no se as palavras significam outra coisa; unclear se não for possível decidir. Copie brand_quote literal. Informe tom apenas se brand_reference for yes.':
@@ -66,15 +77,16 @@ export function extractJsonText(raw:string):string {
  const start=text.indexOf('{'),end=text.lastIndexOf('}');
  return start>=0&&end>start?text.slice(start,end+1):text;
 }
-export function verifyInterpretation(raw:string,a:InterpretationAnswer) {
+export function verifyInterpretation(raw:string,a:InterpretationAnswer,onDiscard?:(item:DiscardItem)=>void) {
  let parsed:unknown;try{parsed=JSON.parse(extractJsonText(raw));}catch{throw new Error('invalid_json');}
  const {data:m,dropped}=decodeInterpretation(parsed),t=normalizeInterpretation(a.text)!,brand=normalizeInterpretation(a.brand_name)!;
  let discarded=dropped;const seen=new Set<string>();
  const verifiedQuote=(q:string|null|undefined)=>{const n=normalizeInterpretation(q??'')!;return !!n&&t.includes(n);};
  const companies=m.companies.flatMap(c=>{
  const n=normalizeInterpretation(c.name)!;
- if(!whole(t,n)||!verifiedQuote(c.quote)){discarded++;return [];}
- if(n===brand||interpretationHost(c.name)===a.host&&a.host!==null||seen.has(n))return [];
+ const nameInText=whole(t,n);
+ if(!nameInText||!verifiedQuote(c.quote)){discarded++;onDiscard?.({kind:'company',reason:nameInText?'quote_not_in_text':'name_not_in_text',name:c.name,quote:c.quote});return [];}
+ if(n===brand||brand.length>=4&&whole(n,brand)&&!a.competitors.some(k=>normalizeInterpretation(k.name)===n)||interpretationHost(c.name)===a.host&&a.host!==null||seen.has(n))return [];
  seen.add(n);
  // The literal company quote defines "next to": a competitor host must occur in that verified excerpt.
  const inQuoteHosts=c.quote.toLowerCase().match(/(?:https?:\/\/)?(?:www\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+(?:\/[\w/?=&.-]*)?/g)?.map(interpretationHost)??[];
@@ -84,11 +96,11 @@ export function verifyInterpretation(raw:string,a:InterpretationAnswer) {
  let reference='not_asked',brandQuote:string|null=null;
  if(isAmbiguous(a)){
  if(verifiedQuote(m.brand_quote)&&['yes','no','unclear'].includes(m.brand_reference??'')){reference=m.brand_reference!;brandQuote=m.brand_quote!;}
- else {reference='unclear';if(m.brand_quote||m.brand_reference==='yes'||m.brand_reference==='no')discarded++;}
+ else {reference='unclear';if(m.brand_quote||m.brand_reference==='yes'||m.brand_reference==='no'){discarded++;onDiscard?.({kind:'brand_quote',reason:'quote_not_literal',name:a.brand_name,quote:m.brand_quote??undefined});}}
  }
  const toneAllowed=isAmbiguous(a)?reference==='yes':a.cited_in_text===true;
  const toneVerified=verifiedQuote(m.tone_quote);
- if(m.tone_quote&&!toneVerified)discarded++;
+ if(m.tone_quote&&!toneVerified){discarded++;onDiscard?.({kind:'tone_quote',reason:'quote_not_literal',name:a.brand_name,quote:m.tone_quote});}
  const tone=toneAllowed&&toneVerified&&m.tone&&m.tone!=='not found'?m.tone:null;
  return {status:'ok',companies,brand_reference:reference,brand_quote:brandQuote,tone,tone_quote:tone?m.tone_quote:null,discarded_unverified:discarded,error_code:null};
 }
@@ -112,7 +124,15 @@ export async function interpretAnswer(a:InterpretationAnswer,key:string,deps:{fe
  const modelText=payload?.content?.filter((c:any)=>c.type==='text').map((c:any)=>c.text).join('')??'';
  const logModelFailure=(error_code:string,issues?:unknown)=>console.error(JSON.stringify({event:'collection_interpretation_model_failure',answer_id:a.answer_id,error_code,stop_reason:payload?.stop_reason??null,output_tokens:payload?.usage?.output_tokens??null,...(issues===undefined?{}:{issues}),model_text_first_200:modelText.slice(0,200),model_text_last_100:modelText.slice(-100)}));
  if(payload?.stop_reason==='max_tokens'){logModelFailure('truncated');return failed('truncated');}
- try{return {...verifyInterpretation(modelText,a),model:MODEL,cost_usd:cost};}catch(e){const errorCode=(e as Error).message;if(errorCode==='invalid_json'||errorCode==='invalid_shape')logModelFailure(errorCode,(e as {issues?:unknown}).issues);return failed(errorCode);}
+ try{
+  const items:DiscardItem[]=[];
+  const result=verifyInterpretation(modelText,a,item=>items.push(item));
+  if(result.discarded_unverified>0){
+   const reasons=decodeInterpretation(JSON.parse(extractJsonText(modelText))).reasons;
+   console.error(JSON.stringify({event:'collection_interpretation_discards',answer_id:a.answer_id,discarded_unverified:result.discarded_unverified,decode_reasons:reasons,items:items.slice(0,10).map(item=>({kind:item.kind,reason:item.reason,name:item.name?.slice(0,80),quote:item.quote?.slice(0,120)}))}));
+  }
+  return {...result,model:MODEL,cost_usd:cost};
+ }catch(e){const errorCode=(e as Error).message;if(errorCode==='invalid_json'||errorCode==='invalid_shape')logModelFailure(errorCode,(e as {issues?:unknown}).issues);return failed(errorCode);}
  }catch{if(timedOut&&attempt===0)continue;return failed(timedOut?'timeout':'provider_error');}
  finally{clearTimeout(timer);}
  }

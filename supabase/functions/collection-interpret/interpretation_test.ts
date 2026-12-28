@@ -169,3 +169,84 @@ Deno.test('P191-e prompt inserts exactly one format sentence and preserves the o
   assertEquals(current,old.replace('Responda somente JSON estrito. companies:',`Responda somente JSON estrito. ${p191ePromptSentence} companies:`));
  }
 });
+
+Deno.test('P191-f excludes whole-word brand sub-names but keeps competitors and longer words',()=>{
+ const a=answer({brand_name:'Petlove',host:null,text:'Clube Petlove atende pets. Petlove Saúde cuida de pets. petlove tem planos. Petlove é a marca. Petz vende ração. Cobasi oferece serviços. Outra empresa atende. Petlovely cuida de animais.',competitors:[{name:'Petz',url:null},{name:'Cobasi',url:null}]});
+ const names=['Clube Petlove','Petlove Saúde','petlove','Petlove','Petz','Cobasi','Outra','Petlovely'];
+ const r=verifyInterpretation(JSON.stringify({companies:names.map(name=>({name,quote:name}))}),a);
+ assertEquals(r.companies.map(c=>[c.name,c.position,c.is_registered_competitor]),[['Petz',1,true],['Cobasi',2,true],['Outra',3,false],['Petlovely',4,false]]);
+ assertEquals(r.discarded_unverified,0);
+});
+Deno.test('P191-f sub-name with an invented quote is discarded and counted',()=>{
+ const a=answer({brand_name:'Petlove',host:null,text:'Clube Petlove atende pets.'});
+ const discards:any[]=[];
+ const r=verifyInterpretation(JSON.stringify({companies:[{name:'Clube Petlove',quote:'invented'}]}),a,item=>discards.push(item));
+ assertEquals(r.companies,[]);assertEquals(r.discarded_unverified,1);
+ assertEquals(discards,[{kind:'company',reason:'quote_not_in_text',name:'Clube Petlove',quote:'invented'}]);
+});
+Deno.test('P191-f explicitly registered brand-containing competitor remains a competitor',()=>{
+ const a=answer({brand_name:'Petlove',host:null,text:'Petlove Premium atende pets.',competitors:[{name:'Petlove Premium',url:null}]});
+ const r=verifyInterpretation(JSON.stringify({companies:[{name:'Petlove Premium',quote:'Petlove Premium'}]}),a);
+ assertEquals(r.companies.map(c=>[c.name,c.is_registered_competitor,c.position]),[['Petlove Premium',true,1]]);
+});
+Deno.test('P191-f brand shorter than four normalized characters has no containment exclusion',()=>{
+ const a=answer({brand_name:'ABC',host:null,text:'ABC Premium atende. ABC atende.',competitors:[]});
+ const r=verifyInterpretation(JSON.stringify({companies:[{name:'ABC Premium',quote:'ABC Premium'},{name:'ABC',quote:'ABC'}]}),a);
+ assertEquals(r.companies.map(c=>c.name),['ABC Premium']);assertEquals(r.discarded_unverified,0);
+});
+Deno.test('P191-f accents and case are normalized for sub-name exclusion',()=>{
+ const a=answer({brand_name:'Café Três',host:null,text:'CAFE TRES Premium atende clientes.',competitors:[]});
+ const r=verifyInterpretation(JSON.stringify({companies:[{name:'CAFE TRES Premium',quote:'CAFE TRES Premium'}]}),a);
+ assertEquals(r.companies,[]);assertEquals(r.discarded_unverified,0);
+});
+Deno.test('P191-f discard diagnostics preserve P191-e results and identify each verification drop',async()=>{
+ const cases:any[]=[
+  {name:'company name',a:answer(),raw:JSON.stringify({companies:[{name:'Inventada',quote:'Inventada'}]}),kind:'company',reason:'name_not_in_text',itemName:'Inventada',itemQuote:'Inventada'},
+  {name:'company quote',a:answer(),raw:JSON.stringify({companies:[{name:'Beta',quote:'invented'}]}),kind:'company',reason:'quote_not_in_text',itemName:'Beta',itemQuote:'invented'},
+  {name:'brand quote',a:answer({domain_in_text:false,domain_in_sources:false}),raw:JSON.stringify({companies:[],brand_reference:'yes',brand_quote:'invented'}),kind:'brand_quote',reason:'quote_not_literal',itemName:'Ivero',itemQuote:'invented'},
+  {name:'tone quote',a:answer(),raw:JSON.stringify({companies:[],tone:'positive',tone_quote:'invented'}),kind:'tone_quote',reason:'quote_not_literal',itemName:'Ivero',itemQuote:'invented'},
+  {name:'malformed company',a:answer(),raw:JSON.stringify({companies:[null]}),decodeReason:'malformed_company'},
+ ];
+ const original=console.error,logs:string[]=[];console.error=(...args)=>logs.push(args.join(' '));
+ try{
+  for(const c of cases){
+   const expected=verifyInterpretation(c.raw,c.a),discards:any[]=[];
+   assertEquals(verifyInterpretation(c.raw,c.a,item=>discards.push(item)),expected);
+   if(c.kind)assertEquals(discards,[{kind:c.kind,reason:c.reason,name:c.itemName,quote:c.itemQuote}]);else assertEquals(discards,[]);
+   const response=await interpretAnswer(c.a,'mock-secret-key',{fetch:async()=>Response.json({content:[{type:'text',text:c.raw}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:5}})});
+   const {model:_model,cost_usd:_cost,...result}=response;assertEquals(result,expected);
+   assertEquals(logs.length,1);const entry=JSON.parse(logs[0]);
+   assertEquals(entry.event,'collection_interpretation_discards');assertEquals(entry.answer_id,c.a.answer_id);assertEquals(entry.discarded_unverified,expected.discarded_unverified);
+   assertEquals(entry.items,c.kind?[{kind:c.kind,reason:c.reason,name:c.itemName,quote:c.itemQuote}]:[]);
+   assertEquals(entry.decode_reasons,c.decodeReason?[{kind:'company',reason:c.decodeReason}]:[]);
+   assert(!logs[0].includes('mock-secret-key'));assert(!logs[0].includes(buildInterpretationPrompt(c.a)));assert(!logs[0].includes(c.raw));assert(!logs[0].includes(c.a.text));
+   logs.length=0;
+  }
+ }finally{console.error=original;}
+});
+Deno.test('P191-f discard log is bounded to ten items and shortens names and quotes',async()=>{
+ const longName='N'.repeat(100),longQuote='Q'.repeat(150),a=answer();
+ const companies=Array.from({length:12},(_,i)=>({name:i===0?longName:`Missing ${i}`,quote:i===0?longQuote:'invented'}));
+ const raw=JSON.stringify({companies}),expected=verifyInterpretation(raw,a),discards:any[]=[];
+ assertEquals(verifyInterpretation(raw,a,item=>discards.push(item)),expected);assertEquals(discards.length,12);
+ const original=console.error,logs:string[]=[];console.error=(...args)=>logs.push(args.join(' '));
+ try{
+  const response=await interpretAnswer(a,'mock-secret-key',{fetch:async()=>Response.json({content:[{type:'text',text:raw}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:5}})});
+  assertEquals(response.discarded_unverified,12);assertEquals(logs.length,1);const entry=JSON.parse(logs[0]);
+  assertEquals(entry.items.length,10);assertEquals(entry.items[0].name,longName.slice(0,80));assertEquals(entry.items[0].quote,longQuote.slice(0,120));
+  assertEquals(entry.decode_reasons,[]);assert(!logs[0].includes(longName));assert(!logs[0].includes(longQuote));
+ }finally{console.error=original;}
+});
+Deno.test('P191-f no discard log on clean success and no duplicate on failure',async()=>{
+ const original=console.error,logs:string[]=[];console.error=(...args)=>logs.push(args.join(' '));
+ try{
+  const success=await interpretAnswer(answer(),'mock-secret-key',{fetch:async()=>Response.json({content:[{type:'text',text:JSON.stringify(payload())}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:5}})});
+  assertEquals(success.status,'ok');assertEquals(logs.length,0);
+  const failure=await interpretAnswer(answer(),'mock-secret-key',{fetch:async()=>Response.json({content:[{type:'text',text:'not json'}],stop_reason:'end_turn',usage:{input_tokens:10,output_tokens:5}})});
+  assertEquals(failure.status,'failed');assertEquals(logs.length,1);assertEquals(JSON.parse(logs[0]).event,'collection_interpretation_model_failure');
+ }finally{console.error=original;}
+});
+Deno.test('P191-f exact-name and registered-competitor behavior remains unchanged',()=>{
+ const r=verifyInterpretation(JSON.stringify(payload({companies:[...payload().companies,{name:'Ivero',quote:'Ivero'}]})),answer());
+ assertEquals(r.companies.map(c=>[c.name,c.position,c.is_registered_competitor]),[['Beta',1,true],['Alpha',2,false]]);assertEquals(r.discarded_unverified,0);
+});
