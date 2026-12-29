@@ -61,3 +61,43 @@ describe("real results screen with read-only mocks", () => {
   it("unknown engines ignored and ties sorted by id", async () => { const rows = fixture().concat({ question_id: "q0", engine: "unknown", repetition: 4, cited: true, brand_position: 1 }); setup({ rows, tied: true }); await screen.findByTestId("collection-results"); const card = within(screen.getByTestId("results-questions")); expect(card.getAllByTestId("answer-square")).toHaveLength(30); expect(card.getAllByRole("button").map(button => button.textContent?.match(/Qual a melhor opção \d\?/g)?.[0])).toEqual(questions.map(q => q.texto)); expect(screen.getByRole("img", { name: "60% das respostas citaram a marca" })).toBeInTheDocument(); });
   it("refresh interval only for pending visible tab", async () => { const h = setup({ rows: fixture().map(row => ({ ...row, cited: null })) }); await screen.findByTestId("collection-results"); const query = h.client.getQueryCache().find({ queryKey: ["collection-results", "brand"] })!; const observer = query.getObserversCount(); expect(observer).toBe(1); const interval = (query as any).observers[0].options.refetchInterval; expect(interval(query)).toBe(30000); Object.defineProperty(document, "visibilityState", { configurable: true, value: "hidden" }); act(() => document.dispatchEvent(new Event("visibilitychange"))); expect((query as any).observers[0].options.refetchInterval(query)).toBe(false); });
 });
+
+describe("P195 scattered answer squares", () => {
+  it.each([false, true])("groups summary and question squares without changing metrics, pending=%s", async pending => {
+    const pattern = [[false, true, true], [true, false, true], [false, false, false], [false, true, false], [true, false, true]];
+    const rows = fixture().map(r => r.engine === "chatgpt" ? {
+      ...r, cited: pending && r.question_id === "q0" && r.repetition === 1 ? null : pattern[Number(r.question_id.slice(1))][r.repetition - 1],
+      brand_position: pattern[Number(r.question_id.slice(1))][r.repetition - 1] ? 2 : null,
+    } : r);
+    const original = structuredClone(rows);
+    const chat = rows.filter(r => r.engine === "chatgpt");
+    const resolved = chat.filter(r => r.cited !== null).length;
+    const cited = chat.filter(r => r.cited === true).length;
+    const pct = Math.round(cited / resolved * 100);
+    setup({ rows }); await screen.findByTestId("results-summary");
+    fireEvent.click(screen.getByRole("radio", { name: /^ChatGPT$/ }));
+    const summary = screen.getByTestId("results-summary");
+    const strip = within(summary).getByText("ChatGPT").parentElement!;
+    const squares = within(strip).getAllByTestId("answer-square");
+    expect(squares.map(s => s.dataset.cited)).toEqual([
+      ...Array(cited).fill("true"), ...Array(chat.filter(r => r.cited === false).length).fill("false"), ...Array(chat.filter(r => r.cited === null).length).fill("null"),
+    ]);
+    expect(cited).toBe(7);
+    expect(within(strip).getByText(`${cited} de 15`)).toBeInTheDocument();
+    expect(squares.filter(s => s.dataset.cited === "true")).toHaveLength(cited);
+    expect(screen.getByRole("img", { name: `${pct}% das respostas citaram a marca` })).toBeInTheDocument();
+    expect(within(summary).getByText(`Quando perguntamos ao ChatGPT, Marca apareceu em ${pct}% das respostas.`)).toBeInTheDocument();
+    expect(screen.getByTestId("average-position")).toHaveTextContent("2,0");
+    const question = screen.getByRole("button", { name: /Qual a melhor opção 1/ });
+    const questionSquares = within(question).getAllByTestId("answer-square");
+    expect(questionSquares.map(s => s.dataset.cited)).toEqual(["true", "true", pending ? "null" : "false"]);
+    expect(question).toHaveTextContent("ChatGPT: 2 de 3 respostas citaram a marca");
+    expect(question).toHaveTextContent(pending ? "100%" : "67%");
+    if (pending) {
+      expect(squares[squares.length - 1]).toHaveClass("border-dashed");
+      expect(questionSquares[2]).toHaveClass("border-dashed");
+      expect(screen.getByText("1 resposta ainda está sendo conferida.")).toBeInTheDocument();
+    }
+    expect(rows).toEqual(original);
+  });
+});

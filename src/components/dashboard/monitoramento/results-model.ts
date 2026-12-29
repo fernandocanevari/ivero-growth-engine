@@ -47,3 +47,7 @@ export function defaultOpenQuestion(groups: { pct: number | null }[]) {
   groups.forEach((item, i) => { if (item.pct !== null && item.pct < 100 && (index === null || item.pct < groups[index].pct!)) index = i; });
   return index;
 }
+export function orderAnswers(rows: ResultRow[]): ResultRow[] {
+  const rank = (cited: boolean | null) => cited === true ? 0 : cited === false ? 1 : 2;
+  return [...rows].sort((a, b) => rank(a.cited) - rank(b.cited) || a.repetition - b.repetition || (a.question_id < b.question_id ? -1 : a.question_id > b.question_id ? 1 : 0));
+}

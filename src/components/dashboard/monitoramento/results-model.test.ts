@@ -28,3 +28,35 @@ describe("results calculations", () => {
   it("opens lowest below 100, first tie, not all full or pending", () => { expect(defaultOpenQuestion([{ pct: 100 }, { pct: null }, { pct: 20 }, { pct: 20 }])).toBe(2); expect(defaultOpenQuestion([{ pct: 100 }, { pct: null }])).toBeNull(); expect(defaultOpenQuestion([{ pct: null }])).toBeNull(); });
   it("divergence threshold is 15 points", () => { const rows = Array.from({ length: 100 }, (_, i) => row(i < 60)).concat(Array.from({ length: 100 }, (_, i) => row(i < 45, "google_ai"))); expect(headline(rows, "Marca")).toContain("lembrou mais"); rows[160].cited = true; expect(headline(rows, "Marca")).not.toContain("lembrou mais"); });
 });
+
+import { orderAnswers } from "./results-model";
+describe("P195 answer ordering", () => {
+  it("groups cited, not cited and pending while sorting repetitions and question ties", () => {
+    const rows: ResultRow[] = [
+      { ...row(null), question_id: "b", repetition: 2 },
+      { ...row(false), question_id: "b", repetition: 1 },
+      { ...row(true), question_id: "b", repetition: 1 },
+      { ...row(true), question_id: "a", repetition: 2 },
+      { ...row(null), question_id: "a", repetition: 1 },
+      { ...row(false), question_id: "a", repetition: 1 },
+      { ...row(true), question_id: "a", repetition: 1 },
+    ];
+    expect(orderAnswers(rows).map(r => [r.cited, r.repetition, r.question_id])).toEqual([
+      [true, 1, "a"], [true, 1, "b"], [true, 2, "a"],
+      [false, 1, "a"], [false, 1, "b"], [null, 1, "a"], [null, 2, "b"],
+    ]);
+    expect(orderAnswers([...rows].reverse())).toEqual(orderAnswers(rows));
+  });
+  it("returns a new array without mutating, dropping or changing rows, including unknown engines", () => {
+    const rows = [row(null), row(false), row(true), row(true, "unknown")];
+    const snapshot = structuredClone(rows);
+    rows.forEach(Object.freeze); Object.freeze(rows);
+    const ordered = orderAnswers(rows);
+    expect(ordered).not.toBe(rows);
+    expect(rows).toEqual(snapshot);
+    expect(ordered).toHaveLength(rows.length);
+    rows.forEach(r => expect(ordered).toContain(r));
+    expect(group(ordered)).toEqual(group(rows));
+    expect(orderAnswers([])).toEqual([]);
+  });
+});
