@@ -11,7 +11,7 @@ import { ENGINES, group, headline, tip, chip, defaultOpenQuestion, formatPercent
 
 function Squares({ rows, color }: { rows: ResultRow[]; color: string }) {
   return <span aria-hidden="true" className="flex flex-wrap gap-1">{rows.map((row, i) => <span key={`${row.question_id}-${row.repetition}-${i}`} data-testid="answer-square"
-    data-cited={String(row.cited)} className={`h-[14px] w-[14px] rounded-sm border ${row.cited === null ? "border-dashed" : ""}`}
+    data-cited={String(row.cited)} className={`h-[14px] w-[14px] shrink-0 rounded-[2px] border ${row.cited === null ? "border-dashed" : ""}`}
     style={{ borderColor: color, backgroundColor: row.cited === true ? color : "transparent" }} />)}</span>;
 }
 export function ResultsSection({ brandId, brandName }: { brandId: string; brandName: string }) {
@@ -40,8 +40,8 @@ export function ResultsSection({ brandId, brandName }: { brandId: string; brandN
   return <section className="space-y-4" data-testid="collection-results">
     <div className="flex flex-wrap items-center justify-between gap-3">
       {engines.length > 1 ? <ToggleGroup type="single" value={selection} onValueChange={value => { if (value) { setSelected(value); setOpen(undefined); } }} aria-label={copy.selector} size="sm" variant="outline" className="flex-wrap justify-start">
-        <ToggleGroupItem value="all">{copy.all}</ToggleGroupItem>
-        {engines.map(engine => <ToggleGroupItem key={engine.id} value={engine.id}>{engine.label}</ToggleGroupItem>)}
+        <ToggleGroupItem value="all" className="text-foreground data-[state=on]:text-foreground data-[state=on]:bg-accent/10">{copy.all}</ToggleGroupItem>
+        {engines.map(engine => <ToggleGroupItem key={engine.id} value={engine.id} className="text-foreground data-[state=on]:text-foreground data-[state=on]:bg-accent/10">{engine.label}</ToggleGroupItem>)}
       </ToggleGroup> : <span />}
       <span className="rounded-full border border-border bg-muted px-3 py-1 text-xs text-foreground">{copy.date(date)}</span>
     </div>

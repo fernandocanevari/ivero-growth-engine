@@ -22,7 +22,7 @@ export default function MonitoramentoPage() {
       <h1 className="text-2xl font-bold font-display text-foreground">Monitoramento Multi-IA</h1>
       <p className="text-foreground/70 mt-1">Acompanhe menções da sua marca em cada modelo de IA.</p>
     </motion.div>
-    <ResultsSection key={settings.id} brandId={settings.id} brandName={settings.brand_name} />
+    <ResultsSection key={`results-${settings.id}`} brandId={settings.id} brandName={settings.brand_name} />
     <QuestionsSection key={settings.id} brandId={settings.id} />
   </div>;
 }
