@@ -1,0 +1,30 @@
+import { describe, it, expect } from "vitest";
+import { group, formatPosition, formatPercent, headline, tip, chip, defaultOpenQuestion, type ResultRow } from "./results-model";
+const row = (cited: boolean | null, engine = "chatgpt", brand_position: number | null = null): ResultRow => ({ question_id: "q", engine, repetition: 1, cited, brand_position });
+describe("results calculations", () => {
+  it("excludes pending, unknown engines and non-cited positions", () => {
+    expect(group([row(true, "chatgpt", 2), row(true), row(false, "google_ai", 99), row(null), row(true, "other", 1)])).toEqual({ total: 4, resolved: 3, cited: 2, pending: 1, pct: 67, avgPosition: 2 });
+    expect(group([])).toEqual({ total: 0, resolved: 0, cited: 0, pending: 0, pct: null, avgPosition: null });
+    expect(group([row(null)]).pct).toBeNull();
+  });
+  it("formats positions and percentages", () => { expect(formatPosition(2.17)).toBe("2,2"); expect(formatPosition(null)).toBe("—"); expect(formatPercent(60)).toBe("60%"); expect(formatPercent(null)).toBe("—"); });
+  it("all/one headlines and divergence", () => {
+    const rows = [row(true), row(false), row(true, "google_ai"), row(true, "google_ai")];
+    expect(headline(rows, "Marca")).toBe("Em 75% das respostas das IAs, Marca apareceu. O Google IA lembrou mais da marca do que o ChatGPT.");
+    expect(headline(rows, "Marca", "chatgpt")).toBe("Quando perguntamos ao ChatGPT, Marca apareceu em 50% das respostas.");
+    expect(headline([row(true), row(true, "google_ai")], "Marca")).toBe("Em 100% das respostas das IAs, Marca apareceu.");
+  });
+  it("zero/null headlines", () => { expect(headline([row(false)], "Marca")).toBe("Nesta verificação, nenhuma das respostas citou Marca."); expect(headline([row(false)], "Marca", "chatgpt")).toBe("Nenhuma das respostas do ChatGPT citou Marca."); expect(headline([row(null)], "Marca")).toBe("Ainda estamos conferindo as respostas."); });
+  it("tips by numbers with optional position and muted count", () => {
+    expect(tip([row(true, "chatgpt", 2)]).text).toBe("Em todas as respostas. É um ponto forte. Quando citada, veio em média na 2,0ª posição da lista de empresas.");
+    expect(tip([row(false)]).text).toBe("A marca ficou de fora de todas as respostas.");
+    expect(tip([row(true), row(true), row(false, "google_ai"), row(false, "google_ai")]).text).toBe("As IAs discordam: ChatGPT citou a marca em 2 das 2 vezes e Google IA em 0.");
+    expect(tip([row(true), row(true), row(true), row(true), row(false)]).text).toBe("Quase sempre citada.");
+    expect(tip([row(true), row(false)]).text).toBe("A marca apareceu em parte das respostas.");
+    expect(tip([row(null)]).muted).toBe("0 de 0 respostas citaram a marca.");
+    expect(tip([row(true), row(false, "google_ai")], "chatgpt").text).toBe("Em todas as respostas. É um ponto forte.");
+  });
+  it("chips require three resolved and inclusive thresholds", () => { expect(chip(80, 3)).toBe("Ponto forte"); expect(chip(35, 3)).toBe("Oportunidade"); expect(chip(79, 3)).toBeNull(); expect(chip(36, 3)).toBeNull(); expect(chip(100, 2)).toBeNull(); expect(chip(0, 2)).toBeNull(); expect(chip(null, 3)).toBeNull(); });
+  it("opens lowest below 100, first tie, not all full or pending", () => { expect(defaultOpenQuestion([{ pct: 100 }, { pct: null }, { pct: 20 }, { pct: 20 }])).toBe(2); expect(defaultOpenQuestion([{ pct: 100 }, { pct: null }])).toBeNull(); expect(defaultOpenQuestion([{ pct: null }])).toBeNull(); });
+  it("divergence threshold is 15 points", () => { const rows = Array.from({ length: 100 }, (_, i) => row(i < 60)).concat(Array.from({ length: 100 }, (_, i) => row(i < 45, "google_ai"))); expect(headline(rows, "Marca")).toContain("lembrou mais"); rows[160].cited = true; expect(headline(rows, "Marca")).not.toContain("lembrou mais"); });
+});
