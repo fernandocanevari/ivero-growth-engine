@@ -76,7 +76,7 @@ export function ResultsSection({ brandId, brandName }: { brandId: string; brandN
             <span className="min-w-0 flex-1 text-sm font-medium">{question.texto}</span>
             <span className="flex w-full flex-wrap items-center gap-3 pl-10 sm:w-auto sm:pl-0">
               <span className="flex gap-3">{scopeEngines.map(engine => { const answers = orderAnswers(items.filter(row => row.engine === engine.id)), g = group(answers); return <span key={engine.id}><Squares rows={answers} color={engine.color} /><span className="sr-only">{copy.srCount(engine.label, g.cited, g.total)}</span></span>; })}</span>
-              {label && <span className={`rounded-full px-2 py-1 text-[10px] ${label === copy.strong ? "bg-primary/10 text-primary" : "border border-accent bg-accent/10 text-foreground"}`}>{label}</span>}
+              {label && <span className={`rounded-full px-2 py-1 text-[10px] ${label === copy.strong ? "bg-primary/10 text-primary" : label === copy.growing ? "border border-border bg-muted text-foreground" : "border border-accent bg-accent/10 text-foreground"}`}>{label}</span>}
               <strong className="font-display text-lg">{formatPercent(counts.pct)}</strong><ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground ${openId === question.id ? "rotate-180" : ""}`} />
             </span>
           </button>

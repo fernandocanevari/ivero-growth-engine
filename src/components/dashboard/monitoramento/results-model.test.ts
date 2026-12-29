@@ -24,7 +24,7 @@ describe("results calculations", () => {
     expect(tip([row(null)]).muted).toBe("0 de 0 respostas citaram a marca.");
     expect(tip([row(true), row(false, "google_ai")], "chatgpt").text).toBe("Em todas as respostas. É um ponto forte.");
   });
-  it("chips require three resolved and inclusive thresholds", () => { expect(chip(80, 3)).toBe("Ponto forte"); expect(chip(35, 3)).toBe("Oportunidade"); expect(chip(79, 3)).toBeNull(); expect(chip(36, 3)).toBeNull(); expect(chip(100, 2)).toBeNull(); expect(chip(0, 2)).toBeNull(); expect(chip(null, 3)).toBeNull(); });
+  it("chips require three resolved and inclusive thresholds", () => { expect(chip(80, 3)).toBe("Ponto forte"); expect(chip(35, 3)).toBe("Oportunidade"); expect(chip(79, 3)).toBe("Pode crescer"); expect(chip(36, 3)).toBe("Pode crescer"); expect(chip(100, 2)).toBeNull(); expect(chip(0, 2)).toBeNull(); expect(chip(null, 3)).toBeNull(); });
   it("opens lowest below 100, first tie, not all full or pending", () => { expect(defaultOpenQuestion([{ pct: 100 }, { pct: null }, { pct: 20 }, { pct: 20 }])).toBe(2); expect(defaultOpenQuestion([{ pct: 100 }, { pct: null }])).toBeNull(); expect(defaultOpenQuestion([{ pct: null }])).toBeNull(); });
   it("divergence threshold is 15 points", () => { const rows = Array.from({ length: 100 }, (_, i) => row(i < 60)).concat(Array.from({ length: 100 }, (_, i) => row(i < 45, "google_ai"))); expect(headline(rows, "Marca")).toContain("lembrou mais"); rows[160].cited = true; expect(headline(rows, "Marca")).not.toContain("lembrou mais"); });
 });
@@ -58,5 +58,15 @@ describe("P195 answer ordering", () => {
     rows.forEach(r => expect(ordered).toContain(r));
     expect(group(ordered)).toEqual(group(rows));
     expect(orderAnswers([])).toEqual([]);
+  });
+});
+
+describe("P196 middle-range chip", () => {
+  it("labels every range and keeps the resolved and null guards", () => {
+    expect(chip(80, 3)).toBe("Ponto forte"); expect(chip(100, 3)).toBe("Ponto forte");
+    expect(chip(36, 3)).toBe("Pode crescer"); expect(chip(50, 3)).toBe("Pode crescer"); expect(chip(79, 3)).toBe("Pode crescer");
+    expect(chip(35, 3)).toBe("Oportunidade"); expect(chip(0, 3)).toBe("Oportunidade");
+    expect(chip(null, 3)).toBeNull(); expect(chip(null, 0)).toBeNull();
+    for (const pct of [0, 35, 36, 50, 79, 80, 100]) for (const resolved of [0, 1, 2]) expect(chip(pct, resolved)).toBeNull();
   });
 });

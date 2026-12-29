@@ -40,7 +40,7 @@ export function tip(rows: ResultRow[], selected = "all") {
 }
 export function chip(pct: number | null, resolved: number) {
   if (pct === null || resolved < 3) return null;
-  return pct >= 80 ? copy.strong : pct <= 35 ? copy.opportunity : null;
+  return pct >= 80 ? copy.strong : pct <= 35 ? copy.opportunity : copy.growing;
 }
 export function defaultOpenQuestion(groups: { pct: number | null }[]) {
   let index: number | null = null;

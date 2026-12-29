@@ -101,3 +101,36 @@ describe("P195 scattered answer squares", () => {
     expect(rows).toEqual(original);
   });
 });
+
+describe("P196 neutral middle label", () => {
+  const rowLabel = (n: number) => screen.getByRole("button", { name: new RegExp(`Qual a melhor opção ${n}\\?`) });
+  it("shows Pode crescer at 50% with the existing strong and opportunity counts", async () => {
+    const h = setup(); await screen.findByRole("img", { name: "60% das respostas citaram a marca" });
+    const card = screen.getByTestId("results-questions");
+    expect(rowLabel(3)).toHaveTextContent("50%");
+    expect(within(rowLabel(3)).getByText("Pode crescer")).toHaveClass("rounded-full", "border", "border-border", "bg-muted", "px-2", "py-1", "text-[10px]", "text-foreground");
+    expect(within(card).getAllByText("Pode crescer")).toHaveLength(1);
+    expect(within(card).getAllByText("Ponto forte")).toHaveLength(2);
+    expect(within(card).getAllByText("Oportunidade")).toHaveLength(2);
+    expect(within(card).getAllByText("Ponto forte")[0]).toHaveClass("bg-primary/10", "text-primary");
+    expect(within(card).getAllByText("Oportunidade")[0]).toHaveClass("border", "border-accent", "bg-accent/10", "text-foreground");
+    expect(h.container.textContent).not.toMatch(/leitura|rodada|coleta|a bordo/i);
+  });
+  it("shows none of the three labels while all answers are pending", async () => {
+    setup({ rows: fixture().map(row => ({ ...row, cited: null })) }); await screen.findByText("30 respostas ainda estão sendo conferidas.");
+    for (const label of [copy.strong, copy.growing, copy.opportunity]) expect(screen.queryByText(label)).toBeNull();
+  });
+  it("follows the selected engine percentage", async () => {
+    setup(); await screen.findByRole("img", { name: "60% das respostas citaram a marca" });
+    const card = screen.getByTestId("results-questions");
+    fireEvent.click(screen.getByRole("radio", { name: /^ChatGPT$/ }));
+    expect(rowLabel(2)).toHaveTextContent("67%"); expect(within(rowLabel(2)).getByText("Pode crescer")).toBeInTheDocument();
+    expect(within(rowLabel(3)).getByText("Oportunidade")).toBeInTheDocument();
+    expect(within(card).getAllByText("Pode crescer")).toHaveLength(2);
+    fireEvent.click(screen.getByRole("radio", { name: /^Google IA$/ }));
+    expect(within(rowLabel(3)).getByText("Ponto forte")).toBeInTheDocument();
+    expect(within(rowLabel(4)).getByText("Pode crescer")).toBeInTheDocument();
+    expect(within(card).getAllByText("Pode crescer")).toHaveLength(1);
+    expect(screen.getByTestId("collection-results").textContent).not.toMatch(/leitura|rodada|coleta|a bordo/i);
+  });
+});

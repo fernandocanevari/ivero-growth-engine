@@ -5,7 +5,7 @@ export const resultsCopy = {
   questions: "Pergunta por pergunta", questionsSubtitle: "Cada quadrado é uma resposta. Preenchido, a marca foi citada. Clique para abrir.",
   position: "Posição média", positionTooltip: "É a ordem em que a marca aparece na lista de empresas da resposta. 1 é a primeira citada. Só conta quando a marca foi citada.",
   positionCaption: "quando a marca aparece", responses: "das respostas", checking: "Ainda estamos conferindo as respostas.",
-  strong: "Ponto forte", opportunity: "Oportunidade", trend: "E a tendência?",
+  strong: "Ponto forte", opportunity: "Oportunidade", growing: "Pode crescer", trend: "E a tendência?",
   first: "Esta é a primeira verificação, então ainda não há com o que comparar.", previous: "Já temos mais de uma verificação.",
   trendFirst: `Quando houver duas verificações, você vê aqui se a marca subiu ou caiu, no ${EVOLUTION_MENU}.`,
   trendPrevious: `A comparação entre as verificações fica no ${EVOLUTION_MENU}.`,
