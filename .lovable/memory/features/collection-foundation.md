@@ -39,3 +39,5 @@ P191-h — O prompt da interpretação orienta excluir órgãos públicos, conse
 P191-i — A decodificação aceita `companies` ausente quando outro campo conhecido está presente, tratando como lista vazia sem descartes; `companies` nulo ou de outro tipo e objetos sem campos conhecidos continuam `invalid_shape`. A verificação, o prompt, as versões e as linhas bloqueadas permanecem inalterados.
 P192 — As cinco sugestões devem pedir recomendações que levem as IAs a citar empresas; pelo menos três focam a primeira atividade do setor. O texto do site é limpo antes do prompt, cujo limite passou a 9.000 caracteres; validação, parsing e custos permanecem inalterados.
 P194 — Monitoramento mostra somente resultados da última verificação completed/partial via collection_answer_results, com filtro por IA, respostas pendentes fora do percentual e posição média só quando citada; tendência apenas informativa, sem link ou nova execução.
+
+P199 — Evolução compara somente verificações concluídas, com percentuais sobre respostas resolvidas e diferenças em pontos percentuais arredondados; perguntas diferentes impedem comparação direta, sem novas execuções ou gravações.

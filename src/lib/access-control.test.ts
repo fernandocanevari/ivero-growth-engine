@@ -157,3 +157,18 @@ describe("tierLabel", () => {
     expect(tierLabel("autoridade")).toBe("Autoridade");
   });
 });
+
+describe("P199 Evolução access", () => {
+  it.each(["presenca", "influencia", "autoridade"] as const)("allows paid %s with minimum Presença", plano => {
+    expect(getRequiredTier("/dashboard/evolucao")).toBe("presenca");
+    expect(isFeatureAvailable("/dashboard/evolucao", plano, true, false, false)).toBe(true);
+  });
+  it("blocks without a plan and is not a trial-allowed route", () => {
+    expect(isFeatureAvailable("/dashboard/evolucao", null, true, false, false)).toBe(false);
+    expect(isRouteAllowedInTrial("/dashboard/evolucao")).toBe(false);
+    expect(TRIAL_ALLOWED_ROUTES).not.toContain("/dashboard/evolucao");
+  });
+  it("has the exact locked-route title and description", () => {
+    expect(getLockedRouteInfo("/dashboard/evolucao")).toEqual({ title: "Evolução", description: "Veja se a sua marca subiu ou caiu de uma verificação para a outra, IA por IA e pergunta por pergunta." });
+  });
+});

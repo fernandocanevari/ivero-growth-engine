@@ -36,6 +36,7 @@ const menuGroups: Group[] = [
     label: "Inteligência",
     items: [
       { title: "Monitoramento Multi-IA", url: "/dashboard/monitoramento", icon: Radar },
+      { title: "Evolução", url: "/dashboard/evolucao", icon: TrendingUp },
       { title: "Análise Comparativa", url: "/dashboard/comparativo", icon: GitCompare },
       { title: "Dominância por Modelo", url: "/dashboard/dominancia", icon: BarChart3 },
       { title: "Score GEO", url: "/dashboard/score", icon: Gauge },

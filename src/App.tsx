@@ -18,6 +18,7 @@ import { ProtectedRoute } from "./components/ProtectedRoute";
 import DashboardLayout from "./components/dashboard/DashboardLayout";
 import DashboardOverview from "./pages/dashboard/DashboardOverview";
 import MonitoramentoPage from "./pages/dashboard/MonitoramentoPage";
+import EvolucaoPage from "./pages/dashboard/EvolucaoPage";
 import ComparativoPage from "./pages/dashboard/ComparativoPage";
 import ScorePage from "./pages/dashboard/ScorePage";
 import SentimentoPage from "./pages/dashboard/SentimentoPage";
@@ -132,6 +133,7 @@ const App = () => (
             <Route path="auditorias/:id" element={<FeatureGate><AuditoriaDetalhePage /></FeatureGate>} />
             <Route path="pilares" element={<Navigate to="/dashboard/visibilidade-ia?aba=evolucao" replace />} />
             <Route path="monitoramento" element={<FeatureGate><MonitoramentoPage /></FeatureGate>} />
+            <Route path="evolucao" element={<FeatureGate><EvolucaoPage /></FeatureGate>} />
             <Route path="comparativo" element={<FeatureGate><ComparativoPage /></FeatureGate>} />
             <Route path="score" element={<FeatureGate><ScorePage /></FeatureGate>} />
             <Route path="tags-percepcao" element={<FeatureGate><TagsPercepcaoPage /></FeatureGate>} />

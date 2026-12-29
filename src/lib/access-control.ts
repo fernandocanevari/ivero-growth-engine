@@ -71,6 +71,10 @@ export const LOCKED_ROUTE_INFO: Record<
     description:
       "Veja em tempo real quando e como ChatGPT, Gemini e Gemini +Google mencionam (ou ignoram) sua marca.",
   },
+  "/dashboard/evolucao": {
+    title: "Evolução",
+    description: "Veja se a sua marca subiu ou caiu de uma verificação para a outra, IA por IA e pergunta por pergunta.",
+  },
   "/dashboard/comparativo": {
     title: "Análise Comparativa",
     description:
@@ -191,6 +195,7 @@ export const ROUTE_MIN_TIER: Record<string, PlanoTier> = {
   "/dashboard/score": "presenca",
   "/dashboard/auditorias": "presenca",
   "/dashboard/monitoramento": "presenca",
+  "/dashboard/evolucao": "presenca",
   "/dashboard/simulador": "presenca",
   // Influência
   "/dashboard/dominancia": "influencia",
