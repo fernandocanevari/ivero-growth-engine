@@ -171,15 +171,65 @@ describe("P197 aligned question rows", () => {
       return rowsOf().map(button => within(button).getAllByTestId("answer-square"));
     };
     const all = check(6);
-    // ChatGPT first: q3 is 0/3 ChatGPT and 3/3 Google IA, so the order is visible in data-cited alone.
-    expect(all[2].map(s => s.dataset.cited)).toEqual(["false", "false", "false", "true", "true", "true"]);
+    // Citations first: q3 is 0/3 ChatGPT and 3/3 Google IA, followed by neutral squares.
+    expect(all[2].map(s => s.dataset.cited)).toEqual(["true", "true", "true", "false", "false", "false"]);
     all.forEach((squares, q) => {
-      expect(squares.slice(0, 3).map(s => s.dataset.cited)).toEqual([0, 1, 2].map(r => String(r < counts.chatgpt[q])));
-      expect(squares.slice(3).map(s => s.dataset.cited)).toEqual([0, 1, 2].map(r => String(r < counts.google_ai[q])));
+      expect(squares.filter(s => s.dataset.cited === "true").map(s => s.dataset.engine)).toEqual([...Array(counts.chatgpt[q]).fill("chatgpt"), ...Array(counts.google_ai[q]).fill("google_ai")]);
+      expect(squares.map(s => s.dataset.cited)).toEqual([...Array(counts.chatgpt[q] + counts.google_ai[q]).fill("true"), ...Array(6 - counts.chatgpt[q] - counts.google_ai[q]).fill("false")]);
     });
     fireEvent.click(screen.getByRole("radio", { name: /^ChatGPT$/ }));
     check(3);
     fireEvent.click(screen.getByRole("radio", { name: /^Google IA$/ }));
     check(3);
+  });
+});
+
+describe("P198 left-filled question painting", () => {
+  it("paints citations by engine then neutral squares, preserving summary strips and engine totals", async () => {
+    setup(); await screen.findByRole("img", { name: "60% das respostas citaram a marca" });
+    const card = screen.getByTestId("results-questions");
+    const buttons = within(card).getAllByRole("button");
+    const first = within(buttons[0]).getAllByTestId("answer-square");
+    expect(first.map(s => s.dataset.engine)).toEqual(["chatgpt", "chatgpt", "chatgpt", "google_ai", "google_ai", "google_ai"]);
+    buttons.forEach((button, q) => {
+      const squares = within(button).getAllByTestId("answer-square");
+      const cited = counts.chatgpt[q] + counts.google_ai[q];
+      expect(squares.map(s => s.dataset.cited)).toEqual([...Array(cited).fill("true"), ...Array(6 - cited).fill("false")]);
+      squares.filter(s => s.dataset.cited !== "true").forEach(s => {
+        expect(s).not.toHaveAttribute("data-engine"); expect(s).toHaveClass("border-muted-foreground/50");
+        expect(s.style.borderColor).toBe(""); expect(s.style.backgroundColor).toBe("transparent");
+        expect(s).not.toHaveClass("border-dashed");
+      });
+    });
+    const third = within(buttons[2]).getAllByTestId("answer-square");
+    expect(third.map(s => s.dataset.engine)).toEqual(["google_ai", "google_ai", "google_ai", undefined, undefined, undefined]);
+    const summary = screen.getByTestId("results-summary");
+    for (const [engine, label, cited] of [["chatgpt", "ChatGPT", 7], ["google_ai", "Google IA", 11]] as const) {
+      expect(within(card).getAllByTestId("answer-square").filter(s => s.dataset.engine === engine)).toHaveLength(cited);
+      const strip = within(summary).getByText(label).parentElement!;
+      const squares = within(strip).getAllByTestId("answer-square");
+      expect(squares).toHaveLength(15);
+      expect(squares.map(s => s.dataset.cited)).toEqual([...Array(cited).fill("true"), ...Array(15 - cited).fill("false")]);
+      squares.forEach(s => expect(s).not.toHaveAttribute("data-engine"));
+      expect(within(strip).getByText(`${cited} de 15`)).toBeInTheDocument();
+    }
+    fireEvent.click(screen.getByRole("radio", { name: /^ChatGPT$/ }));
+    buttons.forEach((button, q) => {
+      const squares = within(button).getAllByTestId("answer-square");
+      expect(squares).toHaveLength(3);
+      expect(squares.map(s => s.dataset.engine)).toEqual([...Array(counts.chatgpt[q]).fill("chatgpt"), ...Array(3 - counts.chatgpt[q]).fill(undefined)]);
+    });
+  });
+  it("keeps pending neutral dashed squares last after all citations and non-citations", async () => {
+    const rows = fixture(); rows.find(r => r.engine === "chatgpt" && r.question_id === "q2")!.cited = null;
+    setup({ rows }); await screen.findByText("1 resposta ainda está sendo conferida.");
+    const button = screen.getByRole("button", { name: /Qual a melhor opção 3/ });
+    const squares = within(button).getAllByTestId("answer-square");
+    expect(squares.map(s => s.dataset.cited)).toEqual(["true", "true", "true", "false", "false", "null"]);
+    expect(squares.map(s => s.dataset.engine)).toEqual(["google_ai", "google_ai", "google_ai", undefined, undefined, undefined]);
+    expect(squares[5]).toHaveClass("border-dashed", "border-muted-foreground/50");
+    expect(squares[5].style.borderColor).toBe(""); expect(squares[5].style.backgroundColor).toBe("transparent");
+    expect(button).toHaveTextContent("ChatGPT: 0 de 3 respostas citaram a marca");
+    expect(button).toHaveTextContent("Google IA: 3 de 3 respostas citaram a marca");
   });
 });

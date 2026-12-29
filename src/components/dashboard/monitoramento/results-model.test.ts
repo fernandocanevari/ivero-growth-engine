@@ -70,3 +70,35 @@ describe("P196 middle-range chip", () => {
     for (const pct of [0, 35, 36, 50, 79, 80, 100]) for (const resolved of [0, 1, 2]) expect(chip(pct, resolved)).toBeNull();
   });
 });
+
+describe("P198 paintStrip", () => {
+  const engines = ["chatgpt", "google_ai"] as const;
+  const input = (chat: number, google: number) => engines.flatMap((engine, i) => Array.from({ length: 3 }, (_, r) => ({ ...row(r < [chat, google][i], engine), repetition: r + 1 })));
+  it.each([
+    [2, 3, ["chatgpt", "chatgpt", "google_ai", "google_ai", "google_ai", null]],
+    [1, 1, ["chatgpt", "google_ai", null, null, null, null]],
+    [0, 0, [null, null, null, null, null, null]],
+  ] as const)("paints %s ChatGPT and %s Google citations from the left", async (chat, google, expected) => {
+    const { paintStrip } = await import("./results-model");
+    const painted = paintStrip(input(chat, google), engines);
+    expect(painted).toEqual(expected.map(engine => ({ engine, cited: engine !== null })));
+    expect(painted).toHaveLength(6);
+  });
+  it("puts pending last, ignores unknown engines and never mutates known input rows", async () => {
+    const { paintStrip } = await import("./results-model");
+    const rows = [row(null), row(false, "google_ai"), row(true, "unknown"), row(true, "google_ai"), row(false), row(null, "google_ai")];
+    const snapshot = structuredClone(rows); rows.forEach(Object.freeze); Object.freeze(rows);
+    const expected = [{ engine: "google_ai", cited: true }, { engine: null, cited: false }, { engine: null, cited: false }, { engine: null, cited: null }, { engine: null, cited: null }];
+    expect(paintStrip(rows, engines)).toEqual(expected);
+    expect(paintStrip([...rows].reverse(), engines)).toEqual(expected);
+    expect(paintStrip(rows, engines)).toHaveLength(rows.filter(r => engines.some(e => e === r.engine)).length);
+    expect(rows).toEqual(snapshot); expect(paintStrip([], engines)).toEqual([]);
+  });
+  it("uses engineOrder including Claude and respects a single engine scope", async () => {
+    const { paintStrip } = await import("./results-model");
+    const rows = [row(true, "claude"), row(false), row(true, "google_ai"), row(true)];
+    expect(paintStrip(rows, [...engines, "claude"])).toEqual([{ engine: "chatgpt", cited: true }, { engine: "google_ai", cited: true }, { engine: "claude", cited: true }, { engine: null, cited: false }]);
+    expect(paintStrip(rows, ["claude", "google_ai", "chatgpt"]).map(s => s.engine)).toEqual(["claude", "google_ai", "chatgpt", null]);
+    expect(paintStrip(rows, ["chatgpt"])).toEqual([{ engine: "chatgpt", cited: true }, { engine: null, cited: false }]);
+  });
+});

@@ -7,7 +7,7 @@ import { useCollectionResults } from "@/hooks/useCollectionResults";
 import { useCollectionQuestions } from "@/hooks/useCollectionQuestions";
 import { questionCopy, questionDate } from "./questions-copy";
 import { resultsCopy as copy } from "./results-copy";
-import { ENGINES, group, headline, tip, chip, defaultOpenQuestion, formatPercent, formatPosition, orderAnswers, type ResultRow } from "./results-model";
+import { ENGINES, group, headline, tip, chip, defaultOpenQuestion, formatPercent, formatPosition, orderAnswers, paintStrip, type ResultRow } from "./results-model";
 
 function Squares({ rows, color }: { rows: ResultRow[]; color: string }) {
   return <span aria-hidden="true" className="flex flex-wrap gap-1">{rows.map((row, i) => <span key={`${row.question_id}-${row.repetition}-${i}`} data-testid="answer-square"
@@ -78,9 +78,9 @@ export function ResultsSection({ brandId, brandName }: { brandId: string; brandN
             <span className="min-w-0 flex-1 text-sm font-medium">{question.texto}</span>
             <span className="flex w-full flex-wrap items-center gap-3 pl-10 sm:w-auto sm:flex-nowrap sm:pl-0">
               {(() => { const strip = scopeEngines.map(engine => { const answers = orderAnswers(items.filter(row => row.engine === engine.id)); return { engine, answers, g: group(answers) }; }); return <span className="flex max-w-full shrink-0 items-center">
-                <span aria-hidden="true" data-testid="answer-strip" className="flex max-w-full flex-wrap justify-start gap-1" style={{ width: stripWidth }}>{strip.flatMap(({ engine, answers }) => answers.map((row, k) => <span key={`${engine.id}-${row.question_id}-${row.repetition}-${k}`} data-testid="answer-square"
-                  data-cited={String(row.cited)} className={`h-[14px] w-[14px] shrink-0 rounded-[2px] border ${row.cited === null ? "border-dashed" : ""}`}
-                  style={{ borderColor: engine.color, backgroundColor: row.cited === true ? engine.color : "transparent" }} />))}</span>
+                <span aria-hidden="true" data-testid="answer-strip" className="flex max-w-full flex-wrap justify-start gap-1" style={{ width: stripWidth }}>{paintStrip(items, scopeEngines.map(engine => engine.id)).map((square, k) => { const color = ENGINES.find(engine => engine.id === square.engine)?.color; return <span key={k} data-testid="answer-square"
+                  data-cited={String(square.cited)} data-engine={square.engine ?? undefined} className={`h-[14px] w-[14px] shrink-0 rounded-[2px] border ${square.cited === true ? "" : "border-muted-foreground/50"} ${square.cited === null ? "border-dashed" : ""}`}
+                  style={{ borderColor: color, backgroundColor: square.cited === true ? color : "transparent" }} />; })}</span>
                 {strip.map(({ engine, g }) => <span key={engine.id} className="sr-only">{copy.srCount(engine.label, g.cited, g.total)}</span>)}
               </span>; })()}
               <span data-testid="label-slot" className="flex h-6 w-24 shrink-0 items-center justify-center">{label && <span className={`w-full rounded-full px-2 py-1 text-center text-[10px] ${label === copy.strong ? "bg-primary/10 text-primary" : label === copy.growing ? "border border-border bg-muted text-foreground" : "border border-accent bg-accent/10 text-foreground"}`}>{label}</span>}</span>

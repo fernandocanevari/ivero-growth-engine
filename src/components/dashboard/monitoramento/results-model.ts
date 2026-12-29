@@ -51,3 +51,11 @@ export function orderAnswers(rows: ResultRow[]): ResultRow[] {
   const rank = (cited: boolean | null) => cited === true ? 0 : cited === false ? 1 : 2;
   return [...rows].sort((a, b) => rank(a.cited) - rank(b.cited) || a.repetition - b.repetition || (a.question_id < b.question_id ? -1 : a.question_id > b.question_id ? 1 : 0));
 }
+export function paintStrip(rows: ResultRow[], engineOrder: readonly string[]): { engine: string | null; cited: boolean | null }[] {
+  const known = rows.filter(row => engineOrder.includes(row.engine));
+  return [
+    ...engineOrder.flatMap(engine => known.filter(row => row.engine === engine && row.cited === true).map(() => ({ engine, cited: true }))),
+    ...known.filter(row => row.cited === false).map(() => ({ engine: null, cited: false })),
+    ...known.filter(row => row.cited === null).map(() => ({ engine: null, cited: null })),
+  ];
+}
