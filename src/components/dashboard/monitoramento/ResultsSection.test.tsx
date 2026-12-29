@@ -134,3 +134,52 @@ describe("P196 neutral middle label", () => {
     expect(screen.getByTestId("collection-results").textContent).not.toMatch(/leitura|rodada|coleta|a bordo/i);
   });
 });
+
+describe("P197 aligned question rows", () => {
+  const rowsOf = () => within(screen.getByTestId("results-questions")).getAllByRole("button");
+  it("keeps badges 1 to 5 in DOM order with the question texts in the existing order", async () => {
+    setup(); await screen.findByRole("img", { name: "60% das respostas citaram a marca" });
+    const rows = rowsOf();
+    expect(rows.map(row => row.querySelector("span")?.textContent)).toEqual(["1", "2", "3", "4", "5"]);
+    expect(rows.map(row => row.textContent?.match(/Qual a melhor opção \d\?/g)?.[0])).toEqual(questions.map(q => q.texto));
+  });
+  it("every row has one w-24 label slot, empty when there is no label, and a w-14 percentage column", async () => {
+    const rows = fixture().map(row => row.question_id === "q1" && row.repetition > 1 ? { ...row, cited: null } : row);
+    setup({ rows }); await screen.findByTestId("results-questions");
+    const buttons = rowsOf();
+    for (const button of buttons) {
+      const slots = within(button).getAllByTestId("label-slot");
+      expect(slots).toHaveLength(1); expect(slots[0]).toHaveClass("w-24");
+      const percent = within(button).getAllByTestId("percent-slot");
+      expect(percent).toHaveLength(1); expect(percent[0]).toHaveClass("w-14");
+    }
+    expect(within(buttons[1]).getByTestId("label-slot")).toBeEmptyDOMElement();
+    expect(within(buttons[1]).getByTestId("label-slot")).toHaveClass("w-24");
+  });
+  it("puts all engines' squares in one strip with identical inline width in every row", async () => {
+    setup(); await screen.findByRole("img", { name: "60% das respostas citaram a marca" });
+    const check = (perRow: number) => {
+      const widths = rowsOf().map(button => {
+        const squares = within(button).getAllByTestId("answer-square");
+        expect(squares).toHaveLength(perRow);
+        const parents = new Set(squares.map(s => s.parentElement));
+        expect(parents.size).toBe(1);
+        return (squares[0].parentElement as HTMLElement).style.width;
+      });
+      expect(new Set(widths).size).toBe(1);
+      expect(widths[0]).toBe(`${perRow * 14 + (perRow - 1) * 4}px`);
+      return rowsOf().map(button => within(button).getAllByTestId("answer-square"));
+    };
+    const all = check(6);
+    // ChatGPT first: q3 is 0/3 ChatGPT and 3/3 Google IA, so the order is visible in data-cited alone.
+    expect(all[2].map(s => s.dataset.cited)).toEqual(["false", "false", "false", "true", "true", "true"]);
+    all.forEach((squares, q) => {
+      expect(squares.slice(0, 3).map(s => s.dataset.cited)).toEqual([0, 1, 2].map(r => String(r < counts.chatgpt[q])));
+      expect(squares.slice(3).map(s => s.dataset.cited)).toEqual([0, 1, 2].map(r => String(r < counts.google_ai[q])));
+    });
+    fireEvent.click(screen.getByRole("radio", { name: /^ChatGPT$/ }));
+    check(3);
+    fireEvent.click(screen.getByRole("radio", { name: /^Google IA$/ }));
+    check(3);
+  });
+});

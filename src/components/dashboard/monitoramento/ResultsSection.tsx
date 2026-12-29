@@ -29,6 +29,8 @@ export function ResultsSection({ brandId, brandName }: { brandId: string; brandN
   const scope = rows.filter(row => selection === "all" || row.engine === selection);
   const stats = group(scope);
   const questionStats = questions.map(q => group(scope.filter(row => row.question_id === q.id)));
+  const maxSquares = Math.max(0, ...questions.map(q => scope.filter(row => row.question_id === q.id && scopeEngines.some(engine => engine.id === row.engine)).length));
+  const stripWidth = maxSquares ? maxSquares * 14 + (maxSquares - 1) * 4 : 0;
   const defaultIndex = defaultOpenQuestion(questionStats);
   const openId = open === undefined ? (defaultIndex === null ? null : questions[defaultIndex]?.id) : open;
   const date = questionDate(latest.finished_at ?? latest.started_at);
@@ -74,10 +76,15 @@ export function ResultsSection({ brandId, brandName }: { brandId: string; brandN
           <button type="button" className="flex w-full flex-wrap items-center gap-3 rounded-lg py-4 text-left text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary" aria-expanded={openId === question.id} aria-controls={`result-${question.id}`} onClick={() => setOpen(openId === question.id ? null : question.id)}>
             <span className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs text-primary">{i + 1}</span>
             <span className="min-w-0 flex-1 text-sm font-medium">{question.texto}</span>
-            <span className="flex w-full flex-wrap items-center gap-3 pl-10 sm:w-auto sm:pl-0">
-              <span className="flex gap-3">{scopeEngines.map(engine => { const answers = orderAnswers(items.filter(row => row.engine === engine.id)), g = group(answers); return <span key={engine.id}><Squares rows={answers} color={engine.color} /><span className="sr-only">{copy.srCount(engine.label, g.cited, g.total)}</span></span>; })}</span>
-              {label && <span className={`rounded-full px-2 py-1 text-[10px] ${label === copy.strong ? "bg-primary/10 text-primary" : label === copy.growing ? "border border-border bg-muted text-foreground" : "border border-accent bg-accent/10 text-foreground"}`}>{label}</span>}
-              <strong className="font-display text-lg">{formatPercent(counts.pct)}</strong><ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground ${openId === question.id ? "rotate-180" : ""}`} />
+            <span className="flex w-full flex-wrap items-center gap-3 pl-10 sm:w-auto sm:flex-nowrap sm:pl-0">
+              {(() => { const strip = scopeEngines.map(engine => { const answers = orderAnswers(items.filter(row => row.engine === engine.id)); return { engine, answers, g: group(answers) }; }); return <span className="flex max-w-full shrink-0 items-center">
+                <span aria-hidden="true" data-testid="answer-strip" className="flex max-w-full flex-wrap justify-start gap-1" style={{ width: stripWidth }}>{strip.flatMap(({ engine, answers }) => answers.map((row, k) => <span key={`${engine.id}-${row.question_id}-${row.repetition}-${k}`} data-testid="answer-square"
+                  data-cited={String(row.cited)} className={`h-[14px] w-[14px] shrink-0 rounded-[2px] border ${row.cited === null ? "border-dashed" : ""}`}
+                  style={{ borderColor: engine.color, backgroundColor: row.cited === true ? engine.color : "transparent" }} />))}</span>
+                {strip.map(({ engine, g }) => <span key={engine.id} className="sr-only">{copy.srCount(engine.label, g.cited, g.total)}</span>)}
+              </span>; })()}
+              <span data-testid="label-slot" className="flex h-6 w-24 shrink-0 items-center justify-center">{label && <span className={`w-full rounded-full px-2 py-1 text-center text-[10px] ${label === copy.strong ? "bg-primary/10 text-primary" : label === copy.growing ? "border border-border bg-muted text-foreground" : "border border-accent bg-accent/10 text-foreground"}`}>{label}</span>}</span>
+              <strong data-testid="percent-slot" className="w-14 shrink-0 text-right font-display text-lg">{formatPercent(counts.pct)}</strong><span className="flex w-4 shrink-0 items-center"><ChevronDown aria-hidden="true" className={`h-4 w-4 text-muted-foreground ${openId === question.id ? "rotate-180" : ""}`} /></span>
             </span>
           </button>
           {openId === question.id && <div id={`result-${question.id}`} className="pb-4 pl-10 text-sm text-foreground"><p>{detail.text}</p><p className="mt-1 text-xs text-muted-foreground">{detail.muted}</p></div>}
