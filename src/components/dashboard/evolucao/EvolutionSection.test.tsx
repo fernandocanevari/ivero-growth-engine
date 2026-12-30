@@ -158,11 +158,16 @@ describe("P200 state A visual structure", () => {
     expect(within(tiles).getByText("Claude")).toBeInTheDocument();
   });
 
-  it("makes only the next-step paragraph larger with full foreground contrast", async () => {
+  it("enlarges only the next-step title and restores the original paragraph", async () => {
     setup({ count: 1 });
     const paragraph = await screen.findByText(copy.nowText);
     expect(paragraph.tagName).toBe("P");
-    expect(paragraph.className.split(" ")).toEqual(["text-xl", "leading-relaxed", "text-foreground"]);
-    expect(paragraph).not.toHaveClass("text-sm");
+    expect(paragraph.className.split(" ")).toEqual(["text-sm", "text-foreground/70"]);
+    for (const className of ["text-base", "text-lg", "text-xl", "leading-relaxed", "text-foreground"]) expect(paragraph).not.toHaveClass(className);
+    const heading = screen.getByRole("heading", { level: 2, name: copy.now });
+    expect(heading.querySelector("span")).toHaveClass("text-xl");
+    const timelineHeading = screen.getByRole("heading", { level: 2, name: copy.timeline });
+    expect(timelineHeading.querySelector("span.text-xl")).toBeNull();
+    for (const otherHeading of screen.getAllByRole("heading", { level: 2 }).filter(item => item !== heading)) expect(otherHeading.querySelector("span.text-xl")).toBeNull();
   });
 });
