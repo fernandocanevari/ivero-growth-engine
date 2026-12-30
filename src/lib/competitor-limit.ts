@@ -7,6 +7,12 @@ export const COMPETITOR_LIMITS: Record<PlanoTier, number | null> = {
   autoridade: null,
 };
 
+export function competitorPlanFor(plano: string | null | undefined, planoPretendido: string | null | undefined, isTrial?: boolean): string | null {
+  if (plano === "presenca" || plano === "influencia" || plano === "autoridade") return plano;
+  if (isTrial === true && (planoPretendido === "presenca" || planoPretendido === "influencia" || planoPretendido === "autoridade")) return planoPretendido;
+  return null;
+}
+
 export function competitorLimitFor(plano: string | null | undefined, isAdmin = false): number | null {
   if (isAdmin) return null;
   if (plano === "presenca" || plano === "influencia" || plano === "autoridade") return COMPETITOR_LIMITS[plano];

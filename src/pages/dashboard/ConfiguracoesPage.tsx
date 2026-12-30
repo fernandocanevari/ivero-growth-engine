@@ -18,7 +18,7 @@ import { BrandCoverageSection, validateBrandCoverage } from "@/components/dashbo
 import BrandProfileModal from "@/components/dashboard/BrandProfileModal";
 import { engineLabel } from "@/lib/engine-labels";
 
-import { competitorLimitFor, competitorLimitState, competitorCounter, competitorAtLimitMessage, competitorOverLimitMessage } from "@/lib/competitor-limit";
+import { competitorPlanFor, competitorLimitFor, competitorLimitState, competitorCounter, competitorAtLimitMessage, competitorOverLimitMessage } from "@/lib/competitor-limit";
 
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 
@@ -45,7 +45,7 @@ export default function ConfiguracoesPage() {
   const updateMutation = useUpdateBrandSettings();
   const { data: competitorRows } = useCompetitors(settings?.id);
   const replaceCompetitors = useReplaceCompetitors();
-  const { plano, isAdmin } = useSubscriptionStatus();
+  const { plano, isAdmin, isTrial, planoPretendido } = useSubscriptionStatus();
   const activeCount = isAdmin ? 4 : MODELS_BY_TIER[plano ?? "presenca"];
   const activeModels = MODELS_ORDER.slice(0, activeCount);
   const lockedModels = MODELS_ORDER.slice(activeCount);
@@ -53,7 +53,8 @@ export default function ConfiguracoesPage() {
   const [uploading, setUploading] = useState(false);
   const [competitorNames, setCompetitorNames] = useState<string[]>([]);
   const [newCompetitor, setNewCompetitor] = useState("");
-  const limit = competitorLimitFor(plano, isAdmin);
+  const limitPlano = competitorPlanFor(plano, planoPretendido, isTrial);
+  const limit = competitorLimitFor(limitPlano, isAdmin);
   const limitState = competitorLimitState(competitorNames.length, limit);
 
   const [form, setForm] = useState({
@@ -328,7 +329,7 @@ export default function ConfiguracoesPage() {
             <p className="text-xs text-muted-foreground">
               {limitState === "over-limit"
                 ? competitorOverLimitMessage(competitorNames.length, limit)
-                : competitorAtLimitMessage(plano)}
+                : competitorAtLimitMessage(limitPlano)}
             </p>
           )}
         </CardContent>
