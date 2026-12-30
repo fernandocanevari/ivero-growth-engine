@@ -107,7 +107,7 @@ export const post: BlogPost = {
     },
     {
       q: "Posso comparar meu score com o de um concorrente?",
-      a: "Sim — esse é um dos casos de uso centrais. A Ivero permite cadastrar até 4 concorrentes diretos e gera um comparativo lado a lado nos 5 pilares e nos 5 modelos.",
+      a: "Sim — esse é um dos casos de uso centrais. A Ivero permite cadastrar concorrentes diretos (até 5 no plano Presença, até 10 no Influência e sem limite no Autoridade) e gera um comparativo lado a lado nos 5 pilares e nos 5 modelos.",
     },
     {
       q: "Quanto tempo até meu score subir após implementar GEO?",

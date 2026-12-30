@@ -1,3 +1,4 @@
+import { ONBOARDING_COMPETITOR_LIMIT, competitorOnboardingMessage } from "@/lib/competitor-limit";
 import { getBrandScope } from "@/lib/brand-scope";
 import { useEffect, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
@@ -154,7 +155,7 @@ export default function OnboardingSitePage() {
     setBrandName(result.brand_name || "");
     setDescription(result.description || "");
     setSector(result.sector || "");
-    setCompetitors((result.competitors || []).map((name) => ({ name, suggested: true })));
+    setCompetitors((result.competitors || []).slice(0, ONBOARDING_COMPETITOR_LIMIT).map((name) => ({ name, suggested: true })));
     setPhase("confirm");
   };
 
@@ -256,6 +257,7 @@ export default function OnboardingSitePage() {
   const addCompetitor = () => {
     const n = newCompetitor.trim();
     if (!n) return;
+    if (competitors.length >= ONBOARDING_COMPETITOR_LIMIT) return;
     setCompetitors((list) => [...list, { name: n, suggested: false }]);
     setNewCompetitor("");
   };
@@ -592,6 +594,9 @@ export default function OnboardingSitePage() {
                       Adicionar
                     </Button>
                   </div>
+                  {competitors.length >= ONBOARDING_COMPETITOR_LIMIT && (
+                    <p className="text-xs text-muted-foreground mt-2">{competitorOnboardingMessage()}</p>
+                  )}
                 </div>
                 <div className="pt-2 flex justify-end">
                   <Button

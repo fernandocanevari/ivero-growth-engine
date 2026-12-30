@@ -18,6 +18,8 @@ import { BrandCoverageSection, validateBrandCoverage } from "@/components/dashbo
 import BrandProfileModal from "@/components/dashboard/BrandProfileModal";
 import { engineLabel } from "@/lib/engine-labels";
 
+import { competitorLimitFor, competitorLimitState, competitorCounter, competitorAtLimitMessage, competitorOverLimitMessage } from "@/lib/competitor-limit";
+
 import { useSubscriptionStatus } from "@/hooks/useSubscriptionStatus";
 
 // Ordem fixa de liberação: Presença libera 2, Influência libera 3, Autoridade libera 4.
@@ -51,6 +53,8 @@ export default function ConfiguracoesPage() {
   const [uploading, setUploading] = useState(false);
   const [competitorNames, setCompetitorNames] = useState<string[]>([]);
   const [newCompetitor, setNewCompetitor] = useState("");
+  const limit = competitorLimitFor(plano, isAdmin);
+  const limitState = competitorLimitState(competitorNames.length, limit);
 
   const [form, setForm] = useState({
     brand_name: "",
@@ -119,6 +123,7 @@ export default function ConfiguracoesPage() {
       setNewCompetitor("");
       return;
     }
+    if (limit !== null && competitorNames.length >= limit) return;
     setCompetitorNames((prev) => [...prev, n]);
     setNewCompetitor("");
   };
@@ -191,6 +196,10 @@ export default function ConfiguracoesPage() {
     }
     if (brandId) {
       try {
+        if (limit !== null && competitorNames.length > Math.max(limit, competitorRows?.length ?? 0)) {
+          toast({ title: "Limite de concorrentes do plano", variant: "destructive" });
+          return;
+        }
         await replaceCompetitors.mutateAsync({ brandId, names: competitorNames });
       } catch {
         /* toast já disparado no hook */
@@ -282,15 +291,17 @@ export default function ConfiguracoesPage() {
         <CardContent className="p-5 space-y-4">
           <h2 className="text-base font-semibold text-foreground">Concorrentes Monitorados</h2>
           <p className="text-xs text-muted-foreground">Adicione os concorrentes que a Ivero deve monitorar em cada análise.</p>
+          <p className="text-xs text-muted-foreground">{competitorCounter(competitorNames.length, limit)}</p>
           <div className="flex gap-2">
             <Input
+              disabled={limitState !== "free"}
               value={newCompetitor}
               onChange={(e) => setNewCompetitor(e.target.value)}
               onKeyDown={(e) => { if (e.key === "Enter") { e.preventDefault(); addCompetitor(); } }}
               placeholder="Nome do concorrente"
               className="flex-1"
             />
-            <Button type="button" variant="outline" size="icon" onClick={addCompetitor} aria-label="Adicionar concorrente">
+            <Button type="button" variant="outline" size="icon" onClick={addCompetitor} disabled={limitState !== "free"} aria-label="Adicionar concorrente">
               <Plus className="h-4 w-4" />
             </Button>
           </div>
@@ -312,6 +323,13 @@ export default function ConfiguracoesPage() {
                 </span>
               ))}
             </div>
+          )}
+          {limitState !== "free" && limit !== null && (
+            <p className="text-xs text-muted-foreground">
+              {limitState === "over-limit"
+                ? competitorOverLimitMessage(competitorNames.length, limit)
+                : competitorAtLimitMessage(plano)}
+            </p>
           )}
         </CardContent>
       </Card>

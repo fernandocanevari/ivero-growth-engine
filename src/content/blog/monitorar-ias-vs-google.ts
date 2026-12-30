@@ -81,7 +81,7 @@ export const post: BlogPost = {
     },
     {
       type: "paragraph",
-      text: "Em uma única análise, a Ivero dispara prompts padronizados em paralelo para ChatGPT, Gemini, Perplexity, Claude e Copilot, mede sua presença, sentimento e posicionamento em cada um, gera o AI Influence Score consolidado e mostra um comparativo direto com até 4 concorrentes. O resultado é um painel executivo que substitui o lookbook genérico de SEO por uma fotografia precisa da influência da marca onde a decisão hoje é tomada.",
+      text: "Em uma única análise, a Ivero dispara prompts padronizados em paralelo para ChatGPT, Gemini, Perplexity, Claude e Copilot, mede sua presença, sentimento e posicionamento em cada um, gera o AI Influence Score consolidado e mostra um comparativo direto com os concorrentes que você cadastrar (até 5 no plano Presença, até 10 no Influência e sem limite no Autoridade). O resultado é um painel executivo que substitui o lookbook genérico de SEO por uma fotografia precisa da influência da marca onde a decisão hoje é tomada.",
     },
     {
       type: "cta",

@@ -6,7 +6,7 @@
  * Caminho 2: cadastro direto, sem preview → etapa de URL continua aparecendo.
  */
 import { describe, it, expect, vi, beforeEach } from "vitest";
-import { render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import React from "react";
 
 const navigateMock = vi.fn();
@@ -101,5 +101,40 @@ describe("OnboardingSitePage — URL herdada do preview", () => {
     await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
     rerender(<OnboardingSitePage />);
     await waitFor(() => expect(invokeMock).toHaveBeenCalledTimes(1));
+  });
+});
+
+
+describe("OnboardingSitePage — limite de concorrentes", () => {
+  async function mountCompetitors(names: string[]) {
+    invokeMock.mockResolvedValue({ data: { ...analysisOk.data, competitors: names }, error: null });
+    sessionStorage.setItem("ivero:lastDiagnostic", JSON.stringify({ siteUrl: "acme.com.br" }));
+    render(<OnboardingSitePage />);
+    await screen.findByRole("button", { name: "Está correto, continuar" });
+  }
+  it("sugestões além de cinco são cortadas e mostram a mensagem", async () => {
+    await mountCompetitors(["Um", "Dois", "Três", "Quatro", "Cinco", "Seis", "Sete"]);
+    expect(screen.getAllByRole("button", { name: /^Remover / })).toHaveLength(5);
+    expect(screen.queryByText("Seis")).not.toBeInTheDocument();
+    expect(screen.queryByText("Sete")).not.toBeInTheDocument();
+    expect(screen.getByText("Para começar, até 5 concorrentes. Depois você pode ajustar isso nas configurações.")).toBeInTheDocument();
+  });
+  it("sexto nome manual não entra e o texto digitado permanece", async () => {
+    await mountCompetitors(["Um", "Dois", "Três", "Quatro", "Cinco"]);
+    const input = screen.getByPlaceholderText("Adicionar outro concorrente");
+    fireEvent.change(input, { target: { value: "Seis" } });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    expect(screen.queryByRole("button", { name: "Remover Seis" })).not.toBeInTheDocument();
+    expect(input).toHaveValue("Seis");
+    expect(screen.getByText("Para começar, até 5 concorrentes. Depois você pode ajustar isso nas configurações.")).toBeInTheDocument();
+  });
+  it("remover permite incluir novamente até cinco", async () => {
+    await mountCompetitors(["Um", "Dois", "Três", "Quatro", "Cinco"]);
+    fireEvent.click(screen.getByRole("button", { name: "Remover Um" }));
+    expect(screen.queryByText("Para começar, até 5 concorrentes. Depois você pode ajustar isso nas configurações.")).not.toBeInTheDocument();
+    fireEvent.change(screen.getByPlaceholderText("Adicionar outro concorrente"), { target: { value: "Seis" } });
+    fireEvent.click(screen.getByRole("button", { name: "Adicionar" }));
+    expect(screen.getByRole("button", { name: "Remover Seis" })).toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: /^Remover / })).toHaveLength(5);
   });
 });
