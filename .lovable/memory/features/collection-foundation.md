@@ -42,3 +42,4 @@ P194 — Monitoramento mostra somente resultados da última verificação comple
 
 P199 — Evolução compara somente verificações concluídas, com percentuais sobre respostas resolvidas e diferenças em pontos percentuais arredondados; perguntas diferentes impedem comparação direta, sem novas execuções ou gravações.
 P204 — Dominância por Modelo lê só a última verificação completed/partial: percentual da marca igual ao Monitoramento, empresas citadas agrupadas por nome (variações e sufixos), reguladores e buscadores fora, concorrentes cadastrados atuais sempre visíveis; sem gravações nem novas execuções.
+P205 — PositionBanner substitui o pequeno chip de posição dos cards de Dominância por um banner colorido, com tom por tipo de posição; troféu somente para liderança clara.

@@ -9,6 +9,7 @@ import { useCompetitors } from "@/hooks/useCompetitors";
 import { formatPercent } from "../monitoramento/results-model";
 import { buildDominance, type DominanceEngine, type DominanceEntry, type DominanceSummary } from "./dominance-model";
 import { dominanceCopy as copy } from "./dominance-copy";
+import { PositionBanner } from "./PositionBanner";
 
 function Row({ entry, total, fillClass, fillColor }: { entry: DominanceEntry; total: number; fillClass?: string; fillColor?: string }) {
   return <li data-testid="dominance-row" aria-label={copy.rowLabel(entry.name, entry.count, total)} className="flex items-center gap-3">
@@ -51,8 +52,8 @@ function SummaryCard({ summary, brandName }: { summary: DominanceSummary; brandN
 function EngineCard({ engine, brandName }: { engine: DominanceEngine; brandName: string }) {
   const [open, setOpen] = useState(false);
   const rows = open ? engine.others : engine.visible;
-  return <PanelCard icon={MessageSquare} title={engine.label} testId={`dominance-engine-${engine.id}`}
-    actions={<span data-testid="dominance-chip" className="shrink-0 rounded-full border border-border bg-muted px-2.5 py-0.5 text-xs font-medium text-foreground">{copy.chip(engine.position)}</span>}>
+  return <PanelCard icon={MessageSquare} title={engine.label} testId={`dominance-engine-${engine.id}`}>
+    <PositionBanner position={engine.position} label={copy.chip(engine.position)} />
     <p className="mb-4 text-sm text-foreground/70">{copy.sentence(engine.position, brandName, engine.brand.pct, engine.id)}</p>
     <ul className="space-y-2.5">
       <Row entry={engine.brand} total={engine.total} fillColor={engine.color} />

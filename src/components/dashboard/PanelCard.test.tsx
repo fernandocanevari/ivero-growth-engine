@@ -40,6 +40,7 @@ describe("PanelCard", () => {
       "src/components/dashboard/evolucao/evolution-copy.ts",
       "src/pages/dashboard/EvolucaoPage.tsx",
       "src/components/dashboard/dominancia/DominanceSection.tsx",
+      "src/components/dashboard/dominancia/PositionBanner.tsx",
       "src/components/dashboard/dominancia/dominance-copy.ts",
       "src/components/dashboard/dominancia/dominance-model.ts",
       "src/hooks/useCollectionDominance.ts",
