@@ -77,16 +77,20 @@ export function EvolutionSection({ brandId, brandName }: { brandId?: string; bra
   if (points.length === 1) {
     const nextDate = status.data?.next_reading_not_before;
     const next = nextDate && new Date(nextDate).getTime() > Date.now() ? nextDate : undefined;
+    const tileCount = latest.engines.length + 2;
+    const tileClasses = tileCount === 3 ? "grid grid-cols-2 gap-3 sm:grid-cols-3"
+      : tileCount === 5 ? "grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5"
+      : "grid grid-cols-2 gap-3 lg:grid-cols-4";
     return <div className="space-y-6">
       <PanelCard icon={CalendarClock} title={copy.timeline} subtitle={copy.timelineSubtitle} testId="evolution-timeline">
         <Timeline point={latest} next={next} />
         <h3 className="mb-3 text-sm font-medium text-foreground/70">{copy.baseline}</h3>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
+        <div data-testid="evolution-tiles" className={tileClasses}>
           {[{ label: copy.all, value: formatPercent(latest.overall.pct), color: undefined }, ...latest.engines.map(engine => ({ label: engine.label, value: formatPercent(engine.pct), color: engine.color })), { label: copy.position, value: formatPosition(latest.overall.avgPosition), color: undefined }].map(tile =>
             <div key={tile.label} className="rounded-lg border border-border bg-muted p-3"><p className="text-xs text-foreground/70">{tile.label}</p><p className="mt-1 text-xl font-semibold text-foreground" style={{ color: tile.color }}>{tile.value}</p></div>)}
         </div>
       </PanelCard>
-      <PanelCard icon={TrendingUp} title={copy.now} tone="accent"><p className="text-sm text-foreground/70">{copy.nowText}</p></PanelCard>
+      <PanelCard icon={TrendingUp} title={copy.now} tone="accent"><p className="text-base leading-relaxed text-foreground">{copy.nowText}</p></PanelCard>
     </div>;
   }
   const previous = points[points.length - 2];

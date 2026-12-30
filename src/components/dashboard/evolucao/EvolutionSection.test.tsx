@@ -139,3 +139,30 @@ describe("EvolutionSection with read-only fixtures", () => {
     for (const path of ["src/components/dashboard/evolucao/EvolutionSection.tsx", "src/components/dashboard/evolucao/evolution-copy.ts"]) expect(readFileSync(path, "utf8")).not.toMatch(/leitura|rodada|coleta|a bordo/i);
   });
 });
+
+describe("P200 state A visual structure", () => {
+  it("uses four large-screen columns for the four tiles with two engines", async () => {
+    setup({ count: 1 });
+    const tiles = await screen.findByTestId("evolution-tiles");
+    expect(tiles).toHaveClass("grid", "grid-cols-2", "gap-3", "lg:grid-cols-4");
+    expect(tiles).not.toHaveClass("lg:grid-cols-5");
+    expect(tiles.children).toHaveLength(4);
+  });
+
+  it("uses five large-screen columns for five tiles including Claude", async () => {
+    const claudeRows = fixture("r0").filter(row => row.engine === "chatgpt").map(row => ({ ...row, engine: "claude" }));
+    setup({ count: 1, rows: [...fixture("r0"), ...claudeRows] });
+    const tiles = await screen.findByTestId("evolution-tiles");
+    expect(tiles).toHaveClass("grid", "grid-cols-2", "gap-3", "sm:grid-cols-3", "lg:grid-cols-5");
+    expect(tiles.children).toHaveLength(5);
+    expect(within(tiles).getByText("Claude")).toBeInTheDocument();
+  });
+
+  it("makes only the next-step paragraph larger with full foreground contrast", async () => {
+    setup({ count: 1 });
+    const paragraph = await screen.findByText(copy.nowText);
+    expect(paragraph.tagName).toBe("P");
+    expect(paragraph).toHaveClass("text-base", "leading-relaxed", "text-foreground");
+    expect(paragraph).not.toHaveClass("text-sm");
+  });
+});
