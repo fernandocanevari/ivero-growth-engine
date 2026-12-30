@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { belongsTo, buildDominance, buildGroups, isNonCompetitor, NAME_SUFFIXES, NON_COMPETITOR_NAMES, normalizeName, parseCompanies, positionOf, splitVisible, type DominanceEntry, type DominanceRow } from "./dominance-model";
+import { belongsTo, buildRanking, buildDominance, buildGroups, isNonCompetitor, NAME_SUFFIXES, NON_COMPETITOR_NAMES, normalizeName, parseCompanies, positionOf, splitVisible, type DominanceEntry, type DominanceRow } from "./dominance-model";
 import { dominanceCopy as copy } from "./dominance-copy";
 
 const REFERENCE = `chatgpt|1f02|1|true|1|Sicoob;Cresol;Unicred
@@ -95,13 +95,13 @@ describe("P204 dominance model", () => {
     expect(result.engines[0].others.map(item => [item.name, item.count])).toEqual([["Alfa", 2], ["Beta", 2], ["Zeta", 1], ["Bradesco", 0]]);
     expect(result.engines[0].others.find(item => item.name === "Bradesco")!.pct).toBe(0);
   });
-  it("shows every registered competitor and fills up to six other rows, hiding the rest", () => {
+  it("shows the top six and the brand outside them without registered priority", () => {
     const others = [entry("A", 9), entry("B", 8), entry("C", 7), entry("D", 6), entry("E", 5), entry("F", 4), entry("G", 3), entry("R1", 0, true), entry("R2", 0, true)];
-    const split = splitVisible(others);
-    expect(split.visible.map(item => item.name)).toEqual(["A", "B", "C", "D", "R1", "R2"]);
+    const split = splitVisible(buildRanking({ ...entry("Marca", 0), brand: true }, others));
+    expect(split.visible.map(item => item.name)).toEqual(["A", "B", "C", "D", "E", "F", "Marca"]);
     expect(split.hiddenCount).toBe(3);
     const many = Array.from({ length: 8 }, (_, i) => entry(`R${i}`, 1, true));
-    expect(splitVisible([...many, entry("U", 9)]).visible).toHaveLength(8);
+    expect(splitVisible(buildRanking({ ...entry("Marca", 2), brand: true }, [...many, entry("U", 9)])).visible).toHaveLength(6);
   });
   it.each([
     [0, [5], "absent", "fora do ranking"],
@@ -138,11 +138,62 @@ describe("P204 dominance model", () => {
     expect(copy.chip(google.position)).toBe("1º, por pouco");
     const all = result.engines.flatMap(engine => engine.others.map(item => normalizeName(item.name)));
     expect(all.some(name => /banco central|fgc/.test(name))).toBe(false);
-    expect(result.summary.top.map(item => [item.name, item.count, Math.round(item.pct!)])).toEqual([["Sicoob", 16, 53], ["Cresol", 8, 27], ["Itaú", 8, 27]]);
+    expect(result.summary.visible.map(item => [item.name, item.count, Math.round(item.pct!)])).toEqual([["Sicredi", 18, 60], ["Sicoob", 16, 53], ["Cresol", 8, 27], ["Itaú", 8, 27]]);
     expect([result.summary.brandCount, result.summary.total, result.summary.pct]).toEqual([18, 30, 60]);
   });
   it("returns empty results for empty input", () => {
     const result = buildDominance([], [], "Marca");
-    expect(result.engines).toEqual([]); expect(result.summary).toMatchObject({ total: 0, brandCount: 0, pct: null, top: [] });
+    expect(result.engines).toEqual([]); expect(result.summary).toMatchObject({ total: 0, brandCount: 0, pct: null, ranking: [], visible: [] });
+  });
+});
+
+const brandEntry = (count: number) => ({ ...entry("Marca", count), brand: true });
+describe("P206 ranking rules", () => {
+  it("R6 shares tie ranks 1, 1, 3 and puts the brand first only on a tie", () => {
+    expect(buildRanking(brandEntry(4), [entry("Zeta", 4), entry("Alfa", 2)]).map(e => [e.name, e.rank])).toEqual([["Marca", 1], ["Zeta", 1], ["Alfa", 3]]);
+    expect(buildRanking(brandEntry(2), [entry("Zeta", 5), entry("Alfa", 5)]).map(e => [e.name, e.rank])).toEqual([["Alfa", 1], ["Zeta", 1], ["Marca", 3]]);
+  });
+  it("R6 places the brand third instead of pinning it", () => {
+    const ranking = buildRanking(brandEntry(3), [entry("A", 5), entry("B", 4), entry("C", 2)]);
+    expect(splitVisible(ranking).visible.map(e => [e.name, e.rank])).toEqual([["A", 1], ["B", 2], ["Marca", 3], ["C", 4]]);
+  });
+  it("R7 appends the brand with its real ninth rank after the sixth row", () => {
+    const ranking = buildRanking(brandEntry(1), Array.from({ length: 8 }, (_, i) => entry(`E${i}`, 9 - i)));
+    const split = splitVisible(ranking);
+    expect(split.visible.map(e => e.rank)).toEqual([1, 2, 3, 4, 5, 6, 9]);
+    expect(split.visible[6].brand).toBe(true); expect(split.hiddenCount).toBe(2);
+  });
+  it("R7 gives a registered fourteenth place no special slot", () => {
+    const ranking = buildRanking(brandEntry(15), [...Array.from({ length: 12 }, (_, i) => entry(`E${i}`, 14 - i)), entry("Registered", 1, true)]);
+    expect(splitVisible(ranking).visible.some(e => e.registered)).toBe(false);
+    expect(ranking.find(e => e.registered)!.rank).toBe(14);
+    expect(ranking.map(e => e.rank)).toEqual(Array.from({ length: 14 }, (_, i) => i + 1));
+  });
+  it("R7 fewer than six positive entries have no hidden rows", () => {
+    const ranking = buildRanking(brandEntry(2), [entry("A", 1)]);
+    expect(splitVisible(ranking)).toEqual({ visible: ranking, hiddenCount: 0 });
+  });
+  it("R7 registered zero stays hidden even if it would fit and has a real tied rank", () => {
+    const ranking = buildRanking(brandEntry(1), [entry("A", 2), entry("R1", 0, true), entry("R2", 0, true)]);
+    expect(splitVisible(ranking).visible.map(e => e.name)).toEqual(["A", "Marca"]);
+    expect(splitVisible(ranking).hiddenCount).toBe(2);
+    expect(ranking.filter(e => e.registered).map(e => e.rank)).toEqual([3, 3]);
+  });
+  it("R10 summary keeps four rows and appends the sixth-place brand", () => {
+    const rows = Array.from({ length: 6 }, (_, i) => answer("chatgpt", i === 0, ["A", ...(i < 5 ? ["B"] : []), ...(i < 4 ? ["C"] : []), ...(i < 3 ? ["D"] : []), ...(i < 2 ? ["E"] : [])]));
+    const summary = buildDominance(rows, [], "Marca").summary;
+    expect(summary.visible.map(e => [e.name, e.rank])).toEqual([["A", 1], ["B", 2], ["C", 3], ["D", 4], ["Marca", 6]]);
+  });
+  it("R11 formats ranked labels and the hidden-count link", () => {
+    expect(copy.rowLabel("Marca", 3, 15, 9)).toBe("9º, Marca: 3 de 15 respostas");
+    expect(copy.showAll(8)).toBe("Mostrar o restante do ranking (8)");
+    expect(copy.registeredItem("Itaú", 3, 100 / 3)).toBe("Itaú 3º (33%)");
+  });
+  it("R12 reference registered entries are in real ranking order", () => {
+    const model = buildDominance(referenceRows(), COMPETITORS, "Sicredi");
+    expect(model.engines.map(e => e.ranking.filter(r => r.registered).map(r => copy.registeredItem(r.name, r.rank, r.pct)))).toEqual([
+      ["Sicoob 1º (47%)", "Banco do Brasil 3º (20%)", "Itaú 3º (20%)", "Unicred 6º (13%)", "Bradesco 8º (0%)"],
+      ["Sicoob 2º (60%)", "Itaú 3º (33%)", "Banco do Brasil 5º (27%)", "Bradesco 9º (13%)", "Unicred 12º (7%)"],
+    ]);
   });
 });

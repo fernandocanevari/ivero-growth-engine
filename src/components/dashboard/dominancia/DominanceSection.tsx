@@ -7,17 +7,18 @@ import { useCollectionDominance } from "@/hooks/useCollectionDominance";
 import { useCollectionQuestions } from "@/hooks/useCollectionQuestions";
 import { useCompetitors } from "@/hooks/useCompetitors";
 import { formatPercent } from "../monitoramento/results-model";
-import { buildDominance, type DominanceEngine, type DominanceEntry, type DominanceSummary } from "./dominance-model";
+import { buildDominance, type DominanceEngine, type RankedDominanceEntry, type DominanceSummary } from "./dominance-model";
 import { dominanceCopy as copy } from "./dominance-copy";
 import { PositionBanner } from "./PositionBanner";
 
-function Row({ entry, total, fillClass, fillColor }: { entry: DominanceEntry; total: number; fillClass?: string; fillColor?: string }) {
-  return <li data-testid="dominance-row" aria-label={copy.rowLabel(entry.name, entry.count, total)} className="flex items-center gap-3">
+function Row({ entry, total, fillClass, fillColor }: { entry: RankedDominanceEntry; total: number; fillClass?: string; fillColor?: string }) {
+  return <li data-testid="dominance-row" aria-label={copy.rowLabel(entry.name, entry.count, total, entry.rank)} className={`flex items-center gap-3 rounded-lg border px-2 py-1.5 ${entry.brand ? "border-primary/30 bg-primary/10" : "border-transparent"}`}>
+    <span data-testid="dominance-rank" className={`w-6 shrink-0 text-xs ${entry.brand ? "text-primary" : "text-foreground/70"}`}>{entry.rank}º</span>
     <span className="flex w-28 min-w-0 shrink-0 items-center gap-1.5 sm:w-40">
-      <span className={`truncate text-sm text-foreground${entry.brand ? " font-medium" : ""}`}>{entry.name}</span>
-      {entry.brand && <span data-testid="dominance-you" className="shrink-0 rounded bg-primary/10 px-1.5 text-xs text-primary">{copy.you}</span>}
+      <span className={`truncate text-sm text-foreground${entry.brand ? " font-semibold" : ""}`}>{entry.name}</span>
+      {entry.brand && <span data-testid="dominance-you" className="sr-only">{copy.you}</span>}
     </span>
-    <span aria-hidden="true" className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-muted">
+    <span aria-hidden="true" className={`h-2 min-w-0 flex-1 overflow-hidden rounded-full ${entry.brand ? "bg-primary/20" : "bg-muted"}`}>
       <span className={`block h-full rounded-full${fillClass ? ` ${fillClass}` : ""}`} style={{ width: `${Math.round(entry.pct ?? 0)}%`, ...(fillColor ? { backgroundColor: fillColor } : {}) }} />
     </span>
     <span className="w-12 shrink-0 text-right text-sm font-medium text-foreground">{formatPercent(entry.pct)}</span>
@@ -27,7 +28,6 @@ function Row({ entry, total, fillClass, fillColor }: { entry: DominanceEntry; to
 function SummaryCard({ summary, brandName }: { summary: DominanceSummary; brandName: string }) {
   const circumference = 2 * Math.PI * 36;
   const arc = (summary.pct ?? 0) / 100 * circumference;
-  const brand: DominanceEntry = { key: "brand", name: brandName, count: summary.brandCount, pct: summary.pct, registered: false, brand: true };
   return <PanelCard icon={BarChart3} title={copy.summaryTitle} testId="dominance-summary">
     <div className="grid grid-cols-1 items-center gap-5 sm:grid-cols-[auto_1fr]">
       <div className="flex flex-col items-center gap-2">
@@ -40,8 +40,7 @@ function SummaryCard({ summary, brandName }: { summary: DominanceSummary; brandN
       </div>
       <div>
         <ul className="space-y-2.5">
-          <Row entry={brand} total={summary.total} fillClass="bg-primary" />
-          {summary.top.map(entry => <Row key={entry.key} entry={entry} total={summary.total} fillClass="bg-foreground/30" />)}
+          {summary.visible.map(entry => <Row key={entry.key} entry={entry} total={summary.total} fillClass={entry.brand ? "bg-primary" : "bg-foreground/30"} />)}
         </ul>
         <p className="mt-3 text-xs text-foreground/70">{copy.summaryTotal(summary.engines, summary.total)}</p>
       </div>
@@ -51,17 +50,20 @@ function SummaryCard({ summary, brandName }: { summary: DominanceSummary; brandN
 
 function EngineCard({ engine, brandName }: { engine: DominanceEngine; brandName: string }) {
   const [open, setOpen] = useState(false);
-  const rows = open ? engine.others : engine.visible;
+  const rows = open ? engine.ranking : engine.visible;
+  const registered = engine.ranking.filter(entry => entry.registered);
   return <PanelCard icon={MessageSquare} title={engine.label} testId={`dominance-engine-${engine.id}`}>
     <PositionBanner position={engine.position} label={copy.chip(engine.position)} />
     <p className="mb-4 text-sm text-foreground/70">{copy.sentence(engine.position, brandName, engine.brand.pct, engine.id)}</p>
     <ul className="space-y-2.5">
-      <Row entry={engine.brand} total={engine.total} fillColor={engine.color} />
-      {rows.map(entry => <Row key={entry.key} entry={entry} total={engine.total} fillClass="bg-foreground/30" />)}
+      {rows.map(entry => <Row key={entry.key} entry={entry} total={engine.total} fillColor={entry.brand ? engine.color : undefined} fillClass={entry.brand ? undefined : "bg-foreground/30"} />)}
     </ul>
     {engine.hiddenCount > 0 && <button type="button" aria-expanded={open} onClick={() => setOpen(value => !value)} className="mt-3 rounded text-sm font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
-      {open ? copy.showLess : copy.showAll(engine.others.length + 1)}
+      {open ? copy.showLess : copy.showAll(engine.hiddenCount)}
     </button>}
+    {registered.length > 0 && <p data-testid="dominance-registered" className="mt-3 text-xs text-foreground/70">
+      {copy.registeredTitle}: {registered.map(entry => copy.registeredItem(entry.name, entry.rank, entry.pct)).join(", ")}
+    </p>}
   </PanelCard>;
 }
 

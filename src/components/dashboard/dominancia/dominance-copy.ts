@@ -16,8 +16,10 @@ export const dominanceCopy = {
   ringLabel: (brand: string, pct: number | null, engines: string[]) => `${brand} aparece em ${formatPercent(pct)} das respostas somando ${joinList(engines)}.`,
   summaryTotal: (engines: string[], total: number) => `Somando ${joinList(engines)}: ${total} respostas.`,
   you: "Você",
-  rowLabel: (name: string, count: number, total: number) => `${name}: ${count} de ${total} respostas`,
-  showAll: (count: number) => `Mostrar todas (${count})`,
+  rowLabel: (name: string, count: number, total: number, rank: number) => `${rank}º, ${name}: ${count} de ${total} respostas`,
+  showAll: (count: number) => `Mostrar o restante do ranking (${count})`,
+  registeredTitle: "Seus concorrentes cadastrados",
+  registeredItem: (name: string, rank: number, pct: number | null) => `${name} ${rank}º (${formatPercent(pct)})`,
   showLess: "Mostrar menos",
   chip: (position: DominancePosition) => {
     switch (position.kind) {

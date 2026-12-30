@@ -74,7 +74,7 @@ beforeEach(() => { from.mockReset(); invoke.mockReset(); });
 afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.length = 0; });
 
 describe("P204 DominanceSection", () => {
-  it("summary card shows the combined ring, the brand first and the top three companies", async () => {
+  it("summary card shows the combined ring, the first four ranked rows including the brand", async () => {
     setup(); const card = await screen.findByTestId("dominance-summary");
     expect(card).toHaveTextContent(copy.summaryTitle);
     const ring = within(card).getByRole("img", { name: "Sicredi aparece em 60% das respostas somando ChatGPT e Google IA." });
@@ -82,7 +82,7 @@ describe("P204 DominanceSection", () => {
     expect(card).toHaveTextContent("Sicredi, nas duas IAs");
     expect(rowNames(card)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú"]);
     expect(within(card).getAllByTestId("dominance-row").map(row => row.lastElementChild!.textContent)).toEqual(["60%", "53%", "27%", "27%"]);
-    expect(within(card).getByLabelText("Sicoob: 16 de 30 respostas")).toBeInTheDocument();
+    expect(within(card).getByLabelText("2º, Sicoob: 16 de 30 respostas")).toBeInTheDocument();
     expect(card).toHaveTextContent("Somando ChatGPT e Google IA: 30 respostas.");
     expect(card.querySelector(".bg-primary")).not.toBeNull();
   });
@@ -107,12 +107,12 @@ describe("P204 DominanceSection", () => {
     expect(chatgpt).toHaveTextContent("Sicredi aparece em 47% das respostas, igual a Sicoob.");
     expect(within(google).getByTestId("dominance-chip")).toHaveTextContent("1º, por pouco");
     expect(google).toHaveTextContent("Sicredi aparece em 73% das respostas; Sicoob, em 60%. Diferença pequena, vale acompanhar.");
-    expect(rowNames(chatgpt)).toEqual(["Sicredi", "Sicoob", "Banco do Brasil", "Cresol", "Itaú", "Unicred", "Bradesco"]);
-    fireEvent.click(within(chatgpt).getByRole("button", { name: "Mostrar todas (8)" }));
+    expect(rowNames(chatgpt)).toEqual(["Sicredi", "Sicoob", "Banco do Brasil", "Cresol", "Itaú", "Unicred"]);
+    fireEvent.click(within(chatgpt).getByRole("button", { name: "Mostrar o restante do ranking (2)" }));
     expect(rowNames(chatgpt)).toEqual(["Sicredi", "Sicoob", "Banco do Brasil", "Cresol", "Itaú", "Unicred", "Santander", "Bradesco"]);
-    expect(within(chatgpt).getByLabelText("Sicredi: 7 de 15 respostas")).toHaveTextContent("47%");
-    expect(within(chatgpt).getByLabelText("Bradesco: 0 de 15 respostas")).toHaveTextContent("0%");
-    expect(within(google).getByLabelText("Cresol: 5 de 15 respostas")).toHaveTextContent("33%");
+    expect(within(chatgpt).getByLabelText("1º, Sicredi: 7 de 15 respostas")).toHaveTextContent("47%");
+    expect(within(chatgpt).getByLabelText("8º, Bradesco: 0 de 15 respostas")).toHaveTextContent("0%");
+    expect(within(google).getByLabelText("3º, Cresol: 5 de 15 respostas")).toHaveTextContent("33%");
     expect(screen.queryByText(/Banco Central|FGC/)).toBeNull();
   });
   it("uses three columns when three engines are present", async () => {
@@ -124,25 +124,25 @@ describe("P204 DominanceSection", () => {
   });
   it("registered and unregistered rows share identical markup and no extra label", async () => {
     setup(); const chatgpt = await screen.findByTestId("dominance-engine-chatgpt");
-    const strip = (name: string) => within(chatgpt).getByLabelText(`${name}: 3 de 15 respostas`).outerHTML.split(name).join("NAME");
+    const strip = (name: string) => within(chatgpt).getByLabelText(`3º, ${name}: 3 de 15 respostas`).outerHTML.split(name).join("NAME");
     expect(strip("Itaú")).toBe(strip("Cresol"));
     expect(document.body.textContent).not.toMatch(/citada pela IA/i);
   });
-  it("shows the Você chip only on brand rows", async () => {
+  it("keeps Você screen-reader-only inside the boxed brand rows", async () => {
     setup(); await screen.findByTestId("dominance-grid");
     const chips = screen.getAllByTestId("dominance-you");
     expect(chips).toHaveLength(3);
-    chips.forEach(chip => { expect(chip).toHaveTextContent(copy.you); expect(chip.closest("li")).toHaveAttribute("aria-label", expect.stringMatching(/^Sicredi:/)); });
+    chips.forEach(chip => { expect(chip).toHaveTextContent(copy.you); expect(chip).toHaveClass("sr-only"); expect(chip.closest("li")).toHaveAttribute("aria-label", expect.stringMatching(/^1º, Sicredi:/)); });
   });
   it("hides extra companies behind a keyboard accessible toggle", async () => {
     setup(); const google = await screen.findByTestId("dominance-engine-google_ai");
-    expect(rowNames(google)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú", "Banco do Brasil", "Bradesco", "Unicred"]);
-    const button = within(google).getByRole("button", { name: "Mostrar todas (15)" });
+    expect(rowNames(google)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú", "Banco do Brasil", "Santander"]);
+    const button = within(google).getByRole("button", { name: "Mostrar o restante do ranking (9)" });
     button.focus(); await userEvent.keyboard("{Enter}");
     expect(rowNames(google)).toHaveLength(15);
     expect(within(google).getByRole("button", { name: copy.showLess })).toHaveAttribute("aria-expanded", "true");
     await userEvent.keyboard(" ");
-    expect(rowNames(google)).toHaveLength(7);
+    expect(rowNames(google)).toHaveLength(6);
   });
   it("shows the no-competitor note with a link to settings and still renders the grid", async () => {
     setup({ competitors: [] }); const note = await screen.findByTestId("dominance-no-competitors");
@@ -196,5 +196,107 @@ describe("P204 DominanceSection", () => {
       expect(code).not.toMatch(/leitura|rodada|coleta|a bordo|\bvoo\b|citada pela IA/i);
       expect(code).not.toMatch(/\b(?:Sparkles?|Stars?|Wand\w*)\b/);
     }
+  });
+});
+
+const ranks = (card: HTMLElement) => within(card).getAllByTestId("dominance-rank").map(e => Number(e.textContent!.replace("º", "")));
+const syntheticRows = (count: number, brandCount: number, names: string[], engine = "chatgpt"): DominanceRow[] => Array.from({ length: count }, (_, i) => ({ reading_id: "r1", question_id: `q${i}`, engine, repetition: 1, cited: i < brandCount, brand_position: null, companies: names.filter((_, n) => i < count - n).map(name => ({ name })) }));
+describe("P206 ranked rendering", () => {
+  it("Google reference shows Santander and both fifth positions, with the exact hidden count and ordered expanded ranks", async () => {
+    setup(); const google = await screen.findByTestId("dominance-engine-google_ai");
+    expect(within(google).getByLabelText("5º, Banco do Brasil: 4 de 15 respostas")).toBeInTheDocument();
+    expect(within(google).getByLabelText("5º, Santander: 4 de 15 respostas")).toBeInTheDocument();
+    expect(ranks(google)).toEqual([1, 2, 3, 3, 5, 5]);
+    const collapsedCount = rowNames(google).length;
+    const button = within(google).getByRole("button", { name: "Mostrar o restante do ranking (9)" });
+    const hiddenCount = Number(button.textContent!.match(/\((\d+)\)/)![1]);
+    fireEvent.click(button);
+    expect(rowNames(google)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú", "Banco do Brasil", "Santander", "C6 Bank", "Nubank", "Banco Inter", "Bradesco", "PagBank", "BNDES", "Caixa Econômica Federal", "Cora", "Unicred"]);
+    expect(ranks(google)).toEqual([1, 2, 3, 3, 5, 5, 7, 7, 9, 9, 9, 12, 12, 12, 12]);
+    expect(rowNames(google).length - collapsedCount).toBe(hiddenCount);
+  });
+  it("R12 lists each registered company once in ranking order in both states and never in the summary", async () => {
+    setup(); const grid = await screen.findByTestId("dominance-grid");
+    const expected = [
+      "Seus concorrentes cadastrados: Sicoob 1º (47%), Banco do Brasil 3º (20%), Itaú 3º (20%), Unicred 6º (13%), Bradesco 8º (0%)",
+      "Seus concorrentes cadastrados: Sicoob 2º (60%), Itaú 3º (33%), Banco do Brasil 5º (27%), Bradesco 9º (13%), Unicred 12º (7%)",
+    ];
+    within(grid).getAllByTestId(/dominance-engine-/).forEach((card, i) => {
+      const line = within(card).getByTestId("dominance-registered");
+      expect(line.textContent?.trim()).toBe(expected[i]);
+      expect(line).toHaveClass("mt-3", "text-xs", "text-foreground/70");
+      expect(line.tagName).toBe("P"); expect(line.closest("li")).toBeNull(); expect(line.querySelector("svg")).toBeNull();
+      const button = within(card).getByRole("button"); expect(button.nextElementSibling).toBe(line);
+      fireEvent.click(button); expect(line.textContent?.trim()).toBe(expected[i]);
+      expect(within(card).getAllByTestId("dominance-registered")).toHaveLength(1);
+    });
+    expect(within(screen.getByTestId("dominance-summary")).queryByTestId("dominance-registered")).toBeNull();
+  });
+  it("R12 no registered line without competitors", async () => {
+    setup({ competitors: [] }); await screen.findByTestId("dominance-grid");
+    expect(screen.queryByTestId("dominance-registered")).toBeNull();
+  });
+  it("R6 brand third has a whole-row box, bold name, engine bar and no visible Você chip", async () => {
+    setup({ rows: syntheticRows(5, 3, ["A", "B", "C"]), competitors: [] });
+    const card = await screen.findByTestId("dominance-engine-chatgpt");
+    expect(rowNames(card)).toEqual(["A", "B", "Sicredi", "C"]); expect(ranks(card)).toEqual([1, 2, 3, 3]);
+    const brand = within(card).getByLabelText("3º, Sicredi: 3 de 5 respostas");
+    expect(brand).toHaveClass("rounded-lg", "border", "border-primary/30", "bg-primary/10", "px-2", "py-1.5");
+    expect(brand.querySelector(".truncate")).toHaveClass("font-semibold");
+    expect(within(brand).getByTestId("dominance-rank")).toHaveClass("text-primary", "w-6");
+    expect(within(brand).getByTestId("dominance-you")).toHaveClass("sr-only");
+    expect(brand.querySelector('[aria-hidden="true"]')).toHaveClass("bg-primary/20");
+    // jsdom drops hsl(var(...)) colors: verify the binding, not a computed color.
+    const code = readFileSync("src/components/dashboard/dominancia/DominanceSection.tsx", "utf8");
+    expect(code).toContain("fillColor={entry.brand ? engine.color : undefined}");
+    expect(code).toContain("...(fillColor ? { backgroundColor: fillColor } : {})");
+    within(card).getAllByTestId("dominance-row").filter(r => r !== brand).forEach(r => expect(r).toHaveClass("border", "border-transparent", "px-2", "py-1.5"));
+  });
+  it("R7 appends the ninth-place brand after six then opens all rows in order", async () => {
+    setup({ rows: syntheticRows(10, 1, Array.from({ length: 8 }, (_, i) => `E${i}`)), competitors: [] });
+    const card = await screen.findByTestId("dominance-engine-chatgpt");
+    expect(ranks(card)).toEqual([1, 2, 3, 4, 5, 6, 9]);
+    fireEvent.click(within(card).getByRole("button", { name: "Mostrar o restante do ranking (2)" }));
+    expect(ranks(card)).toEqual([1, 2, 3, 4, 5, 6, 7, 8, 9]);
+    expect(rowNames(card)[8]).toBe("Sicredi");
+  });
+  it("R7 registered fourteenth is hidden in the list but opens at 14º", async () => {
+    setup({ rows: syntheticRows(15, 15, [...Array.from({ length: 12 }, (_, i) => `E${i}`), "Registered"]), competitors: ["Registered"] });
+    const card = await screen.findByTestId("dominance-engine-chatgpt");
+    expect(rowNames(card)).not.toContain("Registered");
+    expect(within(card).getByTestId("dominance-registered")).toHaveTextContent("Registered 14º (20%)");
+    fireEvent.click(within(card).getByRole("button", { name: "Mostrar o restante do ranking (8)" }));
+    expect(within(card).getByLabelText("14º, Registered: 3 de 15 respostas")).toBeInTheDocument();
+  });
+  it("R7 fewer than six entries shows no button", async () => {
+    setup({ rows: syntheticRows(3, 2, ["A"]), competitors: [] });
+    const card = await screen.findByTestId("dominance-engine-chatgpt");
+    expect(rowNames(card)).toEqual(["A", "Sicredi"]); expect(within(card).queryByRole("button")).toBeNull();
+  });
+  it("R7/R12 registered zero appears only opened in the list but always in the reference line, tied by name", async () => {
+    setup({ rows: syntheticRows(3, 2, ["A"]), competitors: ["Zeta", "Beta"] });
+    const card = await screen.findByTestId("dominance-engine-chatgpt");
+    expect(rowNames(card)).toEqual(["A", "Sicredi"]);
+    expect(within(card).getByTestId("dominance-registered")).toHaveTextContent("Seus concorrentes cadastrados: Beta 3º (0%), Zeta 3º (0%)");
+    fireEvent.click(within(card).getByRole("button", { name: "Mostrar o restante do ranking (2)" }));
+    expect(rowNames(card)).toEqual(["A", "Sicredi", "Beta", "Zeta"]); expect(ranks(card)).toEqual([1, 2, 3, 3]);
+    expect(within(card).getByTestId("dominance-registered")).toHaveTextContent("Beta 3º (0%), Zeta 3º (0%)");
+  });
+  it("R10 summary shows four positions plus the ninth-place boxed brand and no toggle", async () => {
+    const names = Array.from({ length: 8 }, (_, i) => `E${i}`);
+    setup({ rows: [...syntheticRows(10, 1, names), ...syntheticRows(10, 1, names, "google_ai")], competitors: [] });
+    const card = await screen.findByTestId("dominance-summary");
+    expect(rowNames(card)).toEqual(["E0", "E1", "E2", "E3", "Sicredi"]); expect(ranks(card)).toEqual([1, 2, 3, 4, 9]);
+    expect(within(card).getByLabelText("9º, Sicredi: 2 de 20 respostas")).toHaveClass("border-primary/30", "bg-primary/10");
+    expect(within(card).queryByRole("button")).toBeNull();
+  });
+});
+
+describe("P206 registered normalization reference", () => {
+  it("R12 suffix variants and duplicate registrations produce one reference per grouped competitor", async () => {
+    setup({ rows: [{ reading_id: "r1", question_id: "q", engine: "chatgpt", repetition: 1, cited: true, brand_position: 1, companies: [{ name: "Itaú" }, { name: "Itaú Empresas" }, { name: "Itaú Unibanco" }] }], competitors: ["Itaú", "ITAÚ"] });
+    const card = await screen.findByTestId("dominance-engine-chatgpt");
+    expect(within(card).getByTestId("dominance-registered").textContent?.trim()).toBe("Seus concorrentes cadastrados: Itaú 1º (100%)");
+    expect(rowNames(card)).toEqual(["Sicredi", "Itaú"]);
   });
 });

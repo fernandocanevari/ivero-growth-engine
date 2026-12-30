@@ -3,17 +3,19 @@ import { ENGINES } from "../monitoramento/results-model";
 export type DominanceCompany = { name: string };
 export type DominanceRow = { reading_id: string; question_id: string; engine: string; repetition: number; cited: boolean | null; brand_position: number | null; companies: DominanceCompany[] };
 export type DominanceEntry = { key: string; name: string; count: number; pct: number | null; registered: boolean; brand: boolean };
+export type RankedDominanceEntry = DominanceEntry & { rank: number };
 export type PositionKind = "absent" | "tied" | "close-lead" | "lead" | "close-behind" | "behind";
 export type DominancePosition = { kind: PositionKind; rank: number; leader: DominanceEntry | null; tiedCount: number };
-export type DominanceEngine = { id: string; label: string; color: string; total: number; brandCount: number; pending: number; brand: DominanceEntry; others: DominanceEntry[]; visible: DominanceEntry[]; hiddenCount: number; position: DominancePosition };
-export type DominanceSummary = { total: number; brandCount: number; pct: number | null; top: DominanceEntry[]; engines: string[] };
+export type DominanceEngine = { id: string; label: string; color: string; total: number; brandCount: number; pending: number; brand: DominanceEntry; others: DominanceEntry[]; ranking: RankedDominanceEntry[]; visible: RankedDominanceEntry[]; hiddenCount: number; position: DominancePosition };
+export type DominanceSummary = { total: number; brandCount: number; pct: number | null; ranking: RankedDominanceEntry[]; visible: RankedDominanceEntry[]; engines: string[] };
 export type Dominance = { engines: DominanceEngine[]; summary: DominanceSummary; pending: number };
 
 /** R2: names that are never treated as competitors (regulators, search engines, AIs, review sites). */
 export const NON_COMPETITOR_NAMES = ["banco central", "bacen", "fgc", "fgcoop", "fundo garantidor", "cvm", "susep", "procon", "senacon", "cade", "receita federal", "gov br", "consumidor gov", "reclame aqui", "conselho", "crm", "crmv", "cfm", "cfmv", "cfo", "oab", "google", "bing", "yahoo", "wikipedia", "chatgpt", "openai", "gemini", "perplexity"] as const;
 /** R3: a name equal to a base name plus one of these words belongs to the same company. */
 export const NAME_SUFFIXES = ["empresas", "emps", "empresarial", "pj", "pf", "mei", "digital", "unibanco"] as const;
-export const VISIBLE_OTHERS = 6;
+export const TOP_ROWS = 6;
+export const SUMMARY_ROWS = 4;
 
 /** R1 */
 export function normalizeName(value: string): string {
@@ -77,13 +79,18 @@ export function positionOf(brandCount: number, others: DominanceEntry[]): Domina
   return { kind, rank, leader: leader && leader.count > 0 ? leader : null, tiedCount };
 }
 
-/** Brand + every registered competitor + the most cited others until VISIBLE_OTHERS other rows are shown. */
-export function splitVisible(others: DominanceEntry[]): { visible: DominanceEntry[]; hiddenCount: number } {
-  const sorted = [...others].sort(byCount);
-  const slots = Math.max(0, VISIBLE_OTHERS - sorted.filter(item => item.registered).length);
-  const extra = new Set(sorted.filter(item => !item.registered).slice(0, slots).map(item => item.key));
-  const visible = sorted.filter(item => item.registered || extra.has(item.key));
-  return { visible, hiddenCount: sorted.length - visible.length };
+/** R6: one ranking; equal counts share the number of strictly greater entries + 1. */
+export function buildRanking(brand: DominanceEntry, others: DominanceEntry[]): RankedDominanceEntry[] {
+  const sorted = [brand, ...others].sort((a, b) => b.count - a.count || Number(b.brand) - Number(a.brand) || a.name.localeCompare(b.name, "pt-BR"));
+  return sorted.map(entry => ({ ...entry, rank: 1 + sorted.findIndex(item => item.count === entry.count) }));
+}
+
+/** R7/R10: top rows, then the brand if outside; no privileged competitor slots. */
+export function splitVisible(ranking: RankedDominanceEntry[], limit = TOP_ROWS, hideRegisteredZero = true): { visible: RankedDominanceEntry[]; hiddenCount: number } {
+  const visible = ranking.slice(0, limit).filter(entry => !hideRegisteredZero || !entry.registered || entry.count > 0);
+  const brand = ranking.find(entry => entry.brand);
+  if (brand && !visible.some(entry => entry.brand)) visible.push(brand);
+  return { visible, hiddenCount: ranking.length - visible.length };
 }
 
 export function buildDominance(rows: DominanceRow[], competitors: string[], brandName: string): Dominance {
@@ -115,10 +122,13 @@ export function buildDominance(rows: DominanceRow[], competitors: string[], bran
     const others = [...entries.values()].map(entry => ({ ...entry, count: counts.get(entry.key) ?? 0, pct: percent(counts.get(entry.key) ?? 0, total) })).sort(byCount);
     others.forEach(entry => { const sum = combined.get(entry.key); combined.set(entry.key, { ...entry, count: (sum?.count ?? 0) + entry.count }); });
     const brand: DominanceEntry = { key: "brand", name: brandName, count: brandCount, pct: percent(brandCount, total), registered: false, brand: true };
-    return { id: engine.id, label: engine.label, color: engine.color, total, brandCount, pending: engineRows.length - total, brand, others, ...splitVisible(others), position: positionOf(brandCount, others) };
+    const ranking = buildRanking(brand, others);
+    return { id: engine.id, label: engine.label, color: engine.color, total, brandCount, pending: engineRows.length - total, brand, others, ranking, ...splitVisible(ranking), position: positionOf(brandCount, others) };
   });
   const total = engines.reduce((sum, engine) => sum + engine.total, 0);
   const brandCount = engines.reduce((sum, engine) => sum + engine.brandCount, 0);
-  const top = [...combined.values()].map(entry => ({ ...entry, pct: percent(entry.count, total) })).sort(byCount).slice(0, 3);
-  return { engines, pending: engines.reduce((sum, engine) => sum + engine.pending, 0), summary: { total, brandCount, pct: percent(brandCount, total), top, engines: engines.map(engine => engine.label) } };
+  const brand: DominanceEntry = { key: "brand", name: brandName, count: brandCount, pct: percent(brandCount, total), registered: false, brand: true };
+  const ranking = engines.length ? buildRanking(brand, [...combined.values()].map(entry => ({ ...entry, pct: percent(entry.count, total) }))) : [];
+  const { visible } = splitVisible(ranking, SUMMARY_ROWS, false);
+  return { engines, pending: engines.reduce((sum, engine) => sum + engine.pending, 0), summary: { total, brandCount, pct: percent(brandCount, total), ranking, visible, engines: engines.map(engine => engine.label) } };
 }
