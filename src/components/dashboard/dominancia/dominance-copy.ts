@@ -1,0 +1,54 @@
+import { questionDate } from "../monitoramento/questions-copy";
+import { formatPercent } from "../monitoramento/results-model";
+import type { DominancePosition } from "./dominance-model";
+
+export const joinList = (items: string[]) => items.length <= 1 ? items[0] ?? "" : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
+const engineName: Record<string, string> = { chatgpt: "do ChatGPT", google_ai: "do Google IA", claude: "do Claude" };
+
+export const dominanceCopy = {
+  title: "Dominância por Modelo",
+  subtitle: "Em quantas respostas de cada IA a sua marca aparece, ao lado dos concorrentes.",
+  tooltip: "Mostra em quantas respostas de cada IA a sua marca aparece, ao lado das empresas que as IAs citaram. Use para ver em quais IAs você lidera e em quais um concorrente leva vantagem.",
+  noBrandTitle: "Nenhum dado de dominância disponível ainda",
+  noBrand: "Configure sua marca nas configurações para começar.",
+  summaryTitle: "Quem mais aparece nas respostas",
+  ringCaption: (brand: string, engines: number) => `${brand}, nas ${engines === 2 ? "duas" : engines} IAs`,
+  ringLabel: (brand: string, pct: number | null, engines: string[]) => `${brand} aparece em ${formatPercent(pct)} das respostas somando ${joinList(engines)}.`,
+  summaryTotal: (engines: string[], total: number) => `Somando ${joinList(engines)}: ${total} respostas.`,
+  you: "Você",
+  rowLabel: (name: string, count: number, total: number) => `${name}: ${count} de ${total} respostas`,
+  showAll: (count: number) => `Mostrar todas (${count})`,
+  showLess: "Mostrar menos",
+  chip: (position: DominancePosition) => {
+    switch (position.kind) {
+      case "absent": return "fora do ranking";
+      case "tied": return position.tiedCount > 1 || !position.leader ? "1º empatado" : `1º empatado com ${position.leader.name}`;
+      case "close-lead": return "1º, por pouco";
+      case "lead": return "1º lugar";
+      case "close-behind": return `${position.rank}º, perto do líder`;
+      case "behind": return `${position.rank}º lugar`;
+    }
+  },
+  sentence: (position: DominancePosition, brand: string, pct: number | null, engine: string) => {
+    const leader = position.leader, other = leader ? formatPercent(leader.pct) : "", mine = formatPercent(pct);
+    if (position.kind === "absent") return `${brand} não apareceu nas respostas ${engineName[engine] ?? ""}.`.replace(" .", ".");
+    if (!leader) return `${brand} aparece em ${mine} das respostas.`;
+    switch (position.kind) {
+      case "tied": return `${brand} aparece em ${mine} das respostas, igual a ${leader.name}.`;
+      case "close-lead": return `${brand} aparece em ${mine} das respostas; ${leader.name}, em ${other}. Diferença pequena, vale acompanhar.`;
+      case "lead": return `${brand} aparece em ${mine} das respostas, à frente de ${leader.name} (${other}).`;
+      case "close-behind": return `${leader.name} aparece em ${other} das respostas e ${brand}, em ${mine}. Diferença pequena.`;
+      default: return `${leader.name} aparece mais: ${other} das respostas contra ${mine} de ${brand}.`;
+    }
+  },
+  footer: (date: string, next: string | undefined, min: number, max: number) =>
+    `Verificação de ${questionDate(date)}${next ? ` · a próxima vem a partir de ${questionDate(next)}` : ""}. Cada IA respondeu ${min === max ? min : `entre ${min} e ${max}`} vezes, então diferenças de 1 ou 2 respostas são pequenas.`,
+  noCompetitorsTitle: "Você ainda não cadastrou concorrentes",
+  noCompetitorsText: "Mostramos as empresas que as IAs citaram. Para acompanhar as suas, cadastre os concorrentes nas configurações.",
+  noCompetitorsButton: "Cadastrar concorrentes",
+  pending: (n: number) => `${n} respostas ainda estão sendo conferidas.`,
+  emptyTitle: "Sua primeira verificação ainda não aconteceu",
+  emptyText: "Assim que ela acontecer, a comparação com os concorrentes aparece aqui.",
+  monitor: "Ir para o Monitoramento",
+  error: "Não conseguimos carregar a dominância agora.",
+};

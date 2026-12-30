@@ -39,6 +39,11 @@ describe("PanelCard", () => {
       "src/components/dashboard/evolucao/EvolutionSection.tsx",
       "src/components/dashboard/evolucao/evolution-copy.ts",
       "src/pages/dashboard/EvolucaoPage.tsx",
+      "src/components/dashboard/dominancia/DominanceSection.tsx",
+      "src/components/dashboard/dominancia/dominance-copy.ts",
+      "src/components/dashboard/dominancia/dominance-model.ts",
+      "src/hooks/useCollectionDominance.ts",
+      "src/pages/dashboard/DominanciaPage.tsx",
     ];
     for (const path of paths) {
       const code = readFileSync(path, "utf8");

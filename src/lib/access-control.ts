@@ -83,7 +83,7 @@ export const LOCKED_ROUTE_INFO: Record<
   "/dashboard/dominancia": {
     title: "Dominância por Modelo",
     description:
-      "Identifique em quais IAs você já domina e em quais o concorrente leva vantagem, com share of voice por modelo.",
+      "Veja em quais IAs a sua marca aparece mais que os concorrentes e em quais um concorrente leva vantagem, IA por IA.",
   },
   "/dashboard/sentimento": {
     title: "Análise de Sentimento",

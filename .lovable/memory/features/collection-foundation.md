@@ -41,3 +41,4 @@ P192 — As cinco sugestões devem pedir recomendações que levem as IAs a cita
 P194 — Monitoramento mostra somente resultados da última verificação completed/partial via collection_answer_results, com filtro por IA, respostas pendentes fora do percentual e posição média só quando citada; tendência apenas informativa, sem link ou nova execução.
 
 P199 — Evolução compara somente verificações concluídas, com percentuais sobre respostas resolvidas e diferenças em pontos percentuais arredondados; perguntas diferentes impedem comparação direta, sem novas execuções ou gravações.
+P204 — Dominância por Modelo lê só a última verificação completed/partial: percentual da marca igual ao Monitoramento, empresas citadas agrupadas por nome (variações e sufixos), reguladores e buscadores fora, concorrentes cadastrados atuais sempre visíveis; sem gravações nem novas execuções.
