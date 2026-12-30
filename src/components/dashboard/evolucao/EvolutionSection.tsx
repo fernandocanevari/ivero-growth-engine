@@ -90,7 +90,7 @@ export function EvolutionSection({ brandId, brandName }: { brandId?: string; bra
             <div key={tile.label} className="rounded-lg border border-border bg-muted p-3"><p className="text-xs text-foreground/70">{tile.label}</p><p className="mt-1 text-xl font-semibold text-foreground" style={{ color: tile.color }}>{tile.value}</p></div>)}
         </div>
       </PanelCard>
-      <PanelCard icon={TrendingUp} title={copy.now} tone="accent"><p className="text-base leading-relaxed text-foreground">{copy.nowText}</p></PanelCard>
+      <PanelCard icon={TrendingUp} title={copy.now} tone="accent"><p className="text-lg leading-relaxed text-foreground">{copy.nowText}</p></PanelCard>
     </div>;
   }
   const previous = points[points.length - 2];
