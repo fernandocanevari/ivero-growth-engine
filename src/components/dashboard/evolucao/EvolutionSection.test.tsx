@@ -162,7 +162,7 @@ describe("P200 state A visual structure", () => {
     setup({ count: 1 });
     const paragraph = await screen.findByText(copy.nowText);
     expect(paragraph.tagName).toBe("P");
-    expect(paragraph.className.split(" ")).toEqual(["text-lg", "leading-relaxed", "text-foreground"]);
+    expect(paragraph.className.split(" ")).toEqual(["text-xl", "leading-relaxed", "text-foreground"]);
     expect(paragraph).not.toHaveClass("text-sm");
   });
 });
