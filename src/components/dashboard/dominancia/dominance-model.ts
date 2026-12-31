@@ -10,8 +10,8 @@ export type DominanceEngine = { id: string; label: string; color: string; total:
 export type DominanceSummary = { total: number; brandCount: number; pct: number | null; ranking: RankedDominanceEntry[]; visible: RankedDominanceEntry[]; engines: string[] };
 export type Dominance = { engines: DominanceEngine[]; summary: DominanceSummary; pending: number };
 
-/** R2: names that are never treated as competitors (regulators, search engines, AIs, review sites). */
-export const NON_COMPETITOR_NAMES = ["banco central", "bacen", "fgc", "fgcoop", "fundo garantidor", "cvm", "susep", "procon", "senacon", "cade", "receita federal", "gov br", "consumidor gov", "reclame aqui", "conselho", "crm", "crmv", "cfm", "cfmv", "cfo", "oab", "google", "bing", "yahoo", "wikipedia", "chatgpt", "openai", "gemini", "perplexity"] as const;
+/** R2: names that are never treated as competitors (regulators, public development banks, search engines, AIs, review sites). */
+export const NON_COMPETITOR_NAMES = ["banco central", "bacen", "bndes", "banco nacional de desenvolvimento", "fgc", "fgcoop", "fundo garantidor", "cvm", "susep", "procon", "senacon", "cade", "receita federal", "gov br", "consumidor gov", "reclame aqui", "conselho", "crm", "crmv", "cfm", "cfmv", "cfo", "oab", "google", "bing", "yahoo", "wikipedia", "chatgpt", "openai", "gemini", "perplexity"] as const;
 /** R3: a name equal to a base name plus one of these words belongs to the same company. */
 export const NAME_SUFFIXES = ["empresas", "emps", "empresarial", "pj", "pf", "mei", "digital", "unibanco"] as const;
 export const TOP_ROWS = 6;

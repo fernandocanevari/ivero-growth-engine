@@ -137,9 +137,9 @@ describe("P204 DominanceSection", () => {
   it("hides extra companies behind a keyboard accessible toggle", async () => {
     setup(); const google = await screen.findByTestId("dominance-engine-google_ai");
     expect(rowNames(google)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú", "Banco do Brasil", "Santander"]);
-    const button = within(google).getByRole("button", { name: "Mostrar o restante do ranking (9)" });
+    const button = within(google).getByRole("button", { name: "Mostrar o restante do ranking (8)" });
     button.focus(); await userEvent.keyboard("{Enter}");
-    expect(rowNames(google)).toHaveLength(15);
+    expect(rowNames(google)).toHaveLength(14);
     expect(within(google).getByRole("button", { name: copy.showLess })).toHaveAttribute("aria-expanded", "true");
     await userEvent.keyboard(" ");
     expect(rowNames(google)).toHaveLength(6);
@@ -208,11 +208,11 @@ describe("P206 ranked rendering", () => {
     expect(within(google).getByLabelText("5º, Santander: 4 de 15 respostas")).toBeInTheDocument();
     expect(ranks(google)).toEqual([1, 2, 3, 3, 5, 5]);
     const collapsedCount = rowNames(google).length;
-    const button = within(google).getByRole("button", { name: "Mostrar o restante do ranking (9)" });
+    const button = within(google).getByRole("button", { name: "Mostrar o restante do ranking (8)" });
     const hiddenCount = Number(button.textContent!.match(/\((\d+)\)/)![1]);
     fireEvent.click(button);
-    expect(rowNames(google)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú", "Banco do Brasil", "Santander", "C6 Bank", "Nubank", "Banco Inter", "Bradesco", "PagBank", "BNDES", "Caixa Econômica Federal", "Cora", "Unicred"]);
-    expect(ranks(google)).toEqual([1, 2, 3, 3, 5, 5, 7, 7, 9, 9, 9, 12, 12, 12, 12]);
+    expect(rowNames(google)).toEqual(["Sicredi", "Sicoob", "Cresol", "Itaú", "Banco do Brasil", "Santander", "C6 Bank", "Nubank", "Banco Inter", "Bradesco", "PagBank", "Caixa Econômica Federal", "Cora", "Unicred"]);
+    expect(ranks(google)).toEqual([1, 2, 3, 3, 5, 5, 7, 7, 9, 9, 9, 12, 12, 12]);
     expect(rowNames(google).length - collapsedCount).toBe(hiddenCount);
   });
   it("R12 lists each registered company once in ranking order in both states and never in the summary", async () => {

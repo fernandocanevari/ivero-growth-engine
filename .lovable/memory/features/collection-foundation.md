@@ -47,3 +47,4 @@ P206 — Dominância mostra ranking real com posições empatadas, seis linhas p
 P207 — Cadastro de concorrentes: Presença até 5, Influência até 10, Autoridade e admins sem limite; onboarding até 5; nomes já acima do limite permanecem acompanhados e podem ser removidos, sem novas inclusões.
 P208 — Limite de concorrentes usa o plano confirmado; só no trial, sem plano confirmado válido, usa o escolhido (5/10/sem limite); sem escolha mantém 5, e plano pretendido fora do trial não altera o limite; onboarding continua até 5.
 P209 — the engine-card sentence on Dominância is now short subtext inside PositionBanner (`sentence` prop), no numbers repeated from the ranking; the separate paragraph is gone.
+P210 — BNDES (and its full official name) joins NON_COMPETITOR_NAMES in the Dominância model; a client who registers it still sees it.

@@ -217,3 +217,46 @@ describe("P209 short sentences", () => {
     expect(copy.sentence(positionOf(3, []), "Marca", 30, "chatgpt")).toBe("Marca aparece em 30% das respostas.");
   });
 });
+
+describe("P210 public development banks", () => {
+  it.each(["BNDES", "bndes", "BNDES Finame", "Banco Nacional de Desenvolvimento Econômico e Social"])("R2 excludes %s", name => {
+    expect(isNonCompetitor(name)).toBe(true);
+  });
+  it.each(["Banco do Brasil", "Caixa Econômica Federal"])("R2 keeps banking competitor %s", name => {
+    expect(isNonCompetitor(name)).toBe(false);
+  });
+  it("excludes unregistered BNDES from every ranking and hidden count", () => {
+    const names = ["A", "B", "C", "D", "E", "F", "G", "H"];
+    const rows = ["chatgpt", "google_ai", "claude"].map(engine => answer(engine, true, [...names, "BNDES", "BNDES Finame", "Banco Nacional de Desenvolvimento Econômico e Social"]));
+    const result = buildDominance(rows, ["A"], "Marca");
+    const withoutBndes = buildDominance(rows.map(row => ({ ...row, companies: names.map(name => ({ name })) })), ["A"], "Marca");
+    expect(result).toEqual(withoutBndes);
+    expect(result.engines).toHaveLength(3);
+    result.engines.forEach(engine => {
+      expect(engine.ranking.map(item => item.name)).toEqual(["Marca", ...names]);
+      expect(engine.hiddenCount).toBe(3);
+    });
+    expect(result.summary.ranking.map(item => item.name)).toEqual(["Marca", ...names]);
+  });
+  it("keeps registered BNDES in every engine and the summary", () => {
+    const rows = ["chatgpt", "google_ai", "claude"].map(engine => answer(engine, true, ["BNDES", "Banco do Brasil"]));
+    const result = buildDominance(rows, ["BNDES"], "Marca");
+    result.engines.forEach(engine => {
+      expect(engine.ranking.find(item => item.name === "BNDES")).toMatchObject({ registered: true, count: 1, rank: 1 });
+    });
+    expect(result.summary.ranking.find(item => item.name === "BNDES")).toMatchObject({ registered: true, count: 3, rank: 1 });
+  });
+  it("removes only the unregistered Sicredi reference row without changing other positions", () => {
+    const rows = referenceRows();
+    const result = buildDominance(rows, COMPETITORS, "Sicredi");
+    const withBndes = buildDominance(rows, [...COMPETITORS, "BNDES"], "Sicredi");
+    result.engines.forEach((engine, i) => {
+      expect(engine.ranking.map(item => [item.name, item.count, item.rank])).toEqual(withBndes.engines[i].ranking.filter(item => item.name !== "BNDES").map(item => [item.name, item.count, item.rank]));
+    });
+    const google = result.engines.find(engine => engine.id === "google_ai")!;
+    expect(google.ranking).toHaveLength(14);
+    expect(google.hiddenCount).toBe(8);
+    expect(withBndes.engines.find(engine => engine.id === "google_ai")!.hiddenCount).toBe(9);
+    expect(result.summary.ranking.map(item => [item.name, item.count, item.rank])).toEqual(withBndes.summary.ranking.filter(item => item.name !== "BNDES").map(item => [item.name, item.count, item.rank]));
+  });
+});
