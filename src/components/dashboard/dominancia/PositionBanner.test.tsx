@@ -8,6 +8,8 @@ const { dominance, questions, competitors } = vi.hoisted(() => ({ dominance: vi.
 vi.mock("@/hooks/useCollectionDominance", () => ({ useCollectionDominance: dominance }));
 vi.mock("@/hooks/useCollectionQuestions", () => ({ useCollectionQuestions: questions }));
 vi.mock("@/hooks/useCompetitors", () => ({ useCompetitors: competitors }));
+vi.mock("@/hooks/useSubscriptionStatus", () => ({ useSubscriptionStatus: () => ({ plano: "influencia", isAdmin: false, isTrial: false, planoPretendido: null }) }));
+vi.mock("@/hooks/useCompetitorActions", () => ({ useCompetitorActions: () => ({ add: vi.fn(), remove: vi.fn(), undo: vi.fn(), pending: false }) }));
 import { DominanceSection } from "./DominanceSection";
 
 const REFERENCE = `chatgpt|1f02|1|true|1|Sicoob;Cresol;Unicred

@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import type { DominanceRow } from "./dominance-model";
 const { from, invoke } = vi.hoisted(() => ({ from: vi.fn(), invoke: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: { from, functions: { invoke } } }));
+vi.mock("@/hooks/useSubscriptionStatus", () => ({ useSubscriptionStatus: () => ({ plano: "influencia", isAdmin: false, isTrial: false, planoPretendido: null }) }));
 import { DominanceSection } from "./DominanceSection";
 import { dominanceCopy as copy } from "./dominance-copy";
 
@@ -124,7 +125,11 @@ describe("P204 DominanceSection", () => {
   });
   it("registered and unregistered rows share identical markup and no extra label", async () => {
     setup(); const chatgpt = await screen.findByTestId("dominance-engine-chatgpt");
-    const strip = (name: string) => within(chatgpt).getByLabelText(`3º, ${name}: 3 de 15 respostas`).outerHTML.split(name).join("NAME");
+    const strip = (name: string) => {
+      const row = within(chatgpt).getByLabelText(`3º, ${name}: 3 de 15 respostas`).cloneNode(true) as HTMLElement;
+      row.querySelector('[data-testid="dominance-row-action"]')!.remove();
+      return row.outerHTML.split(name).join("NAME");
+    };
     expect(strip("Itaú")).toBe(strip("Cresol"));
     expect(document.body.textContent).not.toMatch(/citada pela IA/i);
   });
@@ -226,7 +231,7 @@ describe("P206 ranked rendering", () => {
       expect(line.textContent?.trim()).toBe(expected[i]);
       expect(line).toHaveClass("mt-3", "text-xs", "text-foreground/70");
       expect(line.tagName).toBe("P"); expect(line.closest("li")).toBeNull(); expect(line.querySelector("svg")).toBeNull();
-      const button = within(card).getByRole("button"); expect(button.nextElementSibling).toBe(line);
+      const button = within(card).getByRole("button", { name: /Mostrar o restante do ranking/ }); expect(button.nextElementSibling).toBe(line);
       fireEvent.click(button); expect(line.textContent?.trim()).toBe(expected[i]);
       expect(within(card).getAllByTestId("dominance-registered")).toHaveLength(1);
     });
@@ -271,7 +276,7 @@ describe("P206 ranked rendering", () => {
   it("R7 fewer than six entries shows no button", async () => {
     setup({ rows: syntheticRows(3, 2, ["A"]), competitors: [] });
     const card = await screen.findByTestId("dominance-engine-chatgpt");
-    expect(rowNames(card)).toEqual(["A", "Sicredi"]); expect(within(card).queryByRole("button")).toBeNull();
+    expect(rowNames(card)).toEqual(["A", "Sicredi"]); expect(within(card).queryByRole("button", { name: /Mostrar o restante do ranking/ })).toBeNull();
   });
   it("R7/R12 registered zero appears only opened in the list but always in the reference line, tied by name", async () => {
     setup({ rows: syntheticRows(3, 2, ["A"]), competitors: ["Zeta", "Beta"] });
