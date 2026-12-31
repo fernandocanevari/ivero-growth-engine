@@ -6,6 +6,7 @@ import type { Competitor } from "./useCompetitors";
 
 export type CompetitorChange = { kind: "added"; id: string } | { kind: "reactivated"; id: string } | { kind: "removed"; row: Competitor };
 export type CompetitorActionResult = CompetitorChange | { kind: "exists" | "limit" };
+export type CompetitorApplyResult = { kind: "applied"; added: string[]; removed: string[]; finalCount: number } | { kind: "limit" };
 
 export function useCompetitorActions(brandId: string | null | undefined) {
   const client = useQueryClient();
@@ -50,5 +51,58 @@ export function useCompetitorActions(brandId: string | null | undefined) {
     return { kind: "removed", row };
   });
 
-  return { add, remove, pending };
+  const apply = (changes: { add: string[]; remove: string[] }, limit: number | null): Promise<CompetitorApplyResult> => run(async () => {
+    if (!brandId) throw new Error("Missing brand ID");
+    const { data, error } = await supabase.from("competitors")
+      .select("id, nome, url, sugerido_por_ia, aprovado_pelo_usuario, created_at").eq("brand_id", brandId);
+    if (error) {
+      await refresh().catch(() => undefined);
+      throw error;
+    }
+    const rows = (data ?? []) as Competitor[];
+    const approved = rows.filter(row => row.aprovado_pelo_usuario);
+    const unique = (names: string[]) => {
+      const seen = new Set<string>();
+      return names.filter(name => {
+        const normalized = normalizeName(name);
+        if (!normalized || seen.has(normalized)) return false;
+        seen.add(normalized);
+        return true;
+      });
+    };
+    const removeNames = unique(changes.remove);
+    const removeNorms = new Set(removeNames.map(normalizeName));
+    const deleteRows = approved.filter(row => removeNorms.has(normalizeName(row.nome)));
+    const approvedNorms = new Set(approved.map(row => normalizeName(row.nome)));
+    const addNames = unique(changes.add).filter(name => !approvedNorms.has(normalizeName(name)));
+    const addNorms = new Set(addNames.map(normalizeName));
+    const reactivateRows = rows.filter(row => !row.aprovado_pelo_usuario && addNorms.has(normalizeName(row.nome)));
+    const reactivateNorms = new Set(reactivateRows.map(row => normalizeName(row.nome)));
+    const insertNames = addNames.filter(name => !reactivateNorms.has(normalizeName(name)));
+    const finalCount = approved.length - deleteRows.length + addNames.length;
+    if (limit !== null && finalCount > limit) return { kind: "limit" };
+    try {
+      if (deleteRows.length > 0) {
+        const { error: deleteError } = await supabase.from("competitors").delete().in("id", deleteRows.map(row => row.id));
+        if (deleteError) throw deleteError;
+      }
+      if (reactivateRows.length > 0) {
+        const { error: updateError } = await supabase.from("competitors").update({ aprovado_pelo_usuario: true }).in("id", reactivateRows.map(row => row.id));
+        if (updateError) throw updateError;
+      }
+      if (insertNames.length > 0) {
+        const { error: insertError } = await supabase.from("competitors").insert(insertNames.map(nome => ({ brand_id: brandId, nome, sugerido_por_ia: false, aprovado_pelo_usuario: true })));
+        if (insertError) throw insertError;
+      }
+    } catch (writeError) {
+      await refresh().catch(() => undefined);
+      throw writeError;
+    }
+    await refresh();
+    const removed = unique(deleteRows.map(row => row.nome));
+    const added = addNames.map(name => reactivateRows.find(row => normalizeName(row.nome) === normalizeName(name))?.nome ?? name);
+    return { kind: "applied", added, removed, finalCount };
+  });
+
+  return { add, remove, apply, pending };
 }

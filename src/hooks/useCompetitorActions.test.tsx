@@ -24,6 +24,7 @@ beforeEach(() => {
     const chain = {
       select: (selected: string) => { call.selected = selected; return chain; },
       eq: (key: string, value: unknown) => { call.filters.push([key, value]); return chain; },
+      in: (key: string, value: unknown[]) => { call.filters.push([key, value]); return chain; },
       insert: (payload: unknown) => { call.operation = "insert"; call.payload = payload; return chain; },
       update: (payload: unknown) => { call.operation = "update"; call.payload = payload; return chain; },
       delete: () => { call.operation = "delete"; return chain; },
@@ -121,6 +122,49 @@ describe("P211 useCompetitorActions", () => {
     });
     expect(invalidate).not.toHaveBeenCalled();
     expect(writes()).toHaveLength(operation === "read" ? 0 : 1);
+    expect(result.current.pending).toBe(false);
+  });
+});
+
+describe("P214 useCompetitorActions.apply", () => {
+  it("deletes duplicate approved matches, reactivates an unapproved match and inserts one array in order", async () => {
+    rows = [
+      { ...competitor("Itaú"), id: "a" },
+      { ...competitor("ITAÚ"), id: "b" },
+      { ...competitor("Sicoob"), id: "c" },
+      { ...competitor("Cresol", false), id: "d" },
+    ];
+    const { result, invalidate } = mount();
+    let response: Awaited<ReturnType<typeof result.current.apply>>;
+    await act(async () => { response = await result.current.apply({ add: ["Cresol", "Nubank", "cresol"], remove: ["itau"] }, 10); });
+    expect(response!).toEqual({ kind: "applied", added: ["Cresol", "Nubank"], removed: ["Itaú"], finalCount: 3 });
+    expect(writes()).toEqual([
+      { operation: "delete", filters: [["id", ["a", "b"]]] },
+      { operation: "update", filters: [["id", ["d"]]], payload: { aprovado_pelo_usuario: true } },
+      { operation: "insert", filters: [], payload: [{ brand_id: "brand", nome: "Nubank", sugerido_por_ia: false, aprovado_pelo_usuario: true }] },
+    ]);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["competitors", "brand"] });
+    expect(result.current.pending).toBe(false);
+  });
+  it("skips empty statements and does not insert an already approved normalized name", async () => {
+    rows = [competitor("Itaú")];
+    const { result, invalidate } = mount();
+    await act(async () => { expect(await result.current.apply({ add: ["itau"], remove: [] }, 10)).toEqual({ kind: "applied", added: [], removed: [], finalCount: 1 }); });
+    expect(writes()).toEqual([]);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["competitors", "brand"] });
+  });
+  it("returns limit with zero writes when the fresh final count exceeds the plan", async () => {
+    rows = [{ ...competitor("A"), id: "a" }, { ...competitor("B"), id: "b" }];
+    const { result, invalidate } = mount();
+    await act(async () => { expect(await result.current.apply({ add: ["Cresol"], remove: [] }, 2)).toEqual({ kind: "limit" }); });
+    expect(writes()).toEqual([]); expect(invalidate).not.toHaveBeenCalled();
+  });
+  it("rethrows a write error, invalidates once and leaves pending false", async () => {
+    failure = "insert";
+    const { result, invalidate } = mount();
+    await act(async () => { await expect(result.current.apply({ add: ["Cresol"], remove: [] }, 10)).rejects.toBe(error); });
+    expect(writes()).toHaveLength(1);
+    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["competitors", "brand"] });
     expect(result.current.pending).toBe(false);
   });
 });

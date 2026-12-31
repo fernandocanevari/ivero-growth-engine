@@ -54,7 +54,7 @@ function referenceRows(): DominanceRow[] {
   });
 }
 
-type Call = { operation: string; payload?: Record<string, unknown>; filters: [string, unknown][] };
+type Call = { operation: string; payload?: Record<string, unknown> | Record<string, unknown>[]; filters: [string, unknown][] };
 let db: Competitor[], calls: Call[], failure: string | null, readGate: Promise<void> | null, sequence: number;
 const clients: QueryClient[] = [];
 const makeRow = (nome: string, i: number): Competitor => ({ id: `c${i}`, brand_id: "brand", nome, url: i === 0 ? "https://example.com" : null, sugerido_por_ia: i === 0, aprovado_pelo_usuario: true, created_at: `2026-12-${String(i + 1).padStart(2, "0")}T12:00:00Z` });
@@ -71,18 +71,23 @@ beforeEach(() => {
       if (call.operation === "read" && readGate) await readGate;
       calls.push(call);
       if (failure === call.operation) { failure = null; return { data: null, error: new Error("mocked failure") }; }
-      const matches = (row: Competitor) => call.filters.every(([key, value]) => row[key as keyof Competitor] === value);
+      const matches = (row: Competitor) => call.filters.every(([key, value]) => {
+        const current = row[key as keyof Competitor];
+        return Array.isArray(value) ? value.includes(current) : current === value;
+      });
       if (call.operation === "read") return { data: db.filter(matches).map(row => ({ ...row })).sort((a, b) => a.created_at.localeCompare(b.created_at)), error: null };
       if (call.operation === "delete") { db = db.filter(row => !matches(row)); return { data: null, error: null }; }
-      if (call.operation === "update") { db = db.map(row => matches(row) ? { ...row, ...call.payload } as Competitor : row); return { data: null, error: null }; }
-      const row = { id: `new-${++sequence}`, url: null, created_at: "2026-12-31T12:00:00Z", ...call.payload } as Competitor;
-      db.push(row); return { data: { id: row.id }, error: null };
+      if (call.operation === "update") { const payload = call.payload as Record<string, unknown>; db = db.map(row => matches(row) ? { ...row, ...payload } as Competitor : row); return { data: null, error: null }; }
+      const payloads = (Array.isArray(call.payload) ? call.payload : [call.payload ?? {}]) as Record<string, unknown>[];
+      const inserted = payloads.map(payload => ({ id: `new-${++sequence}`, url: null, created_at: "2026-12-31T12:00:00Z", ...payload } as Competitor));
+      db.push(...inserted); return { data: inserted.length === 1 ? { id: inserted[0].id } : inserted.map(row => ({ id: row.id })), error: null };
     })();
     const chain = {
       select: () => chain,
       eq: (key: string, value: unknown) => { call.filters.push([key, value]); return chain; },
+      in: (key: string, value: unknown[]) => { call.filters.push([key, value]); return chain; },
       order: () => chain,
-      insert: (payload: Record<string, unknown>) => { call.operation = "insert"; call.payload = payload; return chain; },
+      insert: (payload: Record<string, unknown> | Record<string, unknown>[]) => { call.operation = "insert"; call.payload = payload; return chain; },
       update: (payload: Record<string, unknown>) => { call.operation = "update"; call.payload = payload; return chain; },
       delete: () => { call.operation = "delete"; return chain; },
       single: () => execute(),
@@ -95,14 +100,17 @@ afterEach(() => { cleanup(); clients.forEach(client => client.clear()); clients.
 async function setup() {
   const client = new QueryClient({ defaultOptions: { queries: { retry: false } } }); clients.push(client);
   const invalidate = vi.spyOn(client, "invalidateQueries");
-  render(<QueryClientProvider client={client}><MemoryRouter><DominanceSection brandId="brand" brandName="Sicredi" /></MemoryRouter></QueryClientProvider>);
+  const view = render(<QueryClientProvider client={client}><MemoryRouter><DominanceSection brandId="brand" brandName="Sicredi" /></MemoryRouter></QueryClientProvider>);
   const chatgpt = await screen.findByTestId("dominance-engine-chatgpt");
-  return { chatgpt, client, invalidate };
+  return { chatgpt, client, invalidate, ...view };
 }
 const writes = () => calls.filter(call => call.operation !== "read");
 const rowFor = (card: HTMLElement, name: string) => within(card).getAllByTestId("dominance-row").find(row => row.querySelector(".truncate")!.textContent === name)!;
 const actionFor = (card: HTMLElement, name: string) => within(rowFor(card, name)).getByTestId("dominance-row-action");
 const expand = (card: HTMLElement) => fireEvent.click(within(card).getByRole("button", { name: /Mostrar o restante do ranking/ }));
+
+const competitorRow = (name: string) => within(screen.getByTestId("dominance-competitors")).getAllByTestId("dominance-competitor-row").find(row => row.querySelector(".truncate")?.textContent === name)!;
+const competitorCell = (row: HTMLElement, engine: string) => within(row).getAllByTestId("dominance-competitor-cell").find(cell => cell.getAttribute("data-engine") === engine)!;
 
 describe("P211 competitor controls", () => {
   it("shows add/remove controls only on engine companies, a brand spacer and no summary actions", async () => {
@@ -129,78 +137,89 @@ describe("P211 competitor controls", () => {
     }
     expect(within(screen.getByTestId("dominance-summary")).queryByTestId("dominance-row-action")).toBeNull();
     expect(within(screen.getByTestId("dominance-summary")).queryByTestId("dominance-legend")).toBeNull();
+    expect(screen.queryByTestId("dominance-registered")).toBeNull();
     expand(chatgpt);
     expect(actionFor(chatgpt, "Bradesco")).toHaveAttribute("data-state", "remove");
   });
-  it("adds once, refreshes both cards and the registered line with a message only", async () => {
+  it("marks an addition without writing, then confirms one batch insert and refreshes both cards", async () => {
     const { chatgpt, invalidate } = await setup();
+    const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice.textContent).toBe("Cresol entrou nos seus concorrentes (6 de 10).");
-    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
-    expect(notice.children).toHaveLength(1);
-    expect(notice.firstElementChild?.tagName).toBe("SPAN");
-    expect(writes()).toEqual([{ operation: "insert", filters: [], payload: { brand_id: "brand", nome: "Cresol", sugerido_por_ia: false, aprovado_pelo_usuario: true } }]);
+    expect(writes()).toEqual([]);
+    expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("6 de 10");
+    expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol vai entrar nos seus concorrentes (6 de 10).");
+    expect(screen.getByTestId("dominance-confirm")).toHaveTextContent("Confirmar mudança");
+    expect(actionFor(google, "Cresol")).toHaveAttribute("data-state", "remove");
+    expect(competitorRow("Cresol")).toHaveTextContent("vai entrar");
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10)."));
+    expect(writes()).toEqual([{ operation: "insert", filters: [], payload: [{ brand_id: "brand", nome: "Cresol", sugerido_por_ia: false, aprovado_pelo_usuario: true }] }]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["competitors", "brand"] });
-    for (const card of [chatgpt, screen.getByTestId("dominance-engine-google_ai")]) {
-      expect(actionFor(card, "Cresol")).toHaveAttribute("data-state", "remove");
-      expect(within(card).getByTestId("dominance-registered")).toHaveTextContent("Cresol 3º");
-    }
+    await waitFor(() => expect(competitorRow("Cresol")).toHaveTextContent("mantido"));
+    for (const card of [chatgpt, google]) expect(actionFor(card, "Cresol")).toHaveAttribute("data-state", "remove");
+    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
   });
-  it("removes a registered row then adds it back with a new id and replaces the notice", async () => {
+  it("marks a removal without writing, confirms a delete, then adds a new row later", async () => {
     const original = { ...db[0] };
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
-    const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice.textContent).toBe("Sicoob saiu dos seus concorrentes (4 de 10).");
-    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
-    expect(writes()).toEqual([{ operation: "delete", filters: [["id", "c0"]] }]);
+    expect(writes()).toEqual([]);
+    expect(competitorRow("Sicoob").querySelector(".truncate")).toHaveClass("line-through");
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Sicoob saiu dos seus concorrentes (4 de 10)."));
+    expect(writes()[0]).toEqual({ operation: "delete", filters: [["id", ["c0"]]] });
     await waitFor(() => expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "add"));
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
-    await waitFor(() => expect(within(chatgpt).getByTestId("dominance-notice").textContent).toBe("Sicoob entrou nos seus concorrentes (5 de 10)."));
-    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
-    expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "remove");
-    expect(within(chatgpt).getByTestId("dominance-registered")).toHaveTextContent("Sicoob 1º");
-    expect(writes()[1]).toEqual({ operation: "insert", filters: [], payload: { brand_id: "brand", nome: "Sicoob", sugerido_por_ia: false, aprovado_pelo_usuario: true } });
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Sicoob entrou nos seus concorrentes (5 de 10)."));
+    expect(writes()[1]).toEqual({ operation: "insert", filters: [], payload: [{ brand_id: "brand", nome: "Sicoob", sugerido_por_ia: false, aprovado_pelo_usuario: true }] });
     expect(db).toHaveLength(5);
     const added = db.find(row => row.nome === original.nome)!;
     expect(added.id).not.toBe(original.id);
     expect(added.created_at).not.toBe(original.created_at);
   });
-  it("ignores a double click and keeps busy buttons in the DOM until refetch finishes", async () => {
+  it("ignores a double click on Confirmar and keeps buttons busy until the write finishes", async () => {
     const { chatgpt } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
     let finish!: () => void; readGate = new Promise<void>(resolve => { finish = resolve; });
-    const button = actionFor(chatgpt, "Cresol");
-    fireEvent.click(button); fireEvent.click(button);
-    expect(button).toHaveAttribute("aria-busy", "true");
-    expect(button).toBeInTheDocument();
+    const confirm = screen.getByTestId("dominance-confirm");
+    fireEvent.click(confirm); fireEvent.click(confirm);
+    await waitFor(() => expect(confirm).toHaveAttribute("aria-busy", "true"));
+    expect(confirm).toHaveTextContent("Salvando…");
+    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("aria-busy", "true");
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
     await act(async () => { readGate = null; finish(); });
-    await within(chatgpt).findByTestId("dominance-notice");
-    expect(writes()).toHaveLength(1); expect(writes()[0].operation).toBe("insert");
+    await waitFor(() => expect(writes()).toHaveLength(1));
+    expect(writes()[0].operation).toBe("insert");
+    expect(writes()).toHaveLength(1);
   });
-  it("locks all unregistered rows at ten, shows the message without writing, and removal opens space", async () => {
+  it("locks by effective count, keeps the padlock notice local and opens space with a removal mark", async () => {
     db.push(...Array.from({ length: 5 }, (_, i) => makeRow(`Extra ${i}`, i + 5)));
     const { chatgpt } = await setup();
-    for (const card of [chatgpt, screen.getByTestId("dominance-engine-google_ai")]) {
-      within(card).getAllByTestId("dominance-row-action").forEach(button => {
-        expect(button.dataset.state).not.toBe("add");
-        if (button.dataset.state === "locked") {
-          expect(button).toHaveAccessibleName(copy.lockLabel); expect(button).toHaveAttribute("title", copy.lockTitle);
-          expect(button).toHaveClass("border-dashed", "text-foreground/70");
-          expect(button.querySelector("svg")).toHaveClass("lucide-lock");
-        }
-      });
-    }
+    const google = screen.getByTestId("dominance-engine-google_ai");
+    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "locked");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    const lockedNotice = within(chatgpt).getByTestId("dominance-notice");
-    expect(lockedNotice).toHaveTextContent(competitorAtLimitMessage("influencia"));
-    expect(within(lockedNotice).queryByRole("button", { name: "Desfazer" })).toBeNull();
+    expect(within(chatgpt).getByTestId("dominance-notice")).toHaveTextContent(competitorAtLimitMessage("influencia"));
+    expect(within(google).queryByTestId("dominance-notice")).toBeNull();
     expect(writes()).toEqual([]);
-    expect(within(chatgpt).getByTestId("dominance-legend")).toHaveTextContent("Seu plano já chegou ao limite de 10 concorrentes. Clique em para tirar um e abrir espaço.");
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
-    await waitFor(() => expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add"));
-    expect(within(chatgpt).getByTestId("dominance-notice")).toHaveTextContent("Sicoob saiu dos seus concorrentes (9 de 10).");
+    expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
+    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
+    expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Sicoob vai sair dos seus concorrentes (9 de 10).");
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(actionFor(google, "Santander")).toHaveAttribute("data-state", "locked");
+    fireEvent.click(actionFor(google, "Santander"));
+    expect(within(google).getByTestId("dominance-notice")).toHaveTextContent(competitorAtLimitMessage("influencia"));
+    expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
+    const list = within(google).getByRole("list");
+    const notice = within(google).getByTestId("dominance-notice");
+    const hint = within(google).getByTestId("dominance-pending-hint");
+    const legend = within(google).getByTestId("dominance-legend");
+    expect(list.nextElementSibling).toBe(notice);
+    expect(notice.nextElementSibling).toBe(hint);
+    expect(hint.nextElementSibling).toBe(legend);
+    expect(legend.nextElementSibling).toBe(within(google).getByRole("button", { name: /Mostrar o restante do ranking/ }));
+    expect(writes()).toEqual([]);
   });
   it.each([
     ["autoridade", false, false, null],
@@ -212,30 +231,27 @@ describe("P211 competitor controls", () => {
     const { chatgpt } = await setup();
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice).toHaveTextContent("Cresol entrou nos seus concorrentes.");
-    expect(notice.textContent).not.toMatch(/de \d|\(/);
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes."));
+    expect(screen.getByTestId("dominance-competitors-notice").textContent).not.toMatch(/de \d|\(/);
   });
-  it("uses only visible add rows for the normal legend and keeps the required sibling order", async () => {
+  it("keeps the normal legend and orders pending hint, legend and show-all without a registered line", async () => {
     const { chatgpt } = await setup();
-    const google = screen.getByTestId("dominance-engine-google_ai");
-    for (const card of [chatgpt, google]) {
+    for (const card of [chatgpt, screen.getByTestId("dominance-engine-google_ai")]) {
       const legend = within(card).getByTestId("dominance-legend");
-      expect(legend).toHaveTextContent("Clique em para adicionar a empresa aos seus concorrentes.");
+      expect(legend).toHaveTextContent("Clique em para adicionar a empresa aos seus concorrentes. Só vale depois de confirmar.");
       expect(legend.querySelector("svg")).toHaveClass("lucide-plus", "h-3.5", "w-3.5", "align-text-bottom");
       expect(legend.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
       expect(within(card).getByRole("list").nextElementSibling).toBe(legend);
     }
-    expand(chatgpt);
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    const notice = await within(chatgpt).findByTestId("dominance-notice");
+    const hint = within(chatgpt).getByTestId("dominance-pending-hint");
     const legend = within(chatgpt).getByTestId("dominance-legend");
-    const showAll = within(chatgpt).getByRole("button", { name: "Mostrar menos" });
-    const registered = within(chatgpt).getByTestId("dominance-registered");
-    expect(within(chatgpt).getByRole("list").nextElementSibling).toBe(notice);
-    expect(notice.nextElementSibling).toBe(legend); expect(legend.nextElementSibling).toBe(showAll); expect(showAll.nextElementSibling).toBe(registered);
-    expect(notice).toHaveAttribute("role", "status");
-    expect(notice).toHaveClass("mt-3", "flex", "items-center", "justify-between", "gap-3", "rounded-lg", "bg-muted", "px-3", "py-2", "text-xs", "text-foreground");
+    const showAll = within(chatgpt).getByRole("button", { name: /Mostrar o restante do ranking/ });
+    expect(within(chatgpt).getByRole("list").nextElementSibling).toBe(hint);
+    expect(hint.nextElementSibling).toBe(legend);
+    expect(legend.nextElementSibling).toBe(showAll);
+    expect(screen.queryByTestId("dominance-registered")).toBeNull();
   });
   it("omits the legend when all visible companies are registered", async () => {
     db = [makeRow("Sicoob", 0)];
@@ -243,61 +259,176 @@ describe("P211 competitor controls", () => {
     const { chatgpt } = await setup();
     expect(within(chatgpt).queryByTestId("dominance-legend")).toBeNull();
   });
-  it("replaces notices independently in each card", async () => {
+  it("shares marks between both engine cards and the new card while keeping padlock notices local", async () => {
     const { chatgpt } = await setup(); const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    await within(chatgpt).findByTestId("dominance-notice");
+    expect(actionFor(google, "Cresol")).toHaveAttribute("data-state", "remove");
+    expect(within(chatgpt).getByTestId("dominance-pending-hint")).toHaveTextContent("Você marcou 1 mudança. Falta confirmar.");
+    expect(within(google).getByTestId("dominance-pending-hint")).toHaveTextContent("Você marcou 1 mudança. Falta confirmar.");
     expect(within(google).queryByTestId("dominance-notice")).toBeNull();
     fireEvent.click(actionFor(google, "Sicoob"));
-    expect(await within(google).findByTestId("dominance-notice")).toHaveTextContent("Sicoob saiu dos seus concorrentes (5 de 10).");
-    expect(within(chatgpt).getByTestId("dominance-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10).");
-    fireEvent.click(actionFor(chatgpt, "Cresol"));
-    await waitFor(() => expect(within(chatgpt).getByTestId("dominance-notice")).toHaveTextContent("Cresol saiu dos seus concorrentes (4 de 10)."));
+    expect(within(chatgpt).getByTestId("dominance-pending-hint")).toHaveTextContent("Você marcou 2 mudanças. Falta confirmar.");
+    expect(screen.getByTestId("dominance-confirm")).toHaveTextContent("Confirmar mudanças");
   });
-  it("refreshes an already approved match without a notice or write", async () => {
+  it("refreshes an already approved match on confirm without a write or result notice", async () => {
     const { chatgpt } = await setup(); db.push(makeRow("Cresol", 5));
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    await waitFor(() => expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove"));
-    expect(writes()).toEqual([]); expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(writes()).toEqual([]);
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
   });
-  it("reactivates an unapproved match with a message only", async () => {
+  it("reactivates an unapproved match on confirm", async () => {
     db.push({ ...makeRow("Cresol", 5), aprovado_pelo_usuario: false });
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice.textContent).toBe("Cresol entrou nos seus concorrentes (6 de 10).");
-    expect(writes()[0]).toEqual({ operation: "update", filters: [["id", "c5"]], payload: { aprovado_pelo_usuario: true } });
-    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
-    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove");
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10)."));
+    expect(writes()[0]).toEqual({ operation: "update", filters: [["id", ["c5"]]], payload: { aprovado_pelo_usuario: true } });
     expect(writes()).toHaveLength(1);
+    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove");
   });
-  it("shows the limit notice if the fresh approved list fills the last spaces", async () => {
+  it("shows the limit notice on confirm if the fresh approved list fills the last spaces", async () => {
     const { chatgpt } = await setup(); db.push(...Array.from({ length: 5 }, (_, i) => makeRow(`Extra ${i}`, i + 5)));
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    expect(await within(chatgpt).findByTestId("dominance-notice")).toHaveTextContent(competitorAtLimitMessage("influencia"));
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent(competitorAtLimitMessage("influencia")));
     expect(writes()).toEqual([]);
+    expect(screen.getByTestId("dominance-confirm")).toBeInTheDocument();
   });
-  it.each(["insert", "delete"])("shows a destructive toast and clears notices on %s failure", async operation => {
-    const { chatgpt } = await setup();
+  it.each(["insert", "delete"])("shows a destructive toast, clears marks and hides the result on %s failure", async operation => {
+    const { chatgpt, invalidate } = await setup();
     failure = operation;
     fireEvent.click(actionFor(chatgpt, operation === "delete" ? "Sicoob" : "Cresol"));
-    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Não conseguimos atualizar seus concorrentes", description: "Tente de novo em instantes.", variant: "destructive" }));
-    expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Não conseguimos atualizar seus concorrentes", description: "Confira a lista e tente de novo.", variant: "destructive" }));
+    expect(screen.queryByTestId("dominance-confirm")).toBeNull();
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
+    expect(invalidate).toHaveBeenCalled();
   });
-  it("keeps all new copy exact and the component on semantic tokens without banned vocabulary", () => {
+  it("un-marks with the same round button and restores the original state without writing", async () => {
+    const { chatgpt } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(screen.getByTestId("dominance-confirm")).toBeInTheDocument();
+    expect(screen.getByTestId("dominance-competitors-help")).toBeInTheDocument();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
+    expect(screen.queryByTestId("dominance-confirm")).toBeNull();
+    expect(screen.queryByTestId("dominance-competitors-help")).toBeNull();
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+  it("shows the exact single-removal preview and result sentences", async () => {
+    db = ["Sicoob", "Unicred", "Banco do Brasil", "Santander"].map(makeRow);
+    const { } = await setup();
+    const google = screen.getByTestId("dominance-engine-google_ai");
+    fireEvent.click(actionFor(google, "Santander"));
+    expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("3 de 10");
+    expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Santander vai sair dos seus concorrentes (3 de 10).");
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Santander saiu dos seus concorrentes (3 de 10)."));
+  });
+  it("shows multi-line preview and result notices for two marks", async () => {
+    const { chatgpt } = await setup(); const google = screen.getByTestId("dominance-engine-google_ai");
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    fireEvent.click(actionFor(google, "Sicoob"));
+    const preview = screen.getByTestId("dominance-competitors-notice");
+    expect(preview.querySelectorAll("p")).toHaveLength(3);
+    expect(preview).toHaveTextContent("Cresol vai entrar nos seus concorrentes.");
+    expect(preview).toHaveTextContent("Sicoob vai sair dos seus concorrentes.");
+    expect(preview).toHaveTextContent("Depois de confirmar, você fica com 5 de 10.");
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Agora você tem 5 de 10."));
+    const result = screen.getByTestId("dominance-competitors-notice");
+    expect(result.querySelectorAll("p")).toHaveLength(3);
+    expect(result).toHaveTextContent("Cresol entrou nos seus concorrentes.");
+    expect(result).toHaveTextContent("Sicoob saiu dos seus concorrentes.");
+    expect(writes().map(call => call.operation)).toEqual(["delete", "insert"]);
+  });
+  it("shows não apareceu for a marked company missing from one engine", async () => {
+    db = [];
+    dominance.mockReturnValue({ data: { reading: { id: "r1", started_at: "2026-12-28T19:30:00Z" }, rows: [
+      { reading_id: "r1", question_id: "q1", repetition: 1, engine: "chatgpt", cited: true, brand_position: 1, companies: [{ name: "Solo" }] },
+      { reading_id: "r1", question_id: "q1", repetition: 1, engine: "google_ai", cited: true, brand_position: 1, companies: [] },
+    ] }, isLoading: false, isError: false });
+    const { chatgpt } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Solo"));
+    const row = competitorRow("Solo");
+    expect(competitorCell(row, "google_ai")).toHaveTextContent("Google IA: não apareceu");
+    expect(screen.getByTestId("dominance-no-competitors")).toBeInTheDocument();
+  });
+  it("prunes a stale mark when the competitors data changes", async () => {
+    const { chatgpt, client } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    db.push(makeRow("Cresol", 5));
+    await act(async () => { await client.invalidateQueries({ queryKey: ["competitors", "brand"] }); });
+    await waitFor(() => expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove"));
+    expect(screen.queryByTestId("dominance-confirm")).toBeNull();
+    expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+  it("adds and removes beforeunload with marks, including on unmount", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { chatgpt, unmount } = await setup();
+    try {
+      fireEvent.click(actionFor(chatgpt, "Cresol"));
+      await waitFor(() => expect(add).toHaveBeenCalledWith("beforeunload", expect.any(Function)));
+      const handler = add.mock.calls.find(call => call[0] === "beforeunload")?.[1] as EventListener;
+      fireEvent.click(actionFor(chatgpt, "Cresol"));
+      await waitFor(() => expect(remove).toHaveBeenCalledWith("beforeunload", handler));
+      fireEvent.click(actionFor(chatgpt, "Cresol"));
+      unmount();
+      expect(remove).toHaveBeenCalledWith("beforeunload", expect.any(Function));
+    } finally { add.mockRestore(); remove.mockRestore(); }
+  });
+  it("removes the beforeunload handler after a successful confirmation", async () => {
+    const add = vi.spyOn(window, "addEventListener");
+    const remove = vi.spyOn(window, "removeEventListener");
+    const { chatgpt } = await setup();
+    try {
+      fireEvent.click(actionFor(chatgpt, "Cresol"));
+      await waitFor(() => expect(add).toHaveBeenCalledWith("beforeunload", expect.any(Function)));
+      fireEvent.click(screen.getByTestId("dominance-confirm"));
+      await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+      expect(remove).toHaveBeenCalledWith("beforeunload", expect.any(Function));
+    } finally { add.mockRestore(); remove.mockRestore(); }
+  });
+  it("scrolls the new card when Revisar e confirmar is clicked", async () => {
+    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
+    const scroll = vi.fn();
+    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
+    try {
+      const { chatgpt } = await setup();
+      fireEvent.click(actionFor(chatgpt, "Cresol"));
+      fireEvent.click(within(chatgpt).getByRole("button", { name: "Revisar e confirmar" }));
+      expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
+    } finally {
+      if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
+      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
+    }
+  });
+  it("keeps the new card absent when there are no registered companies and no marks", async () => {
+    db = [];
+    await setup();
+    expect(screen.queryByTestId("dominance-competitors")).toBeNull();
+  });
+  it("keeps all new copy exact and the changed components on semantic tokens without banned vocabulary", () => {
     expect(copy.noticeAdded("Cresol", 6, 10)).toBe("Cresol entrou nos seus concorrentes (6 de 10).");
     expect(copy.noticeRemoved("Sicoob", 4, 10)).toBe("Sicoob saiu dos seus concorrentes (4 de 10).");
     expect(copy.noticeAdded("Cresol", 16, null)).toBe("Cresol entrou nos seus concorrentes.");
     expect(copy.noticeRemoved("Sicoob", 14, null)).toBe("Sicoob saiu dos seus concorrentes.");
-    expect(copy.legendAdd).toEqual({ before: "Clique em", after: "para adicionar a empresa aos seus concorrentes." });
+    expect(copy.legendAdd).toEqual({ before: "Clique em", after: "para adicionar a empresa aos seus concorrentes. Só vale depois de confirmar." });
     expect(copy.legendLimit(10)).toEqual({ start: "Seu plano já chegou ao limite de 10 concorrentes. Clique em", end: "para tirar um e abrir espaço." });
-    for (const path of ["src/components/dashboard/dominancia/DominanceSection.tsx", "src/components/dashboard/dominancia/dominance-copy.ts"]) {
+    expect(copy.actionErrorText).toBe("Confira a lista e tente de novo.");
+    for (const path of ["src/components/dashboard/dominancia/DominanceSection.tsx", "src/components/dashboard/dominancia/CompetitorsCard.tsx", "src/components/dashboard/dominancia/dominance-copy.ts"]) {
       const code = readFileSync(path, "utf8");
       expect(code).not.toContain("Desfazer");
-      expect(code).not.toMatch(/leitura|rodada|coleta|a bordo|\bvoo\b|\b(?:Sparkles?|Stars?|Wand\w*)\b/i);
+      expect(code).not.toMatch(/leitura|rodada|coleta|a bordo|\bvoo\b|citada pela IA|\b(?:Sparkles?|Stars?|Wand\w*)\b/i);
       expect(code).not.toMatch(/#[0-9a-f]{3,8}\b/i);
       expect(code).not.toMatch(/\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/);
-      expect(code).not.toContain("text-muted-foreground");
+      expect(code).not.toMatch(/text-muted-foreground|gradient|shadow/);
     }
   });
 });
