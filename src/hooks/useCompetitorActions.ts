@@ -50,15 +50,5 @@ export function useCompetitorActions(brandId: string | null | undefined) {
     return { kind: "removed", row };
   });
 
-  const undo = (result: CompetitorChange): Promise<void> => run(async () => {
-    const response = result.kind === "added"
-      ? await supabase.from("competitors").delete().eq("id", result.id)
-      : result.kind === "reactivated"
-        ? await supabase.from("competitors").update({ aprovado_pelo_usuario: false }).eq("id", result.id)
-        : await supabase.from("competitors").insert({ ...result.row, aprovado_pelo_usuario: true });
-    if (response.error) throw response.error;
-    await refresh();
-  });
-
-  return { add, remove, undo, pending };
+  return { add, remove, pending };
 }

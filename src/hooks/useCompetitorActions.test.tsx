@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
-import { useCompetitorActions, type CompetitorActionResult, type CompetitorChange } from "./useCompetitorActions";
+import { useCompetitorActions, type CompetitorActionResult } from "./useCompetitorActions";
 import type { Competitor } from "./useCompetitors";
 
 const { from } = vi.hoisted(() => ({ from: vi.fn() }));
@@ -84,15 +84,20 @@ describe("P211 useCompetitorActions", () => {
     expect(calls).toEqual([{ operation: "delete", filters: [["id", row.id]] }]);
     expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["competitors", "brand"] });
   });
-  it.each([
-    [{ kind: "added", id: "new" }, { operation: "delete", filters: [["id", "new"]] }],
-    [{ kind: "reactivated", id: "saved" }, { operation: "update", filters: [["id", "saved"]], payload: { aprovado_pelo_usuario: false } }],
-    [{ kind: "removed", row: competitor() }, { operation: "insert", filters: [], payload: competitor() }],
-  ] as [CompetitorChange, Call][])("undo restores the exact single-row change for %j", async (change, expected) => {
+  it("removes by id then adds the same company as a new row without reusing the old id", async () => {
+    const row = competitor();
+    rows = [row];
     const { result, invalidate } = mount();
-    await act(async () => { await result.current.undo(change); });
-    expect(calls).toEqual([expected]);
-    expect(invalidate).toHaveBeenCalledExactlyOnceWith({ queryKey: ["competitors", "brand"] });
+    await act(async () => { await result.current.remove(row); });
+    rows = [];
+    await act(async () => { expect(await result.current.add(row.nome, 10)).toEqual({ kind: "added", id: "new" }); });
+    expect(writes()).toEqual([
+      { operation: "delete", filters: [["id", "saved"]] },
+      { operation: "insert", filters: [], selected: "id", payload: { brand_id: "brand", nome: row.nome, sugerido_por_ia: false, aprovado_pelo_usuario: true } },
+    ]);
+    expect(invalidate).toHaveBeenCalledTimes(2);
+    expect(writes()[1].payload).not.toHaveProperty("id");
+    expect(writes()[1].payload).not.toHaveProperty("created_at");
   });
   it("keeps pending true until the invalidation has completed", async () => {
     const { result, invalidate } = mount();
@@ -105,13 +110,13 @@ describe("P211 useCompetitorActions", () => {
     await act(async () => { finish(); await operation; });
     expect(result.current.pending).toBe(false);
   });
-  it.each(["read", "insert", "update", "delete", "undo"])("rethrows %s errors without invalidation or a second write", async operation => {
-    failure = operation === "undo" ? "insert" : operation;
+  it.each(["read", "insert", "update", "delete"])("rethrows %s errors without invalidation or a second write", async operation => {
+    failure = operation;
     if (operation === "update") rows = [competitor("Cresol", false)];
     const { result, invalidate } = mount();
     await act(async () => {
       const promise = operation === "delete" ? result.current.remove(competitor())
-        : operation === "undo" ? result.current.undo({ kind: "removed", row: competitor() }) : result.current.add("Cresol", 10);
+        : result.current.add("Cresol", 10);
       await expect(promise).rejects.toBe(error);
     });
     expect(invalidate).not.toHaveBeenCalled();

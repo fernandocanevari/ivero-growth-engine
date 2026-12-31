@@ -132,38 +132,40 @@ describe("P211 competitor controls", () => {
     expand(chatgpt);
     expect(actionFor(chatgpt, "Bradesco")).toHaveAttribute("data-state", "remove");
   });
-  it("adds once, refreshes both cards and the registered line, then undoes the single insertion", async () => {
+  it("adds once, refreshes both cards and the registered line with a message only", async () => {
     const { chatgpt, invalidate } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10).");
-    expect(within(notice).getByRole("button", { name: "Desfazer" })).toBeInTheDocument();
+    expect(notice.textContent).toBe("Cresol entrou nos seus concorrentes (6 de 10).");
+    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
+    expect(notice.children).toHaveLength(1);
+    expect(notice.firstElementChild?.tagName).toBe("SPAN");
     expect(writes()).toEqual([{ operation: "insert", filters: [], payload: { brand_id: "brand", nome: "Cresol", sugerido_por_ia: false, aprovado_pelo_usuario: true } }]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["competitors", "brand"] });
     for (const card of [chatgpt, screen.getByTestId("dominance-engine-google_ai")]) {
       expect(actionFor(card, "Cresol")).toHaveAttribute("data-state", "remove");
       expect(within(card).getByTestId("dominance-registered")).toHaveTextContent("Cresol 3º");
     }
-    fireEvent.click(within(notice).getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull());
-    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
-    expect(writes()[1]).toEqual({ operation: "delete", filters: [["id", "new-1"]] });
-    expect(db.map(row => row.nome)).toEqual(COMPETITORS);
   });
-  it("removes an originally registered row by id and restores the same row and order with undo", async () => {
+  it("removes a registered row then adds it back with a new id and replaces the notice", async () => {
     const original = { ...db[0] };
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
     const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice).toHaveTextContent("Sicoob saiu dos seus concorrentes (4 de 10).");
+    expect(notice.textContent).toBe("Sicoob saiu dos seus concorrentes (4 de 10).");
+    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
     expect(writes()).toEqual([{ operation: "delete", filters: [["id", "c0"]] }]);
-    expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "add");
-    fireEvent.click(within(notice).getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "remove"));
-    expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
-    expect(writes()[1]).toEqual({ operation: "insert", filters: [], payload: original });
-    expect(db.find(row => row.id === original.id)).toEqual(original);
-    expect(db.map(row => row.id).sort()).toEqual(COMPETITORS.map((_, i) => `c${i}`));
+    await waitFor(() => expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "add"));
+    fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    await waitFor(() => expect(within(chatgpt).getByTestId("dominance-notice").textContent).toBe("Sicoob entrou nos seus concorrentes (5 de 10)."));
+    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
+    expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "remove");
+    expect(within(chatgpt).getByTestId("dominance-registered")).toHaveTextContent("Sicoob 1º");
+    expect(writes()[1]).toEqual({ operation: "insert", filters: [], payload: { brand_id: "brand", nome: "Sicoob", sugerido_por_ia: false, aprovado_pelo_usuario: true } });
+    expect(db).toHaveLength(5);
+    const added = db.find(row => row.nome === original.nome)!;
+    expect(added.id).not.toBe(original.id);
+    expect(added.created_at).not.toBe(original.created_at);
   });
   it("ignores a double click and keeps busy buttons in the DOM until refetch finishes", async () => {
     const { chatgpt } = await setup();
@@ -258,16 +260,16 @@ describe("P211 competitor controls", () => {
     await waitFor(() => expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove"));
     expect(writes()).toEqual([]); expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
   });
-  it("reactivates an unapproved match and undo restores unapproved status", async () => {
+  it("reactivates an unapproved match with a message only", async () => {
     db.push({ ...makeRow("Cresol", 5), aprovado_pelo_usuario: false });
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     const notice = await within(chatgpt).findByTestId("dominance-notice");
-    expect(notice).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10).");
+    expect(notice.textContent).toBe("Cresol entrou nos seus concorrentes (6 de 10).");
     expect(writes()[0]).toEqual({ operation: "update", filters: [["id", "c5"]], payload: { aprovado_pelo_usuario: true } });
-    fireEvent.click(within(notice).getByRole("button", { name: "Desfazer" }));
-    await waitFor(() => expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add"));
-    expect(writes()[1]).toEqual({ operation: "update", filters: [["id", "c5"]], payload: { aprovado_pelo_usuario: false } });
+    expect(screen.queryByRole("button", { name: /desfazer/i })).toBeNull();
+    expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove");
+    expect(writes()).toHaveLength(1);
   });
   it("shows the limit notice if the fresh approved list fills the last spaces", async () => {
     const { chatgpt } = await setup(); db.push(...Array.from({ length: 5 }, (_, i) => makeRow(`Extra ${i}`, i + 5)));
@@ -275,16 +277,10 @@ describe("P211 competitor controls", () => {
     expect(await within(chatgpt).findByTestId("dominance-notice")).toHaveTextContent(competitorAtLimitMessage("influencia"));
     expect(writes()).toEqual([]);
   });
-  it.each(["insert", "delete", "undo"])("shows a destructive toast and clears notices on %s failure", async operation => {
+  it.each(["insert", "delete"])("shows a destructive toast and clears notices on %s failure", async operation => {
     const { chatgpt } = await setup();
-    if (operation === "undo") {
-      fireEvent.click(actionFor(chatgpt, "Cresol"));
-      const notice = await within(chatgpt).findByTestId("dominance-notice"); failure = "delete";
-      fireEvent.click(within(notice).getByRole("button", { name: "Desfazer" }));
-    } else {
-      failure = operation;
-      fireEvent.click(actionFor(chatgpt, operation === "delete" ? "Sicoob" : "Cresol"));
-    }
+    failure = operation;
+    fireEvent.click(actionFor(chatgpt, operation === "delete" ? "Sicoob" : "Cresol"));
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Não conseguimos atualizar seus concorrentes", description: "Tente de novo em instantes.", variant: "destructive" }));
     expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
   });
@@ -297,6 +293,7 @@ describe("P211 competitor controls", () => {
     expect(copy.legendLimit(10)).toEqual({ start: "Seu plano já chegou ao limite de 10 concorrentes. Clique em", end: "para tirar um e abrir espaço." });
     for (const path of ["src/components/dashboard/dominancia/DominanceSection.tsx", "src/components/dashboard/dominancia/dominance-copy.ts"]) {
       const code = readFileSync(path, "utf8");
+      expect(code).not.toContain("Desfazer");
       expect(code).not.toMatch(/leitura|rodada|coleta|a bordo|\bvoo\b|\b(?:Sparkles?|Stars?|Wand\w*)\b/i);
       expect(code).not.toMatch(/#[0-9a-f]{3,8}\b/i);
       expect(code).not.toMatch(/\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/);

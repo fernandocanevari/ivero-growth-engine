@@ -53,7 +53,7 @@ function SummaryCard({ summary, brandName }: { summary: DominanceSummary; brandN
   </PanelCard>;
 }
 
-type CompetitorNotice = { kind: "added" | "removed" | "locked" | "exists"; name: string; message: string; undo?: () => Promise<void> };
+type CompetitorNotice = { kind: "added" | "removed" | "locked" | "exists"; name: string; message: string };
 function EngineCard({ engine, brandName, limit, limitPlano, count, competitors, actions }: { engine: DominanceEngine; brandName: string; limit: number | null; limitPlano: string | null; count: number; competitors: Competitor[]; actions: ReturnType<typeof useCompetitorActions> }) {
   const [open, setOpen] = useState(false);
   const [notice, setNotice] = useState<CompetitorNotice | null>(null);
@@ -74,23 +74,14 @@ function EngineCard({ engine, brandName, limit, limitPlano, count, competitors, 
       if (entry.registered) {
         const row = competitors.find(item => normalizeName(item.nome) === normalizeName(entry.name));
         if (!row) throw new Error("Missing competitor row");
-        const result = await actions.remove(row);
-        setNotice({ kind: "removed", name: entry.name, message: copy.noticeRemoved(entry.name, count - 1, limit), undo: () => actions.undo(result) });
+        await actions.remove(row);
+        setNotice({ kind: "removed", name: entry.name, message: copy.noticeRemoved(entry.name, count - 1, limit) });
       } else {
         const result = await actions.add(entry.name, limit);
         if (result.kind === "limit") setNotice({ kind: "locked", name: entry.name, message: competitorAtLimitMessage(limitPlano) });
-        else if (result.kind === "added" || result.kind === "reactivated") setNotice({ kind: "added", name: entry.name, message: copy.noticeAdded(entry.name, count + 1, limit), undo: () => actions.undo(result) });
+        else if (result.kind === "added" || result.kind === "reactivated") setNotice({ kind: "added", name: entry.name, message: copy.noticeAdded(entry.name, count + 1, limit) });
       }
     } catch {
-      setNotice(null);
-      toast({ title: copy.actionErrorTitle, description: copy.actionErrorText, variant: "destructive" });
-    } finally { busy.current = false; }
-  };
-  const onUndo = async () => {
-    if (actions.pending || busy.current || !notice?.undo) return;
-    busy.current = true;
-    try { await notice.undo(); setNotice(null); }
-    catch {
       setNotice(null);
       toast({ title: copy.actionErrorTitle, description: copy.actionErrorText, variant: "destructive" });
     } finally { busy.current = false; }
@@ -116,7 +107,6 @@ function EngineCard({ engine, brandName, limit, limitPlano, count, competitors, 
     </ul>
     {notice && <div data-testid="dominance-notice" role="status" className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
       <span>{notice.message}</span>
-      {notice.undo && <button type="button" aria-busy={actions.pending} onClick={() => void onUndo()} className="rounded font-medium underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{copy.undo}</button>}
     </div>}
     {hasUnregistered && <p data-testid="dominance-legend" className="mt-3 text-xs text-foreground/70">
       {locked ? <><Lock aria-hidden="true" className="inline h-3.5 w-3.5 align-text-bottom" /> {copy.legendLimit(limit!).start} <Check aria-hidden="true" className="inline h-3.5 w-3.5 align-text-bottom" /> {copy.legendLimit(limit!).end}</>

@@ -60,7 +60,6 @@ export const dominanceCopy = {
   lockTitle: "Limite de concorrentes do plano",
   noticeAdded: (name: string, count: number, limit: number | null) => `${name} entrou nos seus concorrentes${limit === null ? "" : ` (${count} de ${limit})`}.`,
   noticeRemoved: (name: string, count: number, limit: number | null) => `${name} saiu dos seus concorrentes${limit === null ? "" : ` (${count} de ${limit})`}.`,
-  undo: "Desfazer",
   legendAdd: { before: "Clique em", after: "para adicionar a empresa aos seus concorrentes." },
   legendLimit: (limit: number) => ({ start: `Seu plano já chegou ao limite de ${limit} concorrentes. Clique em`, end: "para tirar um e abrir espaço." }),
   actionErrorTitle: "Não conseguimos atualizar seus concorrentes",

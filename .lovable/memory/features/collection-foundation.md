@@ -49,3 +49,4 @@ P208 — Limite de concorrentes usa o plano confirmado; só no trial, sem plano 
 P209 — the engine-card sentence on Dominância is now short subtext inside PositionBanner (`sentence` prop), no numbers repeated from the ranking; the separate paragraph is gone.
 P210 — BNDES (and its full official name) joins NON_COMPETITOR_NAMES in the Dominância model; a client who registers it still sees it.
 P211 — Dominância engine cards: round + / check / padlock button per ranking row (add, remove with Desfazer, plan limit via competitorPlanFor + competitorLimitFor), useCompetitorActions hook (single-row writes, never useReplaceCompetitors), one-line legend.
+P212 — Dominância engine cards: the Desfazer button is gone from the add/remove notice (the + and check buttons are the toggle); the notice text stays.
