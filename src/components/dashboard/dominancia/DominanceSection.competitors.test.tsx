@@ -301,3 +301,92 @@ describe("P211 competitor controls", () => {
     }
   });
 });
+
+describe("P213 phone ranking structure (jsdom does not measure layout)", () => {
+  it("opts every engine row into the phone grid and sm flex, including expanded rows and Claude", async () => {
+    const rows = referenceRows();
+    dominance.mockReturnValue({ data: { reading: { id: "r1", status: "completed", started_at: "2026-12-28T19:30:00Z" }, rows: [...rows, ...rows.filter(row => row.engine === "chatgpt").map(row => ({ ...row, engine: "claude" }))] }, isLoading: false, isError: false });
+    await setup();
+    const cards = within(screen.getByTestId("dominance-grid")).getAllByTestId(/dominance-engine-/);
+    expect(cards).toHaveLength(3);
+    for (const card of cards) {
+      const check = () => within(card).getAllByTestId("dominance-row").forEach(row => {
+        expect(row).toHaveClass("grid", "grid-cols-[1.5rem_minmax(0,1fr)_3rem]", "items-center", "gap-x-3", "gap-y-1", "sm:flex", "sm:gap-3");
+        expect(row).not.toHaveClass("flex");
+        expect(row).toHaveClass("[&>[data-testid=dominance-row-action]]:col-start-3", "[&>[data-testid=dominance-row-action]]:row-start-1", "[&>[data-testid=dominance-row-action]]:justify-self-end");
+      });
+      check(); expand(card); check();
+    }
+    expect(writes()).toEqual([]);
+  });
+  it("keeps summary rows on their exact single-line classes without the opt-in", async () => {
+    await setup();
+    for (const row of within(screen.getByTestId("dominance-summary")).getAllByTestId("dominance-row")) {
+      const brand = row.querySelector('[data-testid="dominance-you"]') !== null;
+      expect(row.className).toBe(`flex items-center gap-3 rounded-lg border px-2 py-1.5 ${brand ? "border-primary/30 bg-primary/10" : "border-transparent"}`);
+      expect(row).not.toHaveClass("grid", "sm:flex");
+      expect(row.children[1].className).toBe("flex w-28 min-w-0 shrink-0 items-center gap-1.5 sm:w-40");
+      expect(row.children).toHaveLength(4);
+      expect(row.lastElementChild).toBe(row.children[3]);
+    }
+  });
+  it("keeps rank, name, bar, percentage and action in DOM order with the bar first aria-hidden", async () => {
+    await setup();
+    for (const card of within(screen.getByTestId("dominance-grid")).getAllByTestId(/dominance-engine-/)) {
+      for (const row of within(card).getAllByTestId("dominance-row")) {
+        expect(row.children).toHaveLength(5);
+        const [rank, name, bar, percentage, action] = Array.from(row.children);
+        expect(rank).toBe(within(row).getByTestId("dominance-rank"));
+        expect(name.querySelector(".truncate")).not.toBeNull();
+        expect(row.querySelector('[aria-hidden="true"]')).toBe(bar);
+        expect(bar).toHaveAttribute("aria-hidden", "true");
+        expect(percentage.textContent).toMatch(/^\d+%$/);
+        expect(percentage.nextElementSibling).toBe(action);
+        expect(action).toBe(within(row).getByTestId("dominance-row-action"));
+        expect(row.lastElementChild).toBe(action);
+      }
+    }
+  });
+  it("gives the phone name the flexible column without a bare fixed width and retains truncation", async () => {
+    await setup();
+    for (const row of within(screen.getByTestId("dominance-grid")).getAllByTestId("dominance-row")) {
+      const name = row.children[1];
+      expect(name).toHaveClass("min-w-0", "col-start-2", "row-start-1", "sm:w-40", "sm:col-auto", "sm:row-auto");
+      expect(name.querySelector(".truncate")).toHaveClass("truncate");
+      expect(name.className).not.toMatch(/(?:^|\s)w-(?:28|40)(?:\s|$)/);
+    }
+  });
+  it("preserves brand styling, the fill percentage and the last-child invisible 28px spacer", async () => {
+    await setup();
+    for (const card of within(screen.getByTestId("dominance-grid")).getAllByTestId(/dominance-engine-/)) {
+      const row = rowFor(card, "Sicredi");
+      expect(row).toHaveClass("rounded-lg", "border", "px-2", "py-1.5", "border-primary/30", "bg-primary/10");
+      expect(row.children[0]).toHaveClass("w-6", "text-primary");
+      expect(row.querySelector(".truncate")).toHaveClass("font-semibold");
+      expect(row.children[2]).toHaveClass("bg-primary/20", "col-start-2", "row-start-2");
+      expect((row.children[2].firstElementChild as HTMLElement).style.width).toBe(row.children[3].textContent);
+      expect(row.lastElementChild).toHaveAttribute("data-state", "brand");
+      expect(row.lastElementChild).toHaveAttribute("aria-hidden", "true");
+      expect(row.lastElementChild).toHaveClass("h-7", "w-7", "shrink-0", "rounded-full");
+    }
+  });
+  it("retains desktop widths and resets all grid positions without changing button geometry", async () => {
+    await setup();
+    for (const row of within(screen.getByTestId("dominance-grid")).getAllByTestId("dominance-row")) {
+      expect(row.children[0]).toHaveClass("w-6", "col-start-1", "row-start-1", "sm:col-auto", "sm:row-auto");
+      expect(row.children[1]).toHaveClass("sm:w-40", "shrink-0");
+      expect(row.children[2]).toHaveClass("flex-1", "min-w-0", "sm:col-auto", "sm:row-auto");
+      expect(row.children[3]).toHaveClass("w-12", "text-right", "col-start-3", "row-start-2", "sm:col-auto", "sm:row-auto");
+      expect(row).toHaveClass("sm:[&>[data-testid=dominance-row-action]]:col-auto", "sm:[&>[data-testid=dominance-row-action]]:row-auto", "sm:[&>[data-testid=dominance-row-action]]:justify-self-auto");
+      const action = row.lastElementChild!;
+      expect(action).toHaveClass("h-7", "w-7");
+      if (action.tagName === "BUTTON") expect(action).toHaveClass("before:-inset-2", "focus-visible:ring-2");
+    }
+  });
+  it("keeps the changed component on brand tokens with no gradient or shadow", () => {
+    const code = readFileSync("src/components/dashboard/dominancia/DominanceSection.tsx", "utf8");
+    expect(code).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(code).not.toMatch(/\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/);
+    expect(code).not.toMatch(/text-muted-foreground|gradient|shadow/);
+  });
+});

@@ -15,17 +15,17 @@ import { buildDominance, normalizeName, type DominanceEngine, type RankedDominan
 import { dominanceCopy as copy } from "./dominance-copy";
 import { PositionBanner } from "./PositionBanner";
 
-function Row({ entry, total, fillClass, fillColor, action }: { entry: RankedDominanceEntry; total: number; fillClass?: string; fillColor?: string; action?: ReactNode }) {
-  return <li data-testid="dominance-row" aria-label={copy.rowLabel(entry.name, entry.count, total, entry.rank)} className={`flex items-center gap-3 rounded-lg border px-2 py-1.5 ${entry.brand ? "border-primary/30 bg-primary/10" : "border-transparent"}`}>
-    <span data-testid="dominance-rank" className={`w-6 shrink-0 text-xs ${entry.brand ? "text-primary" : "text-foreground/70"}`}>{entry.rank}º</span>
-    <span className="flex w-28 min-w-0 shrink-0 items-center gap-1.5 sm:w-40">
+function Row({ entry, total, fillClass, fillColor, action, stacked = false }: { entry: RankedDominanceEntry; total: number; fillClass?: string; fillColor?: string; action?: ReactNode; stacked?: boolean }) {
+  return <li data-testid="dominance-row" aria-label={copy.rowLabel(entry.name, entry.count, total, entry.rank)} className={`${stacked ? "grid grid-cols-[1.5rem_minmax(0,1fr)_3rem] items-center gap-x-3 gap-y-1 sm:flex sm:gap-3 [&>[data-testid=dominance-row-action]]:col-start-3 [&>[data-testid=dominance-row-action]]:row-start-1 [&>[data-testid=dominance-row-action]]:justify-self-end sm:[&>[data-testid=dominance-row-action]]:col-auto sm:[&>[data-testid=dominance-row-action]]:row-auto sm:[&>[data-testid=dominance-row-action]]:justify-self-auto" : "flex items-center gap-3"} rounded-lg border px-2 py-1.5 ${entry.brand ? "border-primary/30 bg-primary/10" : "border-transparent"}`}>
+    <span data-testid="dominance-rank" className={`w-6 shrink-0 text-xs ${stacked ? "col-start-1 row-start-1 sm:col-auto sm:row-auto " : ""}${entry.brand ? "text-primary" : "text-foreground/70"}`}>{entry.rank}º</span>
+    <span className={stacked ? "flex min-w-0 shrink-0 items-center gap-1.5 col-start-2 row-start-1 sm:w-40 sm:col-auto sm:row-auto" : "flex w-28 min-w-0 shrink-0 items-center gap-1.5 sm:w-40"}>
       <span className={`truncate text-sm text-foreground${entry.brand ? " font-semibold" : ""}`}>{entry.name}</span>
       {entry.brand && <span data-testid="dominance-you" className="sr-only">{copy.you}</span>}
     </span>
-    <span aria-hidden="true" className={`h-2 min-w-0 flex-1 overflow-hidden rounded-full ${entry.brand ? "bg-primary/20" : "bg-muted"}`}>
+    <span aria-hidden="true" className={`h-2 min-w-0 flex-1 overflow-hidden rounded-full ${stacked ? "col-start-2 row-start-2 sm:col-auto sm:row-auto " : ""}${entry.brand ? "bg-primary/20" : "bg-muted"}`}>
       <span className={`block h-full rounded-full${fillClass ? ` ${fillClass}` : ""}`} style={{ width: `${Math.round(entry.pct ?? 0)}%`, ...(fillColor ? { backgroundColor: fillColor } : {}) }} />
     </span>
-    <span className="w-12 shrink-0 text-right text-sm font-medium text-foreground">{formatPercent(entry.pct)}</span>
+    <span className={`w-12 shrink-0 text-right text-sm font-medium text-foreground${stacked ? " col-start-3 row-start-2 sm:col-auto sm:row-auto" : ""}`}>{formatPercent(entry.pct)}</span>
     {action}
   </li>;
 }
@@ -103,7 +103,7 @@ function EngineCard({ engine, brandName, limit, limitPlano, count, competitors, 
   return <PanelCard icon={MessageSquare} title={engine.label} testId={`dominance-engine-${engine.id}`}>
     <PositionBanner position={engine.position} label={copy.chip(engine.position)} sentence={copy.sentence(engine.position, brandName, engine.brand.pct, engine.id)} />
     <ul className="space-y-2.5">
-      {rows.map(entry => <Row key={entry.key} entry={entry} total={engine.total} fillColor={entry.brand ? engine.color : undefined} fillClass={entry.brand ? undefined : "bg-foreground/30"} action={actionFor(entry)} />)}
+      {rows.map(entry => <Row key={entry.key} entry={entry} total={engine.total} fillColor={entry.brand ? engine.color : undefined} fillClass={entry.brand ? undefined : "bg-foreground/30"} action={actionFor(entry)} stacked />)}
     </ul>
     {notice && <div data-testid="dominance-notice" role="status" className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
       <span>{notice.message}</span>
