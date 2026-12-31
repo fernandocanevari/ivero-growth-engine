@@ -3,7 +3,6 @@ import { formatPercent } from "../monitoramento/results-model";
 import type { DominancePosition } from "./dominance-model";
 
 export const joinList = (items: string[]) => items.length <= 1 ? items[0] ?? "" : `${items.slice(0, -1).join(", ")} e ${items[items.length - 1]}`;
-const engineName: Record<string, string> = { chatgpt: "do ChatGPT", google_ai: "do Google IA", claude: "do Claude" };
 
 export const dominanceCopy = {
   title: "Dominância por Modelo",
@@ -31,16 +30,16 @@ export const dominanceCopy = {
       case "behind": return `${position.rank}º lugar`;
     }
   },
-  sentence: (position: DominancePosition, brand: string, pct: number | null, engine: string) => {
-    const leader = position.leader, other = leader ? formatPercent(leader.pct) : "", mine = formatPercent(pct);
-    if (position.kind === "absent") return `${brand} não apareceu nas respostas ${engineName[engine] ?? ""}.`.replace(" .", ".");
+  sentence: (position: DominancePosition, brand: string, pct: number | null, _engine: string) => {
+    const leader = position.leader, mine = formatPercent(pct);
+    if (position.kind === "absent") return "Não apareceu nas respostas desta IA.";
     if (!leader) return `${brand} aparece em ${mine} das respostas.`;
     switch (position.kind) {
-      case "tied": return `${brand} aparece em ${mine} das respostas, igual a ${leader.name}.`;
-      case "close-lead": return `${brand} aparece em ${mine} das respostas; ${leader.name}, em ${other}. Diferença pequena, vale acompanhar.`;
-      case "lead": return `${brand} aparece em ${mine} das respostas, à frente de ${leader.name} (${other}).`;
-      case "close-behind": return `${leader.name} aparece em ${other} das respostas e ${brand}, em ${mine}. Diferença pequena.`;
-      default: return `${leader.name} aparece mais: ${other} das respostas contra ${mine} de ${brand}.`;
+      case "tied": return "Uma resposta a mais muda o líder.";
+      case "close-lead": return "Diferença pequena, vale acompanhar.";
+      case "lead": return `Folga boa sobre ${leader.name}.`;
+      case "close-behind": return "Diferença pequena para o líder.";
+      default: return `${leader.name} aparece mais nesta IA.`;
     }
   },
   footer: (date: string, next: string | undefined, min: number, max: number) =>

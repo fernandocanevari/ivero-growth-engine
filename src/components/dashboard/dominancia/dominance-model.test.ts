@@ -120,12 +120,12 @@ describe("P204 dominance model", () => {
   });
   it("R5 sentences name the best placed company, alphabetically on ties", () => {
     const s = (brand: number, values: [string, number][]) => copy.sentence(positionOf(brand, values.map(([n, c]) => entry(n, c))), "Marca", brand * 10, "chatgpt");
-    expect(s(0, [["A", 2]])).toBe("Marca não apareceu nas respostas do ChatGPT.");
-    expect(s(4, [["Zeta", 4], ["Beta", 4]])).toBe("Marca aparece em 40% das respostas, igual a Beta.");
-    expect(s(5, [["A", 4]])).toBe("Marca aparece em 50% das respostas; A, em 40%. Diferença pequena, vale acompanhar.");
-    expect(s(7, [["A", 4]])).toBe("Marca aparece em 70% das respostas, à frente de A (40%).");
-    expect(s(3, [["A", 4]])).toBe("A aparece em 40% das respostas e Marca, em 30%. Diferença pequena.");
-    expect(s(1, [["A", 4]])).toBe("A aparece mais: 40% das respostas contra 10% de Marca.");
+    expect(s(0, [["A", 2]])).toBe("Não apareceu nas respostas desta IA.");
+    expect(s(4, [["Zeta", 4], ["Beta", 4]])).toBe("Uma resposta a mais muda o líder.");
+    expect(s(5, [["A", 4]])).toBe("Diferença pequena, vale acompanhar.");
+    expect(s(7, [["A", 4]])).toBe("Folga boa sobre A.");
+    expect(s(3, [["A", 4]])).toBe("Diferença pequena para o líder.");
+    expect(s(1, [["A", 4]])).toBe("A aparece mais nesta IA.");
   });
   it("reproduces the reference verification numbers", () => {
     const result = buildDominance(referenceRows(), COMPETITORS, "Sicredi");
@@ -195,5 +195,25 @@ describe("P206 ranking rules", () => {
       ["Sicoob 1º (47%)", "Banco do Brasil 3º (20%)", "Itaú 3º (20%)", "Unicred 6º (13%)", "Bradesco 8º (0%)"],
       ["Sicoob 2º (60%)", "Itaú 3º (33%)", "Banco do Brasil 5º (27%)", "Bradesco 9º (13%)", "Unicred 12º (7%)"],
     ]);
+  });
+});
+
+describe("P209 short sentences", () => {
+  it.each([
+    [0, "absent", "Não apareceu nas respostas desta IA."],
+    [4, "tied", "Uma resposta a mais muda o líder."],
+    [5, "close-lead", "Diferença pequena, vale acompanhar."],
+    [7, "lead", "Folga boa sobre A."],
+    [3, "close-behind", "Diferença pequena para o líder."],
+    [1, "behind", "A aparece mais nesta IA."],
+  ])("%s produces %s without repeating percentages", (count, kind, text) => {
+    const position = positionOf(Number(count), [entry("A", 4)]);
+    expect(position.kind).toBe(kind);
+    const sentence = copy.sentence(position, "Marca", Number(count) * 10, "google_ai");
+    expect(sentence).toBe(text);
+    expect(sentence).not.toContain("%");
+  });
+  it("keeps the no-leader fallback unchanged", () => {
+    expect(copy.sentence(positionOf(3, []), "Marca", 30, "chatgpt")).toBe("Marca aparece em 30% das respostas.");
   });
 });

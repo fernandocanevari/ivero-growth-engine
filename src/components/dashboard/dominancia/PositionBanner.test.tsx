@@ -103,13 +103,55 @@ describe("P205 PositionBanner", () => {
       const card = screen.getByTestId(`dominance-engine-${id}`);
       const chip = within(card).getByTestId("dominance-chip");
       expect(within(card).getAllByTestId("dominance-chip")).toHaveLength(1);
-      expect(chip.textContent).toBe(label);
+      expect(within(chip).getByText(label, { exact: true })).toBeInTheDocument();
       expect(chip).toHaveAttribute("data-kind", kind);
       expect(card.children[0].querySelector('[data-testid="dominance-chip"]')).toBeNull();
       expect(card.children[0]).not.toHaveTextContent(label);
       expect(card.children[2]).toBe(chip);
-      expect(chip.nextElementSibling!.tagName).toBe("P");
-      expect(chip.nextElementSibling).toHaveClass("mb-4", "text-sm", "text-foreground/70");
+      expect(chip.nextElementSibling!.tagName).toBe("UL");
+      expect(chip.nextElementSibling).toHaveClass("space-y-2.5");
+    }
+  });
+});
+
+describe("P209 banner subtext", () => {
+  it.each(fixtures)("$kind keeps its tone and puts neutral subtext inside the banner", ({ kind, label, tone, icon }) => {
+    const position: DominancePosition = { kind, rank: 1, leader: null, tiedCount: 0 };
+    const sentence = "Texto curto da situação.";
+    render(<PositionBanner position={position} label={label} sentence={sentence} />);
+    const chip = screen.getByTestId("dominance-chip");
+    expect(screen.getAllByTestId("dominance-chip")).toHaveLength(1);
+    expect(chip).toHaveAttribute("data-kind", kind);
+    expect(within(chip).getByText(label, { exact: true })).toBeInTheDocument();
+    const subtext = within(chip).getByText(sentence, { exact: true });
+    expect(subtext).toBe(within(chip).getByTestId("dominance-sentence"));
+    expect(subtext).toHaveClass("block", "text-xs", "font-normal", "text-foreground/70");
+    expect(chip).toHaveClass("items-start", "mb-4", ...tone);
+    expect(chip).not.toHaveClass("items-center");
+    expect(chip.querySelectorAll("svg")).toHaveLength(1);
+    expect(chip.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(chip.querySelector("svg")).toHaveClass(`lucide-${icon}`, "mt-0.5");
+    expect(chip).not.toHaveAttribute("role");
+    expect(chip).not.toHaveAttribute("aria-live");
+    expect(chip.outerHTML).not.toMatch(/#[0-9a-f]{3,8}\b/i);
+    expect(chip.outerHTML).not.toMatch(/\b(?:slate|gray|zinc|neutral|stone|red|orange|amber|yellow|lime|green|emerald|teal|cyan|sky|blue|indigo|violet|purple|fuchsia|pink|rose)-\d{2,3}\b/);
+    expect(chip.outerHTML).not.toMatch(/text-muted-foreground|gradient|shadow/);
+  });
+  it("keeps the Sicredi label and sentence in the same banner directly before each ranking", () => {
+    dominance.mockReturnValue({ data: { reading: { id: "r1", status: "completed", started_at: "2026-12-28T19:30:00Z", finished_at: null }, rows: referenceRows() }, isLoading: false, isError: false });
+    questions.mockReturnValue({ status: { data: { plan_allowed: true }, isLoading: false, isError: false } });
+    competitors.mockReturnValue({ data: COMPETITORS.map(nome => ({ nome })), isLoading: false, isError: false });
+    render(<MemoryRouter><DominanceSection brandId="brand" brandName="Sicredi" /></MemoryRouter>);
+    for (const [id, label, sentence] of [
+      ["chatgpt", "1º empatado com Sicoob", "Uma resposta a mais muda o líder."],
+      ["google_ai", "1º, por pouco", "Diferença pequena, vale acompanhar."],
+    ]) {
+      const card = screen.getByTestId(`dominance-engine-${id}`);
+      const chip = within(card).getByTestId("dominance-chip");
+      expect(within(chip).getByText(label, { exact: true })).toBeInTheDocument();
+      expect(within(chip).getByText(sentence, { exact: true })).toBe(within(chip).getByTestId("dominance-sentence"));
+      expect(chip.nextElementSibling).toBe(within(card).getByRole("list"));
+      expect(chip.nextElementSibling!.tagName).toBe("UL");
     }
   });
 });

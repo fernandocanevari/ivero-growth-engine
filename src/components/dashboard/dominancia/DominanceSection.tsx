@@ -53,8 +53,7 @@ function EngineCard({ engine, brandName }: { engine: DominanceEngine; brandName:
   const rows = open ? engine.ranking : engine.visible;
   const registered = engine.ranking.filter(entry => entry.registered);
   return <PanelCard icon={MessageSquare} title={engine.label} testId={`dominance-engine-${engine.id}`}>
-    <PositionBanner position={engine.position} label={copy.chip(engine.position)} />
-    <p className="mb-4 text-sm text-foreground/70">{copy.sentence(engine.position, brandName, engine.brand.pct, engine.id)}</p>
+    <PositionBanner position={engine.position} label={copy.chip(engine.position)} sentence={copy.sentence(engine.position, brandName, engine.brand.pct, engine.id)} />
     <ul className="space-y-2.5">
       {rows.map(entry => <Row key={entry.key} entry={entry} total={engine.total} fillColor={entry.brand ? engine.color : undefined} fillClass={entry.brand ? undefined : "bg-foreground/30"} />)}
     </ul>

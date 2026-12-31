@@ -104,9 +104,9 @@ describe("P204 DominanceSection", () => {
     expect(cards.map(card => card.dataset.testid)).toEqual(["dominance-engine-chatgpt", "dominance-engine-google_ai"]);
     const [chatgpt, google] = cards;
     expect(within(chatgpt).getByTestId("dominance-chip")).toHaveTextContent("1º empatado com Sicoob");
-    expect(chatgpt).toHaveTextContent("Sicredi aparece em 47% das respostas, igual a Sicoob.");
+    expect(chatgpt).toHaveTextContent("Uma resposta a mais muda o líder.");
     expect(within(google).getByTestId("dominance-chip")).toHaveTextContent("1º, por pouco");
-    expect(google).toHaveTextContent("Sicredi aparece em 73% das respostas; Sicoob, em 60%. Diferença pequena, vale acompanhar.");
+    expect(google).toHaveTextContent("Diferença pequena, vale acompanhar.");
     expect(rowNames(chatgpt)).toEqual(["Sicredi", "Sicoob", "Banco do Brasil", "Cresol", "Itaú", "Unicred"]);
     fireEvent.click(within(chatgpt).getByRole("button", { name: "Mostrar o restante do ranking (2)" }));
     expect(rowNames(chatgpt)).toEqual(["Sicredi", "Sicoob", "Banco do Brasil", "Cresol", "Itaú", "Unicred", "Santander", "Bradesco"]);
