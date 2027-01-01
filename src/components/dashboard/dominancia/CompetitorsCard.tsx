@@ -31,7 +31,7 @@ function EngineCell({ engine, entry }: { engine: DominanceEngine; entry: RankedD
 
 function CompetitorRow({ entry, mark, model, renderAction }: { entry: RankedDominanceEntry; mark?: MarkedCompetitor; model: Dominance; renderAction: Props["renderAction"] }) {
   const status = mark?.intent === "remove" ? "remove" : mark?.intent === "add" ? "add" : "kept";
-  const tagClass = status === "remove" ? "bg-muted text-foreground" : status === "add" ? "bg-success/10 text-success" : "text-foreground/70";
+  const tagClass = status === "remove" ? "border border-destructive/50 text-destructive" : status === "add" ? "border border-success/50 text-success" : "border border-transparent text-foreground/70";
   return <li data-testid="dominance-competitor-row" className="grid grid-cols-[1.75rem_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-2 rounded-lg border border-transparent px-2 py-1.5 sm:flex sm:gap-3 [&>[data-testid=dominance-row-action]]:col-start-1 [&>[data-testid=dominance-row-action]]:row-start-1 sm:[&>[data-testid=dominance-row-action]]:col-auto sm:[&>[data-testid=dominance-row-action]]:row-auto">
     {renderAction(entry)}
     <span className="col-start-2 row-start-1 min-w-0 sm:col-auto sm:row-auto sm:w-40">

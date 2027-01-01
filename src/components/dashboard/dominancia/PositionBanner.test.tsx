@@ -53,12 +53,12 @@ function referenceRows(): DominanceRow[] {
 
 afterEach(() => { cleanup(); vi.resetAllMocks(); });
 const fixtures: { kind: PositionKind; label: string; tone: string[]; icon: string }[] = [
-  { kind: "lead", label: "1º lugar", tone: ["bg-success/10", "text-success"], icon: "trophy" },
-  { kind: "tied", label: "1º empatado com Sicoob", tone: ["bg-primary/10", "text-primary"], icon: "equal" },
-  { kind: "close-lead", label: "1º, por pouco", tone: ["bg-primary/10", "text-primary"], icon: "scale" },
-  { kind: "close-behind", label: "2º, perto do líder", tone: ["bg-accent/10", "text-accent"], icon: "scale" },
-  { kind: "behind", label: "2º lugar", tone: ["bg-muted", "text-foreground/70"], icon: "trending-down" },
-  { kind: "absent", label: "fora do ranking", tone: ["bg-muted", "text-foreground/70"], icon: "circle-off" },
+  { kind: "lead", label: "1º lugar", tone: ["text-success"], icon: "trophy" },
+  { kind: "tied", label: "1º empatado com Sicoob", tone: ["text-primary"], icon: "equal" },
+  { kind: "close-lead", label: "1º, por pouco", tone: ["text-primary"], icon: "scale" },
+  { kind: "close-behind", label: "2º, perto do líder", tone: ["text-accent"], icon: "scale" },
+  { kind: "behind", label: "2º lugar", tone: ["text-foreground/70"], icon: "trending-down" },
+  { kind: "absent", label: "fora do ranking", tone: ["text-foreground/70"], icon: "circle-off" },
 ];
 function banner(kind: PositionKind, label: string) {
   const position: DominancePosition = { kind, rank: 1, leader: null, tiedCount: 0 };
@@ -76,7 +76,8 @@ describe("P205 PositionBanner", () => {
     });
     it("uses the approved semantic tone and wrapping structure", () => {
       const element = banner(kind, label);
-      expect(element).toHaveClass(...tone, "mb-4", "flex", "items-center", "gap-2", "rounded-lg", "px-3", "py-2.5", "text-sm", "font-medium");
+      expect(element).toHaveClass(...tone, "mb-4", "flex", "items-center", "gap-2", "rounded-lg", "border", "border-border", "px-3", "py-2.5", "text-sm", "font-medium");
+      expect(element.className).not.toMatch(/(?:^|\s)bg-/);
       expect(element).not.toHaveClass("inline-flex", "truncate", "whitespace-nowrap");
       expect(element.querySelector("span")!.className).toBe("");
       expect(element.className).not.toMatch(/(?:^|\s)(?:h-|max-h-|w-)/);
@@ -128,7 +129,8 @@ describe("P209 banner subtext", () => {
     const subtext = within(chip).getByText(sentence, { exact: true });
     expect(subtext).toBe(within(chip).getByTestId("dominance-sentence"));
     expect(subtext).toHaveClass("block", "text-xs", "font-normal", "text-foreground/70");
-    expect(chip).toHaveClass("items-start", "mb-4", ...tone);
+    expect(chip).toHaveClass("items-start", "mb-4", "border", "border-border", ...tone);
+    expect(chip.className).not.toMatch(/(?:^|\s)bg-/);
     expect(chip).not.toHaveClass("items-center");
     expect(chip.querySelectorAll("svg")).toHaveLength(1);
     expect(chip.querySelector("svg")).toHaveAttribute("aria-hidden", "true");

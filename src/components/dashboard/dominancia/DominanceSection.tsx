@@ -75,11 +75,11 @@ function markIsValid(model: Dominance, key: string, mark: CompetitorMark) {
   return !!entry && !entry.brand && (mark.intent === "add" ? !entry.registered : entry.registered);
 }
 
-function EngineCard({ engine, brandName, limit, effectiveCount, notice, renderAction }: { engine: DominanceEngine; brandName: string; limit: number | null; effectiveCount: number; notice: string | null; renderAction: (entry: RankedDominanceEntry) => ReactNode }) {
+function EngineCard({ engine, brandName, limit, effectiveCount, notice, renderAction, isEffectivelyRegistered }: { engine: DominanceEngine; brandName: string; limit: number | null; effectiveCount: number; notice: string | null; renderAction: (entry: RankedDominanceEntry) => ReactNode; isEffectivelyRegistered: (entry: RankedDominanceEntry) => boolean }) {
   const [open, setOpen] = useState(false);
   const rows = open ? engine.ranking : engine.visible;
   const locked = limit !== null && effectiveCount >= limit;
-  const hasUnregistered = rows.some(entry => !entry.brand && !entry.registered);
+  const hasUnregistered = rows.some(entry => !entry.brand && (!entry.registered || !isEffectivelyRegistered(entry)));
   return <PanelCard icon={MessageSquare} title={engine.label} testId={`dominance-engine-${engine.id}`}>
     <PositionBanner position={engine.position} label={copy.chip(engine.position)} sentence={copy.sentence(engine.position, brandName, engine.brand.pct, engine.id)} />
     <ul className="space-y-2.5">
@@ -146,7 +146,7 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
     setCardNotice(null);
     setEngineNotice(null);
     const mark = validMarkMap.get(entry.key);
-    const effectiveRegistered = mark ? mark.intent === "add" : entry.registered;
+    const effectiveRegistered = isEffectivelyRegistered(entry);
     const locked = !mark && !effectiveRegistered && limit !== null && effectiveCount >= limit;
     if (locked) {
       const message = competitorAtLimitMessage(limitPlano);
@@ -163,10 +163,11 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
       return next;
     });
   };
+  const isEffectivelyRegistered = (entry: RankedDominanceEntry) => { const mark = validMarkMap.get(entry.key); return mark ? mark.intent === "add" : entry.registered; };
   const actionFor = (entry: RankedDominanceEntry, engineId?: string) => {
     if (entry.brand) return <CompetitorActionButton state="brand" name={entry.name} pending={actions.pending} />;
     const mark = validMarkMap.get(entry.key);
-    const effectiveRegistered = mark ? mark.intent === "add" : entry.registered;
+    const effectiveRegistered = isEffectivelyRegistered(entry);
     const locked = !mark && !effectiveRegistered && limit !== null && effectiveCount >= limit;
     const state: CompetitorActionState = mark ? (effectiveRegistered ? "remove" : "add") : effectiveRegistered ? "remove" : locked ? "locked" : "add";
     return <CompetitorActionButton state={state} name={entry.name} pending={actions.pending} onClick={() => handleAction(entry, engineId)} />;
@@ -208,7 +209,7 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
     </PanelCard>}
     {model.pending > 0 && <p className="text-xs text-foreground/70">{copy.pending(model.pending)}</p>}
     <div data-testid="dominance-grid" className={grid}>
-      {model.engines.map(engine => <EngineCard key={engine.id} engine={engine} brandName={brandName} limit={limit} effectiveCount={effectiveCount} notice={engineNotice?.engineId === engine.id ? engineNotice.message : null} renderAction={entry => actionFor(entry, engine.id)} />)}
+      {model.engines.map(engine => <EngineCard key={engine.id} engine={engine} brandName={brandName} limit={limit} effectiveCount={effectiveCount} notice={engineNotice?.engineId === engine.id ? engineNotice.message : null} renderAction={entry => actionFor(entry, engine.id)} isEffectivelyRegistered={isEffectivelyRegistered} />)}
     </div>
     {showCompetitorsCard && <CompetitorsCard model={model} marks={validMarks} effectiveCount={effectiveCount} limit={limit} pending={actions.pending} notice={cardNotice} renderAction={entry => actionFor(entry)} onConfirm={() => void confirmChanges()} />}
     {totals.length > 0 && <p data-testid="dominance-footer" className="text-xs text-foreground/70">{copy.footer(dominance.data.reading.started_at, next, Math.min(...totals), Math.max(...totals))}</p>}

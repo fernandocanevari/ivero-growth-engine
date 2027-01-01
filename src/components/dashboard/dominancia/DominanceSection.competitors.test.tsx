@@ -264,6 +264,33 @@ describe("P211 competitor controls", () => {
     const { chatgpt } = await setup();
     expect(within(chatgpt).queryByTestId("dominance-legend")).toBeNull();
   });
+  it("shows the legend as soon as a visible company turns into a plus and hides it again when the mark is undone", async () => {
+    db = [makeRow("Sicoob", 0)];
+    dominance.mockReturnValue({ data: { reading: { id: "r1", started_at: "2026-12-28T19:30:00Z" }, rows: [{ reading_id: "r1", question_id: "q", repetition: 1, engine: "chatgpt", cited: true, brand_position: 1, companies: [{ name: "Sicoob" }] }] }, isLoading: false, isError: false });
+    const { chatgpt } = await setup();
+    expect(within(chatgpt).queryByTestId("dominance-legend")).toBeNull();
+    fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "add");
+    expect(within(chatgpt).getByTestId("dominance-legend")).toHaveTextContent("Clique em para adicionar a empresa aos seus concorrentes. Só vale depois de confirmar.");
+    expect(writes()).toEqual([]);
+    fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "remove");
+    expect(within(chatgpt).queryByTestId("dominance-legend")).toBeNull();
+    expect(writes()).toEqual([]);
+  });
+  it("outlines the status tags with brand tokens and no fill", async () => {
+    const { chatgpt } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    const tag = (name: string) => within(competitorRow(name)).getByTestId("dominance-competitor-tag");
+    expect(tag("Cresol")).toHaveTextContent("vai entrar");
+    expect(tag("Cresol")).toHaveClass("border", "border-success/50", "text-success");
+    expect(tag("Sicoob")).toHaveTextContent("vai sair");
+    expect(tag("Sicoob")).toHaveClass("border", "border-destructive/50", "text-destructive");
+    expect(tag("Unicred")).toHaveTextContent("mantido");
+    expect(tag("Unicred")).toHaveClass("border", "border-transparent", "text-foreground/70");
+    for (const name of ["Cresol", "Sicoob", "Unicred"]) expect(tag(name).className).not.toMatch(/(?:^|\s)bg-/);
+  });
   it("shares marks between both engine cards and the new card while keeping padlock notices local", async () => {
     const { chatgpt } = await setup(); const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
