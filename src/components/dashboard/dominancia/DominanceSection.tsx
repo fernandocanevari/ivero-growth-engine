@@ -75,7 +75,7 @@ function markIsValid(model: Dominance, key: string, mark: CompetitorMark) {
   return !!entry && !entry.brand && (mark.intent === "add" ? !entry.registered : entry.registered);
 }
 
-function EngineCard({ engine, brandName, limit, effectiveCount, markCount, notice, renderAction, onReview }: { engine: DominanceEngine; brandName: string; limit: number | null; effectiveCount: number; markCount: number; notice: string | null; renderAction: (entry: RankedDominanceEntry) => ReactNode; onReview: () => void }) {
+function EngineCard({ engine, brandName, limit, effectiveCount, notice, renderAction }: { engine: DominanceEngine; brandName: string; limit: number | null; effectiveCount: number; notice: string | null; renderAction: (entry: RankedDominanceEntry) => ReactNode }) {
   const [open, setOpen] = useState(false);
   const rows = open ? engine.ranking : engine.visible;
   const locked = limit !== null && effectiveCount >= limit;
@@ -88,9 +88,6 @@ function EngineCard({ engine, brandName, limit, effectiveCount, markCount, notic
     {notice && <div data-testid="dominance-notice" role="status" className="mt-3 flex items-center justify-between gap-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
       <span>{notice}</span>
     </div>}
-    {markCount > 0 && <p data-testid="dominance-pending-hint" className="mt-3 text-xs text-foreground/70">
-      {copy.competitorsPendingHint(markCount)} <button type="button" onClick={onReview} className="font-medium text-primary underline underline-offset-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">{copy.competitorsReview}</button>
-    </p>}
     {hasUnregistered && <p data-testid="dominance-legend" className="mt-3 text-xs text-foreground/70">
       {locked ? <><Lock aria-hidden="true" className="inline h-3.5 w-3.5 align-text-bottom" /> {copy.legendLimit(limit!).start} <Check aria-hidden="true" className="inline h-3.5 w-3.5 align-text-bottom" /> {copy.legendLimit(limit!).end}</>
         : <>{copy.legendAdd.before} <Plus aria-hidden="true" className="inline h-3.5 w-3.5 align-text-bottom" /> {copy.legendAdd.after}</>}
@@ -144,10 +141,6 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
     <Link to="/dashboard/monitoramento" className={`${buttonVariants({ variant: "secondary", size: "sm" })} mt-4`}>{copy.monitor}</Link>
   </PanelCard>;
 
-  const reviewCard = () => {
-    setEngineNotice(null);
-    document.querySelector<HTMLElement>('[data-testid="dominance-competitors"]')?.scrollIntoView?.({ behavior: "smooth", block: "start" });
-  };
   const handleAction = (entry: RankedDominanceEntry, engineId?: string) => {
     if (actions.pending || savingRef.current) return;
     setCardNotice(null);
@@ -214,7 +207,7 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
     </PanelCard>}
     {model.pending > 0 && <p className="text-xs text-foreground/70">{copy.pending(model.pending)}</p>}
     <div data-testid="dominance-grid" className={grid}>
-      {model.engines.map(engine => <EngineCard key={engine.id} engine={engine} brandName={brandName} limit={limit} effectiveCount={effectiveCount} markCount={validMarks.length} notice={engineNotice?.engineId === engine.id ? engineNotice.message : null} renderAction={entry => actionFor(entry, engine.id)} onReview={reviewCard} />)}
+      {model.engines.map(engine => <EngineCard key={engine.id} engine={engine} brandName={brandName} limit={limit} effectiveCount={effectiveCount} notice={engineNotice?.engineId === engine.id ? engineNotice.message : null} renderAction={entry => actionFor(entry, engine.id)} />)}
     </div>
     {showCompetitorsCard && <CompetitorsCard model={model} marks={validMarks} effectiveCount={effectiveCount} limit={limit} pending={actions.pending} notice={cardNotice} renderAction={entry => actionFor(entry)} onConfirm={() => void confirmChanges()} />}
     {totals.length > 0 && <p data-testid="dominance-footer" className="text-xs text-foreground/70">{copy.footer(dominance.data.reading.started_at, next, Math.min(...totals), Math.max(...totals))}</p>}

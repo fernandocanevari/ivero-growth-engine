@@ -50,16 +50,13 @@ export function CompetitorsCard({ model, marks, effectiveCount, limit, pending, 
   const rows = [...registered, ...additions];
   if (rows.length === 0) return null;
   const markByKey = new Map(marks.map(mark => [mark.key, mark]));
-  const previewLines = marks.length === 1
-    ? [marks[0].intent === "add" ? copy.competitorsPreviewAdded(marks[0].name, effectiveCount, limit) : copy.competitorsPreviewRemoved(marks[0].name, effectiveCount, limit)]
-    : [...marks.map(mark => mark.intent === "add" ? copy.competitorsPreviewAddedLine(mark.name) : copy.competitorsPreviewRemovedLine(mark.name)), copy.competitorsPreviewCount(effectiveCount, limit)];
   let resultLines: string[] = [];
   if (notice?.kind === "result") {
     const total = notice.added.length + notice.removed.length;
     if (total === 1) resultLines = [notice.added.length === 1 ? copy.noticeAdded(notice.added[0], notice.finalCount, limit) : copy.noticeRemoved(notice.removed[0], notice.finalCount, limit)];
     else if (total > 1) resultLines = [...notice.added.map(copy.competitorsResultAddedLine), ...notice.removed.map(copy.competitorsResultRemovedLine), copy.competitorsResultCount(notice.finalCount, limit)];
   }
-  const lines = notice?.kind === "limit" ? [notice.message] : marks.length > 0 ? previewLines : resultLines;
+  const lines = notice?.kind === "limit" ? [notice.message] : resultLines;
   return <PanelCard icon={Users} title={copy.competitorsTitle} testId="dominance-competitors">
     <p data-testid="dominance-competitors-count" className="mb-3 text-sm text-foreground">{copy.competitorsCount(effectiveCount, limit)}</p>
     <ul className="space-y-2.5">
@@ -68,7 +65,6 @@ export function CompetitorsCard({ model, marks, effectiveCount, limit, pending, 
     {lines.length > 0 && <div data-testid="dominance-competitors-notice" role="status" className="mt-3 rounded-lg bg-muted px-3 py-2 text-xs text-foreground">
       {lines.map((line, index) => <p key={`${index}-${line}`}>{line}</p>)}
     </div>}
-    {marks.length > 0 && <p data-testid="dominance-competitors-help" className="mt-3 text-xs text-foreground/70">{copy.competitorsHelp}</p>}
     {marks.length > 0 && <button type="button" data-testid="dominance-confirm" aria-busy={pending} onClick={onConfirm} className={`${buttonVariants({ variant: "default" })} mt-3`}>
       {pending ? copy.competitorsSaving : copy.competitorsConfirm(marks.length)}
     </button>}

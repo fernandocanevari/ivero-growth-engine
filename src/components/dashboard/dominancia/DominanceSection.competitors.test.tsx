@@ -147,7 +147,7 @@ describe("P211 competitor controls", () => {
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     expect(writes()).toEqual([]);
     expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("6 de 10");
-    expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol vai entrar nos seus concorrentes (6 de 10).");
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(screen.getByTestId("dominance-confirm")).toHaveTextContent("Confirmar mudança");
     expect(actionFor(google, "Cresol")).toHaveAttribute("data-state", "remove");
     expect(competitorRow("Cresol")).toHaveTextContent("vai entrar");
@@ -205,7 +205,8 @@ describe("P211 competitor controls", () => {
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
     expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
-    expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Sicoob vai sair dos seus concorrentes (9 de 10).");
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("9 de 10");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     expect(actionFor(google, "Santander")).toHaveAttribute("data-state", "locked");
     fireEvent.click(actionFor(google, "Santander"));
@@ -213,11 +214,9 @@ describe("P211 competitor controls", () => {
     expect(within(chatgpt).queryByTestId("dominance-notice")).toBeNull();
     const list = within(google).getByRole("list");
     const notice = within(google).getByTestId("dominance-notice");
-    const hint = within(google).getByTestId("dominance-pending-hint");
     const legend = within(google).getByTestId("dominance-legend");
     expect(list.nextElementSibling).toBe(notice);
-    expect(notice.nextElementSibling).toBe(hint);
-    expect(hint.nextElementSibling).toBe(legend);
+    expect(notice.nextElementSibling).toBe(legend);
     expect(legend.nextElementSibling).toBe(within(google).getByRole("button", { name: /Mostrar o restante do ranking/ }));
     expect(writes()).toEqual([]);
   });
@@ -235,7 +234,7 @@ describe("P211 competitor controls", () => {
     await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes."));
     expect(screen.getByTestId("dominance-competitors-notice").textContent).not.toMatch(/de \d|\(/);
   });
-  it("keeps the normal legend and orders pending hint, legend and show-all without a registered line", async () => {
+  it("keeps the normal legend and orders legend and show-all without a registered line", async () => {
     const { chatgpt } = await setup();
     for (const card of [chatgpt, screen.getByTestId("dominance-engine-google_ai")]) {
       const legend = within(card).getByTestId("dominance-legend");
@@ -245,11 +244,9 @@ describe("P211 competitor controls", () => {
       expect(within(card).getByRole("list").nextElementSibling).toBe(legend);
     }
     fireEvent.click(actionFor(chatgpt, "Cresol"));
-    const hint = within(chatgpt).getByTestId("dominance-pending-hint");
     const legend = within(chatgpt).getByTestId("dominance-legend");
     const showAll = within(chatgpt).getByRole("button", { name: /Mostrar o restante do ranking/ });
-    expect(within(chatgpt).getByRole("list").nextElementSibling).toBe(hint);
-    expect(hint.nextElementSibling).toBe(legend);
+    expect(within(chatgpt).getByRole("list").nextElementSibling).toBe(legend);
     expect(legend.nextElementSibling).toBe(showAll);
     expect(screen.queryByTestId("dominance-registered")).toBeNull();
   });
@@ -263,11 +260,11 @@ describe("P211 competitor controls", () => {
     const { chatgpt } = await setup(); const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     expect(actionFor(google, "Cresol")).toHaveAttribute("data-state", "remove");
-    expect(within(chatgpt).getByTestId("dominance-pending-hint")).toHaveTextContent("Você marcou 1 mudança. Falta confirmar.");
-    expect(within(google).getByTestId("dominance-pending-hint")).toHaveTextContent("Você marcou 1 mudança. Falta confirmar.");
+    expect(within(chatgpt).queryByTestId("dominance-pending-hint")).toBeNull();
+    expect(within(google).queryByTestId("dominance-pending-hint")).toBeNull();
     expect(within(google).queryByTestId("dominance-notice")).toBeNull();
     fireEvent.click(actionFor(google, "Sicoob"));
-    expect(within(chatgpt).getByTestId("dominance-pending-hint")).toHaveTextContent("Você marcou 2 mudanças. Falta confirmar.");
+    expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("5 de 10");
     expect(screen.getByTestId("dominance-confirm")).toHaveTextContent("Confirmar mudanças");
   });
   it("refreshes an already approved match on confirm without a write or result notice", async () => {
@@ -304,40 +301,33 @@ describe("P211 competitor controls", () => {
     await waitFor(() => expect(toast).toHaveBeenCalledWith({ title: "Não conseguimos atualizar seus concorrentes", description: "Confira a lista e tente de novo.", variant: "destructive" }));
     expect(screen.queryByTestId("dominance-confirm")).toBeNull();
     expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
-    expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
     expect(invalidate).toHaveBeenCalled();
   });
   it("un-marks with the same round button and restores the original state without writing", async () => {
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     expect(screen.getByTestId("dominance-confirm")).toBeInTheDocument();
-    expect(screen.getByTestId("dominance-competitors-help")).toBeInTheDocument();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
     expect(screen.queryByTestId("dominance-confirm")).toBeNull();
-    expect(screen.queryByTestId("dominance-competitors-help")).toBeNull();
     expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(writes()).toEqual([]);
   });
-  it("shows the exact single-removal preview and result sentences", async () => {
+  it("shows the exact single-removal result sentence", async () => {
     db = ["Sicoob", "Unicred", "Banco do Brasil", "Santander"].map(makeRow);
     const { } = await setup();
     const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(google, "Santander"));
     expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("3 de 10");
-    expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Santander vai sair dos seus concorrentes (3 de 10).");
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     fireEvent.click(screen.getByTestId("dominance-confirm"));
     await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Santander saiu dos seus concorrentes (3 de 10)."));
   });
-  it("shows multi-line preview and result notices for two marks", async () => {
+  it("shows the multi-line result notice for two marks", async () => {
     const { chatgpt } = await setup(); const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     fireEvent.click(actionFor(google, "Sicoob"));
-    const preview = screen.getByTestId("dominance-competitors-notice");
-    expect(preview.querySelectorAll("p")).toHaveLength(3);
-    expect(preview).toHaveTextContent("Cresol vai entrar nos seus concorrentes.");
-    expect(preview).toHaveTextContent("Sicoob vai sair dos seus concorrentes.");
-    expect(preview).toHaveTextContent("Depois de confirmar, você fica com 5 de 10.");
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     fireEvent.click(screen.getByTestId("dominance-confirm"));
     await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Agora você tem 5 de 10."));
     const result = screen.getByTestId("dominance-competitors-notice");
@@ -365,7 +355,6 @@ describe("P211 competitor controls", () => {
     await act(async () => { await client.invalidateQueries({ queryKey: ["competitors", "brand"] }); });
     await waitFor(() => expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove"));
     expect(screen.queryByTestId("dominance-confirm")).toBeNull();
-    expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
     expect(writes()).toEqual([]);
   });
   it("adds and removes beforeunload with marks, including on unmount", async () => {
@@ -395,19 +384,29 @@ describe("P211 competitor controls", () => {
       expect(remove).toHaveBeenCalledWith("beforeunload", expect.any(Function));
     } finally { add.mockRestore(); remove.mockRestore(); }
   });
-  it("scrolls the new card when Revisar e confirmar is clicked", async () => {
-    const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, "scrollIntoView");
-    const scroll = vi.fn();
-    Object.defineProperty(HTMLElement.prototype, "scrollIntoView", { configurable: true, value: scroll });
-    try {
-      const { chatgpt } = await setup();
-      fireEvent.click(actionFor(chatgpt, "Cresol"));
-      fireEvent.click(within(chatgpt).getByRole("button", { name: "Revisar e confirmar" }));
-      expect(scroll).toHaveBeenCalledWith({ behavior: "smooth", block: "start" });
-    } finally {
-      if (original) Object.defineProperty(HTMLElement.prototype, "scrollIntoView", original);
-      else Reflect.deleteProperty(HTMLElement.prototype, "scrollIntoView");
-    }
+  it("hides pending hint, help and preview while preserving result and confirmation-limit notices", async () => {
+    const { chatgpt } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
+    expect(screen.queryByTestId("dominance-competitors-help")).toBeNull();
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    expect(screen.queryByText("Revisar e confirmar")).toBeNull();
+    expect(writes()).toEqual([]);
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10)."));
+    expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
+    expect(screen.queryByTestId("dominance-competitors-help")).toBeNull();
+    expect(screen.queryByText("Revisar e confirmar")).toBeNull();
+    expect(screen.queryByTestId("dominance-confirm")).toBeNull();
+    await waitFor(() => expect(competitorRow("Cresol")).toHaveTextContent("mantido"));
+    fireEvent.click(actionFor(screen.getByTestId("dominance-engine-google_ai"), "Santander"));
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    db.push(...Array.from({ length: 4 }, (_, i) => makeRow(`Extra ${i}`, i + 6)));
+    const previousWrites = writes().length;
+    fireEvent.click(screen.getByTestId("dominance-confirm"));
+    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent(competitorAtLimitMessage("influencia")));
+    expect(writes()).toHaveLength(previousWrites);
+    expect(screen.getByTestId("dominance-confirm")).toBeInTheDocument();
   });
   it("keeps the new card absent when there are no registered companies and no marks", async () => {
     db = [];
