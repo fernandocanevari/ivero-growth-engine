@@ -145,6 +145,7 @@ describe("P211 competitor controls", () => {
     const { chatgpt, invalidate } = await setup();
     const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Cresol marcado. Falta confirmar.", duration: 2500 }));
     expect(writes()).toEqual([]);
     expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("6 de 10");
     expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
@@ -152,7 +153,8 @@ describe("P211 competitor controls", () => {
     expect(actionFor(google, "Cresol")).toHaveAttribute("data-state", "remove");
     expect(competitorRow("Cresol")).toHaveTextContent("vai entrar");
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10)."));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(writes()).toEqual([{ operation: "insert", filters: [], payload: [{ brand_id: "brand", nome: "Cresol", sugerido_por_ia: false, aprovado_pelo_usuario: true }] }]);
     expect(invalidate).toHaveBeenCalledWith({ queryKey: ["competitors", "brand"] });
     await waitFor(() => expect(competitorRow("Cresol")).toHaveTextContent("mantido"));
@@ -163,15 +165,19 @@ describe("P211 competitor controls", () => {
     const original = { ...db[0] };
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Sicoob desmarcado. Falta confirmar." }));
     expect(writes()).toEqual([]);
     expect(competitorRow("Sicoob").querySelector(".truncate")).toHaveClass("line-through");
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Sicoob saiu dos seus concorrentes (4 de 10)."));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(writes()[0]).toEqual({ operation: "delete", filters: [["id", ["c0"]]] });
     await waitFor(() => expect(actionFor(chatgpt, "Sicoob")).toHaveAttribute("data-state", "add"));
     fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Sicoob marcado. Falta confirmar." }));
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Sicoob entrou nos seus concorrentes (5 de 10)."));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(writes()[1]).toEqual({ operation: "insert", filters: [], payload: [{ brand_id: "brand", nome: "Sicoob", sugerido_por_ia: false, aprovado_pelo_usuario: true }] });
     expect(db).toHaveLength(5);
     const added = db.find(row => row.nome === original.nome)!;
@@ -199,6 +205,7 @@ describe("P211 competitor controls", () => {
     const google = screen.getByTestId("dominance-engine-google_ai");
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "locked");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(toast).not.toHaveBeenCalled();
     expect(within(chatgpt).getByTestId("dominance-notice")).toHaveTextContent(competitorAtLimitMessage("influencia"));
     expect(within(google).queryByTestId("dominance-notice")).toBeNull();
     expect(writes()).toEqual([]);
@@ -218,6 +225,7 @@ describe("P211 competitor controls", () => {
     expect(list.nextElementSibling).toBe(notice);
     expect(notice.nextElementSibling).toBe(legend);
     expect(legend.nextElementSibling).toBe(within(google).getByRole("button", { name: /Mostrar o restante do ranking/ }));
+    expect(toast).toHaveBeenCalledTimes(2);
     expect(writes()).toEqual([]);
   });
   it.each([
@@ -231,8 +239,8 @@ describe("P211 competitor controls", () => {
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes."));
-    expect(screen.getByTestId("dominance-competitors-notice").textContent).not.toMatch(/de \d|\(/);
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
   });
   it("keeps the normal legend and orders legend and show-all without a registered line", async () => {
     const { chatgpt } = await setup();
@@ -280,7 +288,8 @@ describe("P211 competitor controls", () => {
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10)."));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(writes()[0]).toEqual({ operation: "update", filters: [["id", ["c5"]]], payload: { aprovado_pelo_usuario: true } });
     expect(writes()).toHaveLength(1);
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "remove");
@@ -306,34 +315,37 @@ describe("P211 competitor controls", () => {
   it("un-marks with the same round button and restores the original state without writing", async () => {
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(toast).toHaveBeenNthCalledWith(1, expect.objectContaining({ title: "Cresol marcado. Falta confirmar." }));
     expect(screen.getByTestId("dominance-confirm")).toBeInTheDocument();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
+    expect(toast).toHaveBeenNthCalledWith(2, expect.objectContaining({ title: "Cresol desmarcado." }));
     expect(actionFor(chatgpt, "Cresol")).toHaveAttribute("data-state", "add");
     expect(screen.queryByTestId("dominance-confirm")).toBeNull();
     expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(writes()).toEqual([]);
   });
-  it("shows the exact single-removal result sentence", async () => {
+  it("confirms a single removal without a result sentence", async () => {
     db = ["Sicoob", "Unicred", "Banco do Brasil", "Santander"].map(makeRow);
     const { } = await setup();
     const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(google, "Santander"));
+    expect(toast).toHaveBeenCalledWith(expect.objectContaining({ title: "Santander desmarcado. Falta confirmar." }));
     expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("3 de 10");
     expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Santander saiu dos seus concorrentes (3 de 10)."));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("3 de 10");
   });
-  it("shows the multi-line result notice for two marks", async () => {
+  it("confirms two marks as one delete and one insert without a result notice", async () => {
     const { chatgpt } = await setup(); const google = screen.getByTestId("dominance-engine-google_ai");
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     fireEvent.click(actionFor(google, "Sicoob"));
     expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Agora você tem 5 de 10."));
-    const result = screen.getByTestId("dominance-competitors-notice");
-    expect(result.querySelectorAll("p")).toHaveLength(3);
-    expect(result).toHaveTextContent("Cresol entrou nos seus concorrentes.");
-    expect(result).toHaveTextContent("Sicoob saiu dos seus concorrentes.");
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
+    expect(screen.getByTestId("dominance-competitors-count")).toHaveTextContent("5 de 10");
     expect(writes().map(call => call.operation)).toEqual(["delete", "insert"]);
   });
   it("shows não apareceu for a marked company missing from one engine", async () => {
@@ -384,7 +396,7 @@ describe("P211 competitor controls", () => {
       expect(remove).toHaveBeenCalledWith("beforeunload", expect.any(Function));
     } finally { add.mockRestore(); remove.mockRestore(); }
   });
-  it("hides pending hint, help and preview while preserving result and confirmation-limit notices", async () => {
+  it("shows no pending hint, help, preview or result notice, and still shows the confirmation-limit notice", async () => {
     const { chatgpt } = await setup();
     fireEvent.click(actionFor(chatgpt, "Cresol"));
     expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
@@ -393,7 +405,8 @@ describe("P211 competitor controls", () => {
     expect(screen.queryByText("Revisar e confirmar")).toBeNull();
     expect(writes()).toEqual([]);
     fireEvent.click(screen.getByTestId("dominance-confirm"));
-    await waitFor(() => expect(screen.getByTestId("dominance-competitors-notice")).toHaveTextContent("Cresol entrou nos seus concorrentes (6 de 10)."));
+    await waitFor(() => expect(screen.queryByTestId("dominance-confirm")).toBeNull());
+    expect(screen.queryByTestId("dominance-competitors-notice")).toBeNull();
     expect(screen.queryByTestId("dominance-pending-hint")).toBeNull();
     expect(screen.queryByTestId("dominance-competitors-help")).toBeNull();
     expect(screen.queryByText("Revisar e confirmar")).toBeNull();
@@ -413,11 +426,34 @@ describe("P211 competitor controls", () => {
     await setup();
     expect(screen.queryByTestId("dominance-competitors")).toBeNull();
   });
+  it("shows one short toast per click that changes a mark and never for a padlock", async () => {
+    const { chatgpt } = await setup();
+    for (const name of ["Cresol", "Sicoob", "Sicoob", "Cresol"]) fireEvent.click(actionFor(chatgpt, name));
+    const titles = ["Cresol marcado. Falta confirmar.", "Sicoob desmarcado. Falta confirmar.", "Sicoob marcado. Falta confirmar.", "Cresol desmarcado."];
+    titles.forEach((title, index) => expect(toast).toHaveBeenNthCalledWith(index + 1, expect.objectContaining({ title })));
+    expect(toast).toHaveBeenCalledTimes(4);
+    toast.mock.calls.forEach(([message]) => {
+      expect(message).toHaveProperty("duration", 2500);
+      expect(message).not.toHaveProperty("variant");
+    });
+    expect(writes()).toEqual([]);
+  });
+  it("centers the status tags inside their pill", async () => {
+    const { chatgpt } = await setup();
+    fireEvent.click(actionFor(chatgpt, "Cresol"));
+    fireEvent.click(actionFor(chatgpt, "Sicoob"));
+    for (const [name, text] of [["Cresol", "vai entrar"], ["Sicoob", "vai sair"], ["Unicred", "mantido"]]) {
+      const tag = within(competitorRow(name)).getByTestId("dominance-competitor-tag");
+      expect(tag).toHaveTextContent(text);
+      expect(tag).toHaveClass("text-center");
+      expect(tag).not.toHaveClass("text-right", "sm:text-right");
+    }
+  });
   it("keeps all new copy exact and the changed components on semantic tokens without banned vocabulary", () => {
-    expect(copy.noticeAdded("Cresol", 6, 10)).toBe("Cresol entrou nos seus concorrentes (6 de 10).");
-    expect(copy.noticeRemoved("Sicoob", 4, 10)).toBe("Sicoob saiu dos seus concorrentes (4 de 10).");
-    expect(copy.noticeAdded("Cresol", 16, null)).toBe("Cresol entrou nos seus concorrentes.");
-    expect(copy.noticeRemoved("Sicoob", 14, null)).toBe("Sicoob saiu dos seus concorrentes.");
+    expect(copy.clickMarked("Cresol", true)).toBe("Cresol marcado. Falta confirmar.");
+    expect(copy.clickMarked("Cresol", false)).toBe("Cresol marcado.");
+    expect(copy.clickUnmarked("Sicoob", true)).toBe("Sicoob desmarcado. Falta confirmar.");
+    expect(copy.clickUnmarked("Sicoob", false)).toBe("Sicoob desmarcado.");
     expect(copy.legendAdd).toEqual({ before: "Clique em", after: "para adicionar a empresa aos seus concorrentes. Só vale depois de confirmar." });
     expect(copy.legendLimit(10)).toEqual({ start: "Seu plano já chegou ao limite de 10 concorrentes. Clique em", end: "para tirar um e abrir espaço." });
     expect(copy.actionErrorText).toBe("Confira a lista e tente de novo.");

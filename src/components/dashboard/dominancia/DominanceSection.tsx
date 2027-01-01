@@ -154,6 +154,8 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
       else setCardNotice({ kind: "limit", message });
       return;
     }
+    const pendingAfter = validMarks.length + (mark ? -1 : 1);
+    toast({ title: !effectiveRegistered ? copy.clickMarked(entry.name, pendingAfter > 0) : copy.clickUnmarked(entry.name, pendingAfter > 0), duration: 2500 });
     setMarks(current => {
       const next = { ...current };
       if (next[entry.key]) delete next[entry.key];
@@ -183,8 +185,7 @@ export function DominanceSection({ brandId, brandName }: { brandId?: string; bra
         return;
       }
       setMarks({});
-      if (result.added.length + result.removed.length > 0) setCardNotice({ kind: "result", added: result.added, removed: result.removed, finalCount: result.finalCount });
-      else setCardNotice(null);
+      setCardNotice(null);
     } catch {
       setMarks({});
       setCardNotice(null);

@@ -8,7 +8,7 @@ import { dominanceCopy as copy } from "./dominance-copy";
 
 export type CompetitorMark = { name: string; intent: "add" | "remove" };
 export type MarkedCompetitor = CompetitorMark & { key: string };
-export type CompetitorCardNotice = { kind: "result"; added: string[]; removed: string[]; finalCount: number } | { kind: "limit"; message: string };
+export type CompetitorCardNotice = { kind: "limit"; message: string };
 
 type Props = {
   model: Dominance;
@@ -40,7 +40,7 @@ function CompetitorRow({ entry, mark, model, renderAction }: { entry: RankedDomi
     <div className="col-start-2 col-end-4 row-start-2 flex min-w-0 flex-wrap gap-x-3 gap-y-1 text-xs sm:col-auto sm:col-end-auto sm:row-auto sm:flex-1 sm:flex-nowrap">
       {model.engines.map(engine => <EngineCell key={engine.id} engine={engine} entry={entry} />)}
     </div>
-    <span data-testid="dominance-competitor-tag" className={`col-start-3 row-start-1 justify-self-end rounded-full px-2 py-0.5 text-xs sm:col-auto sm:row-auto sm:w-24 sm:justify-self-auto sm:text-right ${tagClass}`}>{copy.competitorsTags[status]}</span>
+    <span data-testid="dominance-competitor-tag" className={`col-start-3 row-start-1 justify-self-end rounded-full px-2 py-0.5 text-xs sm:col-auto sm:row-auto sm:w-24 sm:justify-self-auto text-center ${tagClass}`}>{copy.competitorsTags[status]}</span>
   </li>;
 }
 
@@ -50,13 +50,7 @@ export function CompetitorsCard({ model, marks, effectiveCount, limit, pending, 
   const rows = [...registered, ...additions];
   if (rows.length === 0) return null;
   const markByKey = new Map(marks.map(mark => [mark.key, mark]));
-  let resultLines: string[] = [];
-  if (notice?.kind === "result") {
-    const total = notice.added.length + notice.removed.length;
-    if (total === 1) resultLines = [notice.added.length === 1 ? copy.noticeAdded(notice.added[0], notice.finalCount, limit) : copy.noticeRemoved(notice.removed[0], notice.finalCount, limit)];
-    else if (total > 1) resultLines = [...notice.added.map(copy.competitorsResultAddedLine), ...notice.removed.map(copy.competitorsResultRemovedLine), copy.competitorsResultCount(notice.finalCount, limit)];
-  }
-  const lines = notice?.kind === "limit" ? [notice.message] : resultLines;
+  const lines = notice ? [notice.message] : [];
   return <PanelCard icon={Users} title={copy.competitorsTitle} testId="dominance-competitors">
     <p data-testid="dominance-competitors-count" className="mb-3 text-sm text-foreground">{copy.competitorsCount(effectiveCount, limit)}</p>
     <ul className="space-y-2.5">
